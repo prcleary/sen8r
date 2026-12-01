@@ -132,7 +132,3 @@ export(senaite_create_body)
 export(senaite_get_catalog_indexes)
 export(senaite_lookup)
 export(senaite_setup)
-importFrom(utils,
-  View,
-  install.packages
-)

@@ -8,6 +8,14 @@
 \description{
 sen8r provides a clean, pipe-friendly and well-documented R interface for working with the SENAITE Laboratory Information Management System (LIMS) REST API. It simplifies authentication, querying, and data extraction so you can focus on analysis instead of HTTP requests.
 }
+\seealso{
+Useful links:
+\itemize{
+  \item \url{https://github.com/prcleary/sen8r}
+  \item Report bugs at \url{https://github.com/prcleary/sen8r/issues}
+}
+
+}
 \author{
 \strong{Maintainer}: Paul Cleary \email{paul.cleary@ukhsa.gov.uk}
 

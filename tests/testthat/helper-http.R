@@ -1,0 +1,86 @@
+# Every request goes through two internal functions, senaite_get_json() and
+# senaite_post_json(), after senaite_credentials() has read the profile.
+# local_fake_senaite() replaces all three for the calling test, records each
+# request, and answers it with the supplied responder functions, so no
+# request leaves the machine. Phase 2 of the plan moves the request layer to
+# httr2, and these helpers will then use httr2::local_mocked_responses().
+
+fake_auth <- function(base_url = "https://lims.example.org/senaite") {
+  list(base_url = base_url, username = "tester", password = "s3cret")
+}
+
+# `get(path, query)` and `post(path, body, encoding)` return the parsed
+# response. A request without a responder fails the test.
+local_fake_senaite <- function(get = NULL, post = NULL,
+                               .env = parent.frame()) {
+  log <- new.env(parent = emptyenv())
+  log$get <- list()
+  log$post <- list()
+  log$profiles <- character()
+
+  local_mocked_bindings(
+    senaite_credentials = function(profile = "default") {
+      log$profiles <- c(log$profiles, profile)
+      fake_auth()
+    },
+    # The real functions always use `auth`, so force it: callers may pass
+    # senaite_credentials(profile) directly as the argument.
+    senaite_get_json = function(path, auth, query = list()) {
+      force(auth)
+      log$get[[length(log$get) + 1L]] <- list(path = path, query = query)
+      if (is.null(get)) stop("Unexpected GET request: ", path, call. = FALSE)
+      get(path, query)
+    },
+    senaite_post_json = function(path, auth, body,
+                                 encoding = c("json", "form")) {
+      force(auth)
+      encoding <- match.arg(encoding)
+      log$post[[length(log$post) + 1L]] <-
+        list(path = path, body = body, encoding = encoding)
+      if (is.null(post)) stop("Unexpected POST request: ", path, call. = FALSE)
+      post(path, body, encoding)
+    },
+    .env = .env
+  )
+  log
+}
+
+# A collection response in the shape returned by senaite.jsonapi.
+collection_response <- function(items, page = 1L, pages = 1L,
+                                 count = length(items)) {
+  list(count = count, pagesize = length(items), items = items, page = page,
+       pages = pages, `next` = NULL, previous = NULL)
+}
+
+# A successful create response holding one new object.
+create_response <- function(uid = "0123456789abcdef0123456789abcdef") {
+  list(count = 1L, items = list(list(uid = uid)))
+}
+
+# Parsed JSON captured from a SENAITE 2.6.0 test instance by
+# dev/capture-test-fixtures.R, with the host name replaced.
+read_fixture <- function(name) {
+  jsonlite::fromJSON(test_path("fixtures", name), simplifyVector = FALSE)
+}
+
+# A minimal httr response object, for tests of the internal HTTP functions.
+fake_httr_response <- function(status = 200L, body = "",
+                               url = "https://lims.example.org/x",
+                               content_type = "application/json") {
+  structure(
+    list(
+      url = url,
+      status_code = as.integer(status),
+      headers = structure(list(`content-type` = content_type),
+                          class = c("insensitive", "list")),
+      all_headers = list(),
+      cookies = data.frame(),
+      content = charToRaw(enc2utf8(body)),
+      date = Sys.time(),
+      times = numeric(),
+      request = list(),
+      handle = NULL
+    ),
+    class = "response"
+  )
+}

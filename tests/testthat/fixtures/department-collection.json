@@ -1,0 +1,88 @@
+{
+  "count": 2,
+  "pagesize": 100,
+  "items": [
+    {
+      "description": "",
+      "tags": [
+
+      ],
+      "portal_type": "Department",
+      "api_url": "https://lims.example.org/senaite/@@API/senaite/v1/department/ea4f2648e2a848c6bc4f5e219722b290",
+      "allowedRolesAndUsers": [
+        "Authenticated"
+      ],
+      "parent_id": "departments",
+      "getKeyword": null,
+      "path": "/senaite/setup/departments/department-4",
+      "id": "department-4",
+      "uid": "ea4f2648e2a848c6bc4f5e219722b290",
+      "getClientUID": null,
+      "manager": {
+        "url": "https://lims.example.org/senaite/bika_setup/bika_labcontacts/labcontact-1",
+        "uid": "8f361c13c2104bc5aa04617b333d5b19",
+        "api_url": "https://lims.example.org/senaite/@@API/senaite/v1/labcontact/8f361c13c2104bc5aa04617b333d5b19"
+      },
+      "state_title": null,
+      "getCategoryUID": null,
+      "parent_path": "/senaite/setup/departments",
+      "effective": "1969-12-31T00:00:00+00:00",
+      "created": "2026-11-24T20:37:39+00:00",
+      "url": "https://lims.example.org/senaite/setup/departments/department-4",
+      "title": "Chemistry",
+      "modified": "2026-11-24T20:40:55+00:00",
+      "parent_uid": "afc5cc63404743309e2ad98e09a9f05e",
+      "sortable_title": "chemistry",
+      "author": "admin",
+      "parent_url": "https://lims.example.org/senaite/@@API/senaite/v1/departments/afc5cc63404743309e2ad98e09a9f05e",
+      "review_state": "active",
+      "getPrefix": null,
+      "getProfileKey": null,
+      "department_id": "CHEM"
+    },
+    {
+      "description": "",
+      "tags": [
+
+      ],
+      "portal_type": "Department",
+      "api_url": "https://lims.example.org/senaite/@@API/senaite/v1/department/24c2532388e5430e91e65f5dc4eb7503",
+      "allowedRolesAndUsers": [
+        "Authenticated"
+      ],
+      "parent_id": "departments",
+      "getKeyword": null,
+      "path": "/senaite/setup/departments/department-5",
+      "id": "department-5",
+      "uid": "24c2532388e5430e91e65f5dc4eb7503",
+      "getClientUID": null,
+      "manager": {
+        "url": "https://lims.example.org/senaite/bika_setup/bika_labcontacts/labcontact-1",
+        "uid": "8f361c13c2104bc5aa04617b333d5b19",
+        "api_url": "https://lims.example.org/senaite/@@API/senaite/v1/labcontact/8f361c13c2104bc5aa04617b333d5b19"
+      },
+      "state_title": null,
+      "getCategoryUID": null,
+      "parent_path": "/senaite/setup/departments",
+      "effective": "1969-12-31T00:00:00+00:00",
+      "created": "2026-11-24T21:34:14+00:00",
+      "url": "https://lims.example.org/senaite/setup/departments/department-5",
+      "title": "Haematology",
+      "modified": "2026-11-24T21:34:14+00:00",
+      "parent_uid": "afc5cc63404743309e2ad98e09a9f05e",
+      "sortable_title": "haematology",
+      "author": "admin",
+      "parent_url": "https://lims.example.org/senaite/@@API/senaite/v1/departments/afc5cc63404743309e2ad98e09a9f05e",
+      "review_state": "active",
+      "getPrefix": null,
+      "getProfileKey": null,
+      "department_id": "Haem"
+    }
+  ],
+  "page": 1,
+  "_runtime": 0.011224031448364258,
+  "next": null,
+  "pages": 1,
+  "previous": null
+}
+

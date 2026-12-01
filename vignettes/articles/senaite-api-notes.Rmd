@@ -1,0 +1,179 @@
+---
+title: "Developer notes: the SENAITE API"
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = FALSE)
+```
+
+These notes record how the SENAITE API behaves. They come from the senaite.jsonapi source, its documentation and testing against a SENAITE 2.6.0 test instance. Some behaviour was found only by trial and error, so check here before writing code for a new part of the API, and add what you learn.
+
+## Versions tested
+
+| Component | Version |
+|---|---|
+| SENAITE (core, lims, impress, app.listing, app.spotlight) and senaite.jsonapi | 2.6.0 |
+| senaite.patient | 1.5.0 |
+| senaite.ast, senaite.abx, senaite.microorganism | 1.2.0, 1.3.0, 1.2.0 |
+| senaite.diagnosis | 1.1.0 |
+| Plone, plone.restapi | 5.2.15, 7.9.0 |
+
+## Two APIs
+
+- **senaite.jsonapi**, under `<site>/@@API/senaite/v1/`, reads, creates and updates SENAITE content. All of sen8r's requests use it so far.
+- **plone.restapi**, under `<site>/@<service>` (for example `@users`), manages users, groups and registry settings, and describes content types.
+
+Both accept HTTP basic authentication.
+
+## Where things live
+
+| Kind | Location, relative to the site root (for example `/senaite`) |
+|---|---|
+| Dexterity (DX) setup types | `setup/<folder>`, for example `setup/departments` |
+| Archetypes (AT) setup types | `bika_setup/bika_<folder>`, for example `bika_setup/bika_labcontacts`; also `methods` and `clients` |
+| Add-on folders | `bika_setup/antibiotics`, `antibiotic_classes`, `microorganisms`, `microorganism_categories`, `astpanels`, `astbreakpoints`, `diseases`, `symptoms` |
+| Patients | `patients` |
+
+The add-on folders are not in any catalog, so they cannot be looked up by UID. Create objects in them with `parent_path`.
+
+## Reading
+
+**Responses**
+
+- A collection response has `count`, `pagesize`, `items`, `page`, `pages`, `next` and `previous`.
+- `GET <uid>` returns the record itself, not a collection.
+- The `version` resource returns `url`, `date` and `version`, and has no `pages` field.
+- `catalogs/<catalog_id>` returns the catalog's `indexes` (names you can filter and sort on), its `schema` (the metadata columns) and its `portal_types`.
+
+**Parameters**
+
+- `complete=yes` returns every field. Without it, only the catalog metadata columns are returned. `children=yes` adds child objects.
+- `limit` and `b_start` page the results; `page` is ignored. A `limit` of at least 5000 works.
+- Repeating a query key combines the values with OR.
+- `sort_on` needs a catalog index.
+- Date filters: `created_since` and `modified_since` set a lower bound. `<index>.query:record:date=<date>` with `<index>.range:record=min` (or `max`) works for any date index.
+- **A filter on an index that the catalog lacks is silently ignored, and everything is returned.** Check the index first with `senaite_get_catalog_indexes()`.
+
+**Pitfalls**
+
+- Folder resources such as `departments` and `sampletypes` return the folder object, not its contents. Use the type name: `department`, `sampletype`.
+- Field names often differ between reading and writing. A Department is written with `DepartmentID` and `Manager`, but read back as `department_id` and `manager$uid`.
+
+**Date indexes**
+
+| Catalog | Date indexes |
+|---|---|
+| `senaite_catalog_sample` | `created`, `modified`, `getDateSampled`, `getDateReceived`, `getDateVerified`, `getDatePublished`, `getDueDate`, `getSamplingDate` |
+| `senaite_catalog_analysis` | `created`, `getResultCaptureDate`, `getDateReceived`, `getDueDate` (no `modified`) |
+| `senaite_catalog_patient` | `created`, `patient_birthdate` (no `modified`) |
+| Setup, contact, client and report catalogs | `created` only |
+
+The global audit log (`senaite_catalog_auditlog`) is empty on the test instance, so it cannot be used to find changes.
+
+## Creating and updating
+
+**Create.** `POST create` with `portal_type` and either `parent_path` or `parent_uid` (`parent_uid` wins).
+
+- All records in one request share one type and one container.
+- Any `id` sent is ignored.
+- The new UID is in `items[[1]]$uid`.
+- Creating directly in the site root, `bika_setup` or `setup` returns 401. Use their subfolders.
+
+**Update.** `POST update/<uid>`. It re-runs validation, which may raise false "must be unique" errors. Phase 1 tests this.
+
+**Validation.** A failed validation returns HTTP 400 with a body such as `{"field": "required field"}`, and the object is removed.
+
+**Silent skips.** Unknown keys are skipped, and validation errors on Dexterity fields are swallowed. Always read the object back after writing it.
+
+**Encodings found so far**
+
+| Type | What works |
+|---|---|
+| Department (DX) | A URL-encoded form with `title`, `DepartmentID` and `Manager` (a lab contact UID) |
+| LabContact (AT) | CamelCase keys such as `Firstname`, `Surname`, `EmailAddress` and `Middleinitial`, read back with the same names. The nested `PhysicalAddress` and `PostalAddress` need JSON. |
+| AnalysisSpec (AT) | JSON, with `ResultsRange` as a list of `{keyword, min, max}` |
+| DX references | Sent as JSON they may be skipped. CamelCase setter keys (`Manager`, `Category`, `AntibioticClass`) or form encoding work. `ASTPanel.breakpoints_table` has no setter. |
+
+## Users, groups and schemas
+
+These use plone.restapi.
+
+- **Users.** `POST @users`; `GET` and `DELETE @users/<username>`.
+- **Groups.** `PATCH @groups/<group>` with `{"users": {"<username>": true}}`. SENAITE's roles come from its groups: LabManagers, Analysts, LabClerks, Verifiers, Publishers, Samplers, SamplingCoordinators, Preservers, RegulatoryInspectors, Clients and Reviewers.
+- **Lab contact logins.** Each lab contact has a Login details form at `<contact>/login_details`. It needs the form's CSRF token (`_authenticator`).
+  - To create a user, it takes `fullname`, `username`, `password`, `confirm`, `email`, `groups` and `save_button`.
+  - To link an existing user, it takes `searchstring` and `link_button`.
+  - SENAITE finds a user's contact through the contact's `Username` field.
+- **Registry settings.** `GET @registry/<key>`, and `PATCH @registry` with `{"<key>": <value>}`.
+- **Schemas.** `@types/<portal_type>` gives field names, types, required flags and vocabulary names for most Dexterity types; `@vocabularies/<name>` gives the allowed values. It returns nothing for SampleType, SamplePoint, Supplier and Patient, whose field names can only be seen on existing records.
+- **Other services.** `@addons` (may need Manager rights) and `@system`.
+
+## senaite.ast
+
+- Installing senaite.ast creates eight services with `senaite_ast_*` keywords. Identification (`senaite_ast_identification`) is captured in the lab; the others have point of capture `ast`.
+- The identification result is a JSON list of microorganisms, matched by title.
+- A panel is applied to a sample with `POST <sample>/add_ast_panel` (form field `panel_uid`). This is a browser view, not part of the JSON API. It creates analyses for each identified organism, which hold the organism's title in `ShortTitle`.
+- Each antibiotic is an interim field of those analyses, with `keyword` (the abbreviation), `uid` and `value`. S, I and R are stored as choice indices 1, 2 and 3.
+
+## Write-path spike results
+
+Phase 1 of the development plan tests each way of writing each kind of field on the test instance. The results will be recorded here.
+
+| Question | Result |
+|---|---|
+| Dexterity fields: which encoding and key style saves text, boolean, number, single and multiple reference, and data grid fields? | Not yet tested |
+| Archetypes fields, including references, addresses, `ResultOptions` and `ResultsRange` | Not yet tested |
+| Updates with `update/<uid>`, including false "must be unique" errors, and plone.restapi `PATCH` as a fallback | Not yet tested |
+| The Laboratory object and site settings | Not yet tested |
+| Creating objects in the add-on folders | Not yet tested |
+| Creating lab users: plone.restapi or the Login details form | Not yet tested |
+| The least-privileged group for a pipeline account | Not yet tested |
+
+## Testing sen8r
+
+### Offline tests
+
+Run the tests with:
+
+```{r}
+devtools::test()
+```
+
+They need no SENAITE instance and no network:
+
+- Every request goes through two internal functions, `senaite_get_json()` and `senaite_post_json()`. `local_fake_senaite()` in `tests/testthat/helper-http.R` replaces both, records each request, and answers it with responder functions written in the test.
+- `local_fake_keyring()` in `helper-keyring.R` replaces the credential store with an in-memory one, so tests never touch Windows Credential Manager or a Linux keyring.
+- `read_fixture()` reads responses captured from the test instance, so the tests use the shapes that SENAITE really returns.
+- The tests of the two request functions themselves replace `httr::GET()` and `httr::POST()`.
+
+Every bug fix should come with a test that fails without the fix.
+
+### Live tests
+
+Live tests talk to a real instance. They are skipped unless the `SEN8R_TEST_PROFILE` environment variable names a profile saved with `senaite_setup()`. Add it to your `.Renviron` file (open it with `usethis::edit_r_environ()`):
+
+```
+SEN8R_TEST_PROFILE=lab-lan
+```
+
+Then run `devtools::test()`. Point this only at a test instance. The live tests only read for now, but later tests will create objects. Objects created by tests get names from `test_prefix()`, such as `zz-sen8r-test-20261201120000`, because the API cannot delete them.
+
+### Refreshing the fixtures
+
+The JSON files in `tests/testthat/fixtures/` were captured by `dev/capture-test-fixtures.R`. Refresh them when the supported SENAITE version changes:
+
+```{r}
+pkgload::load_all()
+Sys.setenv(SEN8R_FIXTURE_PROFILE = "lab-lan")
+source("dev/capture-test-fixtures.R")
+```
+
+The script only reads, and replaces the instance's address with `https://lims.example.org`. Review the files before committing them: they must not contain real personal data. Then run the tests, because a changed response may need a code change.
+
+### Generated code
+
+`R/senaite-endpoints.R` is generated by `data-raw/generate-endpoint-wrappers.R`. Edit the generator, not its output, then regenerate the documentation with `devtools::document()`.
+
+### Continuous integration
+
+GitHub Actions runs `R CMD check` for every push to `main` or `dev` and for every pull request. It runs on Windows (current R) and Ubuntu (development, current and previous R). The test-coverage workflow reports coverage in its job summary. Live tests do not run on CI.

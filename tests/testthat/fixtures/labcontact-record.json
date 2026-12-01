@@ -1,0 +1,84 @@
+{
+  "expirationDate": null,
+  "Department": null,
+  "_runtime": 0.0035550594329833984,
+  "PostalAddress": {
+    "city": "city",
+    "zip": "zip",
+    "district": "district",
+    "country": "Pakistan",
+    "state": "Not a province",
+    "address": "address"
+  },
+  "effectiveDate": null,
+  "District": "district",
+  "parent_id": "bika_labcontacts",
+  "Middlename": "Roger",
+  "parent_path": "/senaite/bika_setup/bika_labcontacts",
+  "getEmailAddress": "x@x.com",
+  "location": null,
+  "parent_url": "https://lims.example.org/senaite/@@API/senaite/v1/labcontacts/238929fce0fc4f3aa186805eac4350cc",
+  "PhysicalAddress": {
+    "city": "city",
+    "zip": "zip",
+    "district": "district",
+    "country": "Pakistan",
+    "state": "Not a province",
+    "address": "address"
+  },
+  "portal_type": "LabContact",
+  "language": "en-us",
+  "getFullname": "Edi R Roger Smith",
+  "PostalCode": null,
+  "parent_uid": "238929fce0fc4f3aa186805eac4350cc",
+  "Surname": "Smith",
+  "MobilePhone": "78987898789",
+  "rights": null,
+  "JobTitle": "Manager",
+  "Middleinitial": "R",
+  "modified": "2026-11-25T13:10:10+00:00",
+  "EmailAddress": "x@x.com",
+  "allowDiscussion": null,
+  "City": "city",
+  "BusinessPhone": "7777777777",
+  "DefaultDepartment": {
+
+  },
+  "uid": "fceb20df508a4e3385351216071871f8",
+  "contributors": null,
+  "creation_date": "2026-11-25T13:10:10+00:00",
+  "id": "labcontact-10",
+  "subject": null,
+  "Username": null,
+  "state_title": null,
+  "api_url": "https://lims.example.org/senaite/@@API/senaite/v1/labcontact/fceb20df508a4e3385351216071871f8",
+  "modification_date": "2026-11-25T13:10:10+00:00",
+  "author": "admin",
+  "review_state": "active",
+  "BusinessFax": "8888888888",
+  "description": "",
+  "tags": [
+
+  ],
+  "Country": "Pakistan",
+  "Departments": {
+
+  },
+  "allowedRolesAndUsers": [
+    "Authenticated"
+  ],
+  "Signature": null,
+  "path": "/senaite/bika_setup/bika_labcontacts/labcontact-10",
+  "Fullname": "Edi R Roger Smith",
+  "Firstname": "Edi",
+  "effective": "1000-01-01T00:00:00+00:00",
+  "created": "2026-11-25T13:10:10+00:00",
+  "url": "https://lims.example.org/senaite/bika_setup/bika_labcontacts/labcontact-10",
+  "title": "Edi R Roger Smith",
+  "Salutation": "Mr",
+  "creators": [
+    "admin"
+  ],
+  "HomePhone": "7878787878"
+}
+
