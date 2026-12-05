@@ -84,11 +84,11 @@ svc_base <- list(title = spike_name("svc"), Keyword = spike_code(3),
                  Category = cat_uid, Department = dep_uid,
                  PointOfCapture = "lab", ResultType = "String")
 
-# JSON create: expected to fail (recorded as a finding).
-at_attempt("service-json-create", "json-camel", "AnalysisService",
-  "/senaite/bika_setup/bika_analysisservices", "analysisservice",
-  c(svc_base, list(ResultOptions = list(list(ResultValue = "1", ResultText = "One")))),
-  "json", list())
+# NOTE: do NOT JSON-create an AnalysisService. The delegated create adapter
+# creates the object, then errors ('NoneType' object has no attribute 'form')
+# and returns no UID, leaving an orphan the API cannot delete. With CamelCase
+# `Title` the orphan's title is empty (the listing shows its URL). This was
+# observed in the Phase 1 review; form encoding below is the only clean route.
 
 # Form create with ResultOptions :records: the clean method.
 svc_form <- c(svc_base, list(`ResultOptions.ResultValue:records` = "1",
