@@ -27,19 +27,7 @@ Build a URL under the supplied instance's \verb{@API/senaite/v1/} path.
 Query parameter names and values are URL-encoded. Pass ordinary R
 strings, not strings that have already been URL-encoded.
 }
-\examples{
-construct_senaite_url(
-  "client",
-  base_url = "https://lims.example.com/senaite"
-)
-
-construct_senaite_url(
-  "analysisrequest",
-  params = list(review_state = "verified", limit = 50, b_start = 50),
-  base_url = "https://lims.example.com/senaite"
-)
-
-}
 \seealso{
 \code{\link[=senaite_get]{senaite_get()}}, \code{\link[=senaite_set_profile]{senaite_set_profile()}}
 }
+\keyword{internal}

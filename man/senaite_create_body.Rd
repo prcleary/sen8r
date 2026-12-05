@@ -21,9 +21,4 @@ A named list suitable for \code{\link[=post_senaite_data]{post_senaite_data()}}.
 \description{
 Build a SENAITE object creation payload
 }
-\examples{
-senaite_create_body(
-  "SamplePoint", "/senaite/setup/samplepoints",
-  fields = list(title = "Training sample point")
-)
-}
+\keyword{internal}

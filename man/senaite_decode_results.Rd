@@ -27,6 +27,6 @@ opts <- list(
   list(ResultValue = "P", ResultText = "Positive"),
   list(ResultValue = "N", ResultText = "Negative")
 )
-senaite_decode_results(c('["N","P"]', "P"), opts)
+senaite_decode_results(c('["N","P"]', '"P"'), opts)
 senaite_decode_results("Not detected", list())
 }

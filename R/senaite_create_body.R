@@ -7,11 +7,7 @@
 #'   values are preserved; SENAITE validates type-specific requirements.
 #'
 #' @returns A named list suitable for [post_senaite_data()].
-#' @examples
-#' senaite_create_body(
-#'   "SamplePoint", "/senaite/setup/samplepoints",
-#'   fields = list(title = "Training sample point")
-#' )
+#' @keywords internal
 senaite_create_body <- function(portal_type, parent_path, fields = list()) {
   is_string <- function(x) {
     is.character(x) && length(x) == 1L && !is.na(x) && nzchar(trimws(x))

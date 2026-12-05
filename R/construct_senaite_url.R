@@ -16,19 +16,8 @@
 #'
 #' @returns A single character string containing the complete API URL.
 #'
-#' @examples
-#' construct_senaite_url(
-#'   "client",
-#'   base_url = "https://lims.example.com/senaite"
-#' )
-#'
-#' construct_senaite_url(
-#'   "analysisrequest",
-#'   params = list(review_state = "verified", limit = 50, b_start = 50),
-#'   base_url = "https://lims.example.com/senaite"
-#' )
-#'
 #' @seealso [senaite_get()], [senaite_set_profile()]
+#' @keywords internal
 construct_senaite_url <- function(endpoint, params = list(), base_url) {
   if (missing(base_url)) {
     stop("Supply `base_url` explicitly.", call. = FALSE)
