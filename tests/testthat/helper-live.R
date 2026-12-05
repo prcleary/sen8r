@@ -1,6 +1,6 @@
 # Live tests talk to a real SENAITE instance. They run only when the
 # SEN8R_TEST_PROFILE environment variable names a connection profile saved
-# with senaite_setup(), for example in .Renviron:
+# with senaite_set_profile(), for example in .Renviron:
 #
 #   SEN8R_TEST_PROFILE=lab-lan
 #

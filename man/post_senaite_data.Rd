@@ -10,7 +10,7 @@ post_senaite_data(body, profile = "default", encoding = c("json", "form"))
 \item{body}{A non-empty named list containing the create payload.
 Field names and nested values are passed to the API without flattening.}
 
-\item{profile}{Name of the connection profile saved by \code{\link[=senaite_setup]{senaite_setup()}}.}
+\item{profile}{Name of the connection profile saved by \code{\link[=senaite_set_profile]{senaite_set_profile()}}.}
 
 \item{encoding}{Request body encoding. Defaults to \code{"json"}; use \code{"form"}
 for a URL-encoded form.}
@@ -24,5 +24,5 @@ Submits a named list to the SENAITE \code{create} endpoint using the
 connection settings for the selected profile.
 }
 \seealso{
-\code{\link[=senaite_setup]{senaite_setup()}}, \code{\link[=get_senaite_data]{get_senaite_data()}}
+\code{\link[=senaite_set_profile]{senaite_set_profile()}}, \code{\link[=get_senaite_data]{get_senaite_data()}}
 }

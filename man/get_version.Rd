@@ -7,7 +7,7 @@
 get_version(profile = "default")
 }
 \arguments{
-\item{profile}{Name of the connection profile saved by \code{\link[=senaite_setup]{senaite_setup()}}.
+\item{profile}{Name of the connection profile saved by \code{\link[=senaite_set_profile]{senaite_set_profile()}}.
 Defaults to \code{"default"}.}
 }
 \value{

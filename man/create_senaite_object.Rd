@@ -20,7 +20,7 @@ for example \code{"/senaite/setup/samplepoints"}.}
 \item{fields}{Named list of fields for the new object. Field names and
 values are preserved; SENAITE validates type-specific requirements.}
 
-\item{profile}{Name of the connection profile saved by \code{\link[=senaite_setup]{senaite_setup()}}.}
+\item{profile}{Name of the connection profile saved by \code{\link[=senaite_set_profile]{senaite_set_profile()}}.}
 }
 \value{
 The response from \code{\link[=post_senaite_data]{post_senaite_data()}}, returned unchanged.

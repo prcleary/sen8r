@@ -1,10 +1,14 @@
-# SENAITE credential storage -----------------------------------------------
+# SENAITE connection profiles.
 #
-# Public function:
-#   senaite_setup()        Create or update a named connection profile.
+# Public functions:
+#   senaite_set_profile()      Create or update a named connection profile.
+#   senaite_list_profiles()    List the profiles stored on this computer.
+#   senaite_remove_profile()   Remove a profile's local credentials.
+#   senaite_check_connection() Verify a profile can reach its instance.
 #
-# Internal function for API callers:
-#   senaite_credentials()  Read a profile's URL, username, and password.
+# Internal, for API callers:
+#   senaite_credentials()      Read a profile's URL, username and password.
+#   senaite_default_profile()  Resolve the default profile name.
 
 
 # Backend selection --------------------------------------------------------
@@ -13,12 +17,15 @@
 # This environment holds the backend object, not a list of SENAITE passwords.
 .senaite_state <- new.env(parent = emptyenv())
 
+# Wrapped so tests can mock the operating system and cover both backends.
+senaite_os <- function() Sys.info()[["sysname"]]
+
 senaite_backend <- function() {
   if (!is.null(.senaite_state$backend)) {
     return(.senaite_state$backend)
   }
 
-  os <- Sys.info()[["sysname"]]
+  os <- senaite_os()
 
   backend <- switch(
     os,
@@ -33,6 +40,20 @@ senaite_backend <- function() {
 
   .senaite_state$backend <- backend
   backend
+}
+
+# On Linux a scheduled job cannot answer a passphrase prompt. Unlock the file
+# keyring from a passphrase file that only the job's account can read, named by
+# SEN8R_KEYRING_PASSPHRASE_FILE. Interactive sessions still prompt as usual.
+senaite_unlock_keyring <- function(backend = senaite_backend()) {
+  if (!identical(senaite_os(), "Linux")) return(invisible(FALSE))
+  if (!is.function(backend$keyring_is_locked)) return(invisible(FALSE))
+  if (!backend$keyring_is_locked()) return(invisible(FALSE))
+  path <- Sys.getenv("SEN8R_KEYRING_PASSPHRASE_FILE")
+  if (!nzchar(path) || !file.exists(path)) return(invisible(FALSE))
+  passphrase <- readLines(path, n = 1L, warn = FALSE)
+  backend$keyring_unlock(password = passphrase)
+  invisible(TRUE)
 }
 
 
@@ -79,7 +100,7 @@ senaite_normalize_base_url <- function(base_url, allow_http = FALSE) {
     )
   }
 
-  url <- httr::parse_url(base_url)
+  url <- httr2::url_parse(base_url)
 
   if (is.null(url$hostname) || !nzchar(url$hostname) ||
       !is.null(url$username) || !is.null(url$password)) {
@@ -101,8 +122,19 @@ senaite_normalize_base_url <- function(base_url, allow_http = FALSE) {
   base_url
 }
 
+# The default profile: an explicit option, then the environment, then "default".
+senaite_default_profile <- function() {
+  opt <- getOption("sen8r.profile")
+  if (is.character(opt) && length(opt) == 1L && !is.na(opt) && nzchar(opt)) {
+    return(opt)
+  }
+  env <- Sys.getenv("SEN8R_PROFILE")
+  if (nzchar(env)) return(env)
+  "default"
+}
 
-# Public setup function ----------------------------------------------------
+
+# Public profile functions -------------------------------------------------
 
 #' Configure credentials for a named SENAITE instance
 #'
@@ -113,11 +145,14 @@ senaite_normalize_base_url <- function(base_url, allow_http = FALSE) {
 #'
 #' @param profile Local profile name, such as `"default"`, `"lab-lan"`,
 #'   or `"production"`. Run setup again with the same name to update it.
-#' @param base_url Full SENAITE instance URL, including the port and instance
+#' @param base_url Full SENAITE instance URL, including its port and instance
 #'   path if applicable. If `NULL`, prompts interactively.
 #' @param username SENAITE account name. If `NULL`, prompts interactively.
 #' @param allow_http Whether to accept an unencrypted HTTP URL for this
 #'   profile. Defaults to `FALSE`. Only enable this deliberately.
+#' @param test_instance Whether this profile points at a disposable test
+#'   instance. Test-data functions refuse any profile not marked as a test
+#'   instance. Defaults to `FALSE`.
 #'
 #' @details Profiles using the same instance URL and username share a
 #'   password entry. Updating that password updates it for both profiles.
@@ -126,24 +161,26 @@ senaite_normalize_base_url <- function(base_url, allow_http = FALSE) {
 #' @returns Invisibly returns `NULL`.
 #' @examples
 #' \dontrun{
-#' senaite_setup(
+#' senaite_set_profile(
 #'   profile = "lab-lan",
 #'   base_url = "http://192.168.1.193:8080/senaite",
-#'   allow_http = TRUE
-#' )
-#'
-#' senaite_setup(
-#'   profile = "production",
-#'   base_url = "https://lab.example.org/senaite"
+#'   allow_http = TRUE,
+#'   test_instance = TRUE
 #' )
 #' }
 #' @export
-senaite_setup <- function(profile = "default", base_url = NULL,
-                          username = NULL, allow_http = FALSE) {
+senaite_set_profile <- function(profile = "default", base_url = NULL,
+                                username = NULL, allow_http = FALSE,
+                                test_instance = FALSE) {
   profile_key <- senaite_profile_key(profile)
 
+  if (!is.logical(test_instance) || length(test_instance) != 1L ||
+      is.na(test_instance)) {
+    stop("`test_instance` must be TRUE or FALSE.", call. = FALSE)
+  }
+
   if (!interactive()) {
-    stop("Run senaite_setup() in an interactive R session.", call. = FALSE)
+    stop("Run senaite_set_profile() in an interactive R session.", call. = FALSE)
   }
 
   backend <- senaite_backend()
@@ -173,9 +210,10 @@ senaite_setup <- function(profile = "default", base_url = NULL,
   username <- trimws(username)
 
   config <- list(
-    base_url   = base_url,
-    username   = username,
-    allow_http = uses_http
+    base_url      = base_url,
+    username      = username,
+    allow_http    = uses_http,
+    test_instance = test_instance
   )
 
   # The backend prompts for the password without putting it in R history.
@@ -196,14 +234,82 @@ senaite_setup <- function(profile = "default", base_url = NULL,
   invisible(NULL)
 }
 
+#' List the SENAITE profiles stored on this computer
+#'
+#' @returns A character vector of profile names, sorted. An empty store
+#'   returns `character(0)`.
+#' @export
+senaite_list_profiles <- function() {
+  backend <- senaite_backend()
+  if (!is.function(backend$list)) {
+    stop("This credential backend cannot list profiles.", call. = FALSE)
+  }
+  items <- backend$list()
+  services <- if (is.data.frame(items)) items$service else items$service_name
+  keys <- services[grepl("^sen8r:profile:", services)]
+  sort(sub("^sen8r:profile:", "", keys))
+}
+
+#' Remove a SENAITE profile's local credentials
+#'
+#' Deletes the profile's settings and its password entry from the local
+#' credential store. It does not touch anything on the SENAITE instance.
+#'
+#' @param profile Name of the profile to remove.
+#' @returns Invisibly returns `TRUE` if a profile was removed, `FALSE` if it
+#'   did not exist.
+#' @export
+senaite_remove_profile <- function(profile) {
+  profile_key <- senaite_profile_key(profile)
+  backend <- senaite_backend()
+
+  config_json <- tryCatch(
+    backend$get(service = profile_key, username = "config"),
+    error = function(e) NULL
+  )
+  if (is.null(config_json)) return(invisible(FALSE))
+
+  config <- jsonlite::fromJSON(config_json)
+  backend$delete(service = profile_key, username = "config")
+  tryCatch(
+    backend$delete(service = senaite_password_key(config$base_url),
+                   username = config$username),
+    error = function(e) NULL
+  )
+  invisible(TRUE)
+}
+
+#' Check that a profile can reach its SENAITE instance
+#'
+#' Reads the profile and requests the instance's version endpoint. Reports the
+#' instance URL, account and SENAITE version. Raises a classed error if the
+#' instance cannot be reached or the credentials are rejected.
+#'
+#' @param profile Name of the connection profile. Defaults to the resolved
+#'   default profile: option `sen8r.profile`, then `SEN8R_PROFILE`, then
+#'   `"default"`.
+#' @returns A named list with `base_url`, `username`, `version` and `url`.
+#' @export
+senaite_check_connection <- function(profile = senaite_default_profile()) {
+  auth <- senaite_credentials(profile)
+  version <- senaite_get_json(path = "version", auth = auth)
+  list(
+    base_url = auth$base_url,
+    username = auth$username,
+    version  = version$version,
+    url      = version$url
+  )
+}
+
 
 # Internal retrieval function ----------------------------------------------
 
 # Use this inside the package's HTTP request code. Do not log or print its
 # result: the password must be available in memory to authenticate a request.
-senaite_credentials <- function(profile = "default") {
+senaite_credentials <- function(profile = senaite_default_profile()) {
   profile_key <- senaite_profile_key(profile)
   backend <- senaite_backend()
+  senaite_unlock_keyring(backend)
 
   config_json <- tryCatch(
     backend$get(service = profile_key, username = "config"),
@@ -211,7 +317,7 @@ senaite_credentials <- function(profile = "default") {
       stop(
         "Cannot read SENAITE profile '", profile, "'. ",
         "Check that the credential store can be unlocked and that you ",
-        "have run senaite_setup() for this profile.\n",
+        "have run senaite_set_profile() for this profile.\n",
         "Backend message: ", conditionMessage(e),
         call. = FALSE
       )
@@ -230,8 +336,9 @@ senaite_credentials <- function(profile = "default") {
   )
 
   invisible(list(
-    base_url = base_url,
-    username = config$username,
-    password = password
+    base_url      = base_url,
+    username      = config$username,
+    password      = password,
+    test_instance = isTRUE(config$test_instance)
   ))
 }

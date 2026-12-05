@@ -20,7 +20,7 @@
 #'   profile = "lab-lan"
 #' )
 #' }
-#' @seealso [get_senaite_data()], [senaite_setup()]
+#' @seealso [get_senaite_data()], [senaite_set_profile()]
 #' @name senaite_endpoints
 NULL
 

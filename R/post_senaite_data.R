@@ -5,14 +5,14 @@
 #'
 #' @param body A non-empty named list containing the create payload.
 #'   Field names and nested values are passed to the API without flattening.
-#' @param profile Name of the connection profile saved by [senaite_setup()].
+#' @param profile Name of the connection profile saved by [senaite_set_profile()].
 #' @param encoding Request body encoding. Defaults to `"json"`; use `"form"`
 #'   for a URL-encoded form.
 #'
 #' @returns The parsed, unflattened JSON response, or `NULL` for an empty
 #'   successful response. HTTP errors raise an error.
 #'
-#' @seealso [senaite_setup()], [get_senaite_data()]
+#' @seealso [senaite_set_profile()], [get_senaite_data()]
 #' @export
 post_senaite_data <- function(body, profile = "default", encoding = c("json", "form")) {
   keys <- names(body)

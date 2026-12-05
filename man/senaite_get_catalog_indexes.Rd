@@ -9,7 +9,7 @@ senaite_get_catalog_indexes(catalog_id, profile = "default")
 \arguments{
 \item{catalog_id}{A single catalog ID on the selected SENAITE instance.}
 
-\item{profile}{Name of the connection profile saved by \code{\link[=senaite_setup]{senaite_setup()}}.
+\item{profile}{Name of the connection profile saved by \code{\link[=senaite_set_profile]{senaite_set_profile()}}.
 Defaults to \code{"default"}.}
 }
 \value{

@@ -41,5 +41,5 @@ construct_senaite_url(
 
 }
 \seealso{
-\code{\link[=get_senaite_data]{get_senaite_data()}}, \code{\link[=senaite_setup]{senaite_setup()}}
+\code{\link[=get_senaite_data]{get_senaite_data()}}, \code{\link[=senaite_set_profile]{senaite_set_profile()}}
 }

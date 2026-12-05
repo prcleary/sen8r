@@ -28,7 +28,7 @@
 #'   base_url = "https://lims.example.com/senaite"
 #' )
 #'
-#' @seealso [get_senaite_data()], [senaite_setup()]
+#' @seealso [get_senaite_data()], [senaite_set_profile()]
 #' @export
 construct_senaite_url <- function(endpoint, params = list(), base_url) {
   if (missing(base_url)) {

@@ -42,14 +42,14 @@ Save a connection profile once on each computer. You are asked for the password,
 ```{r}
 library(sen8r)
 
-senaite_setup(
+senaite_set_profile(
   profile = "lab",
   base_url = "https://lims.example.org/senaite",
   username = "jsmith"
 )
 ```
 
-Run `senaite_setup()` again with the same profile name to change the details. For an instance on a local network without HTTPS, add `allow_http = TRUE`.
+Run `senaite_set_profile()` again with the same profile name to change the details. For an instance on a local network without HTTPS, add `allow_http = TRUE`.
 
 ## Read data
 

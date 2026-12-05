@@ -12,7 +12,7 @@
 #' @param limit Positive whole number of records to request per page.
 #'   This is a page size, not a limit on the total number returned.
 #' @param verbose If `TRUE`, report download progress.
-#' @param profile Name of the connection profile saved by [senaite_setup()].
+#' @param profile Name of the connection profile saved by [senaite_set_profile()].
 #'   Defaults to `"default"`.
 #'
 #' @returns A list of SENAITE records. An empty collection returns `list()`.
@@ -32,7 +32,7 @@
 #' )
 #' }
 #'
-#' @seealso [senaite_setup()]
+#' @seealso [senaite_set_profile()]
 #' @export
 get_senaite_data <- function(endpoint = "analysis",
                              params = list(),

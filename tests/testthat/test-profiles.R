@@ -35,6 +35,16 @@ test_that("instance URLs are tidied and checked", {
   expect_error(senaite_normalize_base_url("https://a.org", allow_http = NA), "`allow_http`")
 })
 
+test_that("the default profile comes from option, then env, then 'default'", {
+  withr::local_options(sen8r.profile = NULL)
+  withr::local_envvar(SEN8R_PROFILE = "")
+  expect_identical(senaite_default_profile(), "default")
+  withr::local_envvar(SEN8R_PROFILE = "from-env")
+  expect_identical(senaite_default_profile(), "from-env")
+  withr::local_options(sen8r.profile = "from-option")
+  expect_identical(senaite_default_profile(), "from-option")
+})
+
 test_that("senaite_credentials() reads a stored profile", {
   backend <- local_fake_keyring()
   store_fake_profile(backend, "lab", base_url = "http://192.168.1.10:8080/senaite",
@@ -43,8 +53,14 @@ test_that("senaite_credentials() reads a stored profile", {
   expect_identical(
     senaite_credentials("lab"),
     list(base_url = "http://192.168.1.10:8080/senaite", username = "tester",
-         password = "s3cret")
+         password = "s3cret", test_instance = FALSE)
   )
+})
+
+test_that("a profile can be marked as a test instance", {
+  backend <- local_fake_keyring()
+  store_fake_profile(backend, "lab", test_instance = TRUE)
+  expect_true(senaite_credentials("lab")$test_instance)
 })
 
 test_that("profiles sharing a URL and username share one password", {
@@ -68,11 +84,36 @@ test_that("a stored HTTP URL needs the profile's HTTP opt-in", {
   expect_error(senaite_credentials("lab"), "uses HTTP")
 })
 
-test_that("senaite_setup() checks the profile name, then needs an interactive session", {
+test_that("senaite_set_profile() checks the profile name, then needs an interactive session", {
   local_fake_keyring()
-  expect_error(senaite_setup("bad name"), "`profile` must be a name")
+  expect_error(senaite_set_profile("bad name"), "`profile` must be a name")
+  expect_error(senaite_set_profile("lab", test_instance = NA), "`test_instance`")
   skip_if(interactive())
-  expect_error(senaite_setup("lab"), "interactive R session")
+  expect_error(senaite_set_profile("lab"), "interactive R session")
+})
+
+test_that("profiles can be listed and removed", {
+  backend <- local_fake_keyring()
+  expect_identical(senaite_list_profiles(), character(0))
+  store_fake_profile(backend, "lab")
+  store_fake_profile(backend, "prod", base_url = "https://prod.example.org/senaite")
+  expect_identical(senaite_list_profiles(), c("lab", "prod"))
+
+  expect_true(senaite_remove_profile("lab"))
+  expect_identical(senaite_list_profiles(), "prod")
+  expect_error(senaite_credentials("lab"), "Cannot read SENAITE profile")
+  expect_false(senaite_remove_profile("lab"))   # already gone
+})
+
+test_that("senaite_check_connection() reports the instance version", {
+  local_fake_keyring()
+  local_fake_senaite(get = function(path, query) {
+    expect_identical(path, "version")
+    list(version = "2.6.0", url = "https://lims.example.org/senaite")
+  })
+  out <- senaite_check_connection("default")
+  expect_identical(out$version, "2.6.0")
+  expect_identical(out$username, "tester")
 })
 
 test_that("the keyring backend is cached for the session", {
@@ -86,4 +127,26 @@ test_that("the keyring backend matches the operating system", {
 
   expected <- if (.Platform$OS.type == "windows") "backend_wincred" else "backend_file"
   expect_s3_class(senaite_backend(), expected)
+})
+
+test_that("a scheduled job unlocks the Linux keyring from a passphrase file", {
+  unlocked <- NULL
+  backend <- list(
+    keyring_is_locked = function() TRUE,
+    keyring_unlock = function(password) { unlocked <<- password; invisible(TRUE) }
+  )
+  path <- withr::local_tempfile(lines = "file-passphrase")
+  withr::local_envvar(SEN8R_KEYRING_PASSPHRASE_FILE = path)
+  local_mocked_bindings(senaite_os = function() "Linux", .package = "sen8r")
+
+  expect_true(senaite_unlock_keyring(backend))
+  expect_identical(unlocked, "file-passphrase")
+})
+
+test_that("keyring unlock is skipped when not applicable", {
+  withr::local_envvar(SEN8R_KEYRING_PASSPHRASE_FILE = "")
+  local_mocked_bindings(senaite_os = function() "Linux", .package = "sen8r")
+  expect_false(senaite_unlock_keyring(fake_keyring()))   # no lock methods
+  local_mocked_bindings(senaite_os = function() "Windows", .package = "sen8r")
+  expect_false(senaite_unlock_keyring(fake_keyring()))
 })

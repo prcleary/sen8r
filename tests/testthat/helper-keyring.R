@@ -1,5 +1,5 @@
 # An in-memory stand-in for a keyring backend, so tests never touch
-# Windows Credential Manager or a Linux file keyring. It provides the three
+# Windows Credential Manager or a Linux file keyring. It provides the
 # backend methods that sen8r calls.
 fake_keyring <- function(prompt_password = "prompted-password") {
   store <- new.env(parent = emptyenv())
@@ -27,6 +27,19 @@ fake_keyring <- function(prompt_password = "prompted-password") {
                               keyring = NULL) {
       assign(key(service, username), password, envir = store)
       invisible(NULL)
+    },
+    list = function(keyring = NULL) {
+      ks <- ls(store)
+      svc <- vapply(strsplit(ks, "\u001f", fixed = TRUE),
+                    function(p) p[1], character(1))
+      data.frame(service_name = svc, stringsAsFactors = FALSE)
+    },
+    delete = function(service, username = NULL, keyring = NULL) {
+      k <- key(service, username)
+      if (exists(k, envir = store, inherits = FALSE)) {
+        rm(list = k, envir = store)
+      }
+      invisible(NULL)
     }
   )
 }
@@ -42,13 +55,13 @@ local_fake_keyring <- function(backend = fake_keyring(),
   invisible(backend)
 }
 
-# Store a profile in the same format that senaite_setup() writes.
+# Store a profile in the same format that senaite_set_profile() writes.
 store_fake_profile <- function(backend, profile = "default",
                                base_url = "https://lims.example.org/senaite",
                                username = "tester", password = "s3cret",
-                               allow_http = FALSE) {
+                               allow_http = FALSE, test_instance = FALSE) {
   config <- list(base_url = base_url, username = username,
-                 allow_http = allow_http)
+                 allow_http = allow_http, test_instance = test_instance)
   backend$set_with_value(
     service = senaite_profile_key(profile),
     username = "config",

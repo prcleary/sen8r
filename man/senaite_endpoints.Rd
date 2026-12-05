@@ -849,7 +849,7 @@ This is a page size, not a limit on the total number returned.}
 
 \item{verbose}{If \code{TRUE}, report download progress.}
 
-\item{profile}{Name of the connection profile saved by \code{\link[=senaite_setup]{senaite_setup()}}.
+\item{profile}{Name of the connection profile saved by \code{\link[=senaite_set_profile]{senaite_set_profile()}}.
 Defaults to \code{"default"}.}
 }
 \value{
@@ -874,5 +874,5 @@ verified <- get_analysisrequest(
 }
 }
 \seealso{
-\code{\link[=get_senaite_data]{get_senaite_data()}}, \code{\link[=senaite_setup]{senaite_setup()}}
+\code{\link[=get_senaite_data]{get_senaite_data()}}, \code{\link[=senaite_set_profile]{senaite_set_profile()}}
 }
