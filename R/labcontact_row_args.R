@@ -1,12 +1,12 @@
-#' Map one spreadsheet row to create_labcontact arguments
+#' Map one spreadsheet row to senaite_create_lab_contact arguments
 #'
 #' Requires `firstname` and `surname`. Optional scalar columns use the
-#' argument names of `create_labcontact`. Address columns use `physical_`
+#' argument names of `senaite_create_lab_contact`. Address columns use `physical_`
 #' or `postal_` followed by address, city, district, state, zip, or country.
 #' Blank optional cells are omitted. Non-blank cells must contain text.
 #'
 #' @param row A one-row data frame or tibble.
-#' @returns A named argument list for `create_labcontact`, excluding profile.
+#' @returns A named argument list for `senaite_create_lab_contact`, excluding profile.
 #' @export
 labcontact_row_args <- function(row) {
   if (!is.data.frame(row) || nrow(row) != 1L) {

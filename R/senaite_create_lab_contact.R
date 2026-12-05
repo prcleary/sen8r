@@ -22,7 +22,7 @@
 #' @returns The original create response. The new contact's UID is in
 #'   `result$items[[1L]]$uid`.
 #' @export
-create_labcontact <- function(firstname, surname, profile = "default",
+senaite_create_lab_contact <- function(firstname, surname, profile = "default",
                               parent_path = "/senaite/bika_setup/bika_labcontacts",
                               salutation = NULL, job_title = NULL,
                               email_address = NULL, business_phone = NULL,

@@ -26,7 +26,7 @@ local({
 
   fetch <- function(path, query = list()) {
     response <- httr::GET(
-      sen8r::construct_senaite_url(path, query, auth$base_url),
+      sen8r:::construct_senaite_url(path, query, auth$base_url),
       httr::authenticate(auth$username, auth$password, type = "basic"),
       httr::accept_json(),
       httr::config(followlocation = 0L)

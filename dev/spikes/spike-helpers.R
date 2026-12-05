@@ -53,7 +53,7 @@ spike_confirm_target <- function(auth) {
 # URL builders -------------------------------------------------------------
 
 api_url <- function(path, auth, query = list()) {
-  sen8r::construct_senaite_url(path, query, auth$base_url)
+  sen8r:::construct_senaite_url(path, query, auth$base_url)
 }
 rest_url <- function(path, auth) {
   paste0(sub("/+$", "", auth$base_url), "/", sub("^/+", "", path))

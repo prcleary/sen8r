@@ -29,7 +29,6 @@
 #' )
 #'
 #' @seealso [senaite_get()], [senaite_set_profile()]
-#' @export
 construct_senaite_url <- function(endpoint, params = list(), base_url) {
   if (missing(base_url)) {
     stop("Supply `base_url` explicitly.", call. = FALSE)

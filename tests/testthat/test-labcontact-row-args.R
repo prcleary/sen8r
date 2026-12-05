@@ -8,7 +8,7 @@ contacts <- data.frame(
   stringsAsFactors = FALSE
 )
 
-test_that("a row becomes create_labcontact() arguments", {
+test_that("a row becomes senaite_create_lab_contact() arguments", {
   expect_identical(
     labcontact_row_args(contacts[1, , drop = FALSE]),
     list(firstname = "Alex", surname = "Example", middle_name = "Morgan",
@@ -49,7 +49,7 @@ test_that("required, unknown and non-text cells are errors", {
 })
 
 test_that("the mapper prepares a batch of lab contacts", {
-  plan <- create_from_rows(contacts, create_labcontact, labcontact_row_args)
+  plan <- create_from_rows(contacts, senaite_create_lab_contact, labcontact_row_args)
   expect_identical(plan$report$status, c("ready", "ready"))
   expect_identical(plan$arguments[[1]]$physical_address$zip, "01234")
   expect_null(plan$arguments[[1]]$postal_address)

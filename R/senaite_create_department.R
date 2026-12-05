@@ -11,7 +11,7 @@
 #' @param parent_path Site path to the departments folder.
 #' @returns The original create response, after successful verification.
 #' @export
-create_department <- function(title, department_id, manager_uid,
+senaite_create_department <- function(title, department_id, manager_uid,
                               profile = "default",
                               parent_path = "/senaite/setup/departments") {
   inputs <- list(title = title, department_id = department_id,

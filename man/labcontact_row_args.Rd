@@ -2,7 +2,7 @@
 % Please edit documentation in R/labcontact_row_args.R
 \name{labcontact_row_args}
 \alias{labcontact_row_args}
-\title{Map one spreadsheet row to create_labcontact arguments}
+\title{Map one spreadsheet row to senaite_create_lab_contact arguments}
 \usage{
 labcontact_row_args(row)
 }
@@ -10,11 +10,11 @@ labcontact_row_args(row)
 \item{row}{A one-row data frame or tibble.}
 }
 \value{
-A named argument list for \code{create_labcontact}, excluding profile.
+A named argument list for \code{senaite_create_lab_contact}, excluding profile.
 }
 \description{
 Requires \code{firstname} and \code{surname}. Optional scalar columns use the
-argument names of \code{create_labcontact}. Address columns use \code{physical_}
+argument names of \code{senaite_create_lab_contact}. Address columns use \code{physical_}
 or \code{postal_} followed by address, city, district, state, zip, or country.
 Blank optional cells are omitted. Non-blank cells must contain text.
 }

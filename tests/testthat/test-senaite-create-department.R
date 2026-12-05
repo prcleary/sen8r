@@ -2,9 +2,9 @@ manager <- "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
 new_uid <- "d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0"
 departments_path <- "/senaite/setup/departments"
 
-# create_department() reads the departments folder with progress messages
+# senaite_create_department() reads the departments folder with progress messages
 # switched on. These tests do not check the messages.
-create_quietly <- function(...) suppressMessages(create_department(...))
+create_quietly <- function(...) suppressMessages(senaite_create_department(...))
 
 # A fake departments folder. The POST handler saves what it receives; set
 # `saved_manager` to make the saved manager differ from the request.
@@ -55,7 +55,7 @@ test_that("progress messages report each read of the departments folder", {
   withr::local_options(sen8r.verbose = TRUE)
   srv <- department_server()
   local_fake_senaite(get = srv$get, post = srv$post)
-  messages <- capture_messages(create_department("Microbiology", "MICRO", manager))
+  messages <- capture_messages(senaite_create_department("Microbiology", "MICRO", manager))
   expect_length(messages, 2)
   expect_match(messages, "Downloading department: page 1", all = TRUE)
 })
@@ -106,8 +106,8 @@ test_that("a create response without one UID is an error", {
 
 test_that("inputs are checked before any request", {
   log <- local_fake_senaite()
-  expect_error(create_department("", "MICRO", manager), "`title` must be one non-empty string")
-  expect_error(create_department("Microbiology", NA_character_, manager), "`department_id`")
-  expect_error(create_department("Microbiology", "MICRO", c(manager, manager)), "`manager_uid`")
+  expect_error(senaite_create_department("", "MICRO", manager), "`title` must be one non-empty string")
+  expect_error(senaite_create_department("Microbiology", NA_character_, manager), "`department_id`")
+  expect_error(senaite_create_department("Microbiology", "MICRO", c(manager, manager)), "`manager_uid`")
   expect_length(log$get, 0)
 })

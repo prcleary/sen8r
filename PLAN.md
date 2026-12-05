@@ -16,8 +16,8 @@ Each phase is finished completely (code, tests, documentation and NEWS) before t
 |---|---|---|
 | 0. Safety net | Complete | CI passed on Windows and Linux. See [Phase 0 results](#phase-0-results). |
 | 1. Write-path spikes | Complete | All six spikes run on the test instance; results in the developer article. See [Phase 1 results](#phase-1-results). |
-| 2. Foundation | Not started; next | |
-| 3. Write engine and workbook | Not started | |
+| 2. Foundation | Complete | httr2 request layer, profiles, readers, registry + getters, transform, reports, add-on discovery. See [Phase 2 results](#phase-2-results). Write-engine exports/folder paths finalised in Phase 3. |
+| 3. Write engine and workbook | Not started; next | |
 | 4. Core metadata | Not started | |
 | 5. Microbiology and AMR metadata | Not started | |
 | 6. End-to-end build | Not started | |
@@ -53,24 +53,63 @@ All six spikes ran against the SENAITE 2.6.0 test instance on 5 December 2026. S
 
 **Done-when met:** every field kind has a verified create and update method, and lab users are confirmed (both routes). The write strategy per field goes into the registry in Phase 3.
 
+### Phase 2 results
+
+Phase 2 (Foundation) is complete. The package is now agnostic to the metadata and
+built on httr2:
+
+- **Request layer** (`R/request.R`): one httr2 function, Basic auth + timeout +
+  `sen8r/<version>` user agent, GET-only retry with backoff (never a POST),
+  redirect refusal, HTML login-page detection, and classed errors
+  (`sen8r_http_error`, `sen8r_auth_error`, `sen8r_not_found`, `sen8r_addon_missing`)
+  carrying SENAITE's JSON message. Repeated query keys for vector values.
+- **Profiles** (`R/profiles.R`): `senaite_set_profile()` (+`test_instance`),
+  `senaite_list_profiles()`, `senaite_remove_profile()`, `senaite_check_connection()`;
+  default resolution (option → env → `"default"`); OS wrapper; scheduled-job
+  keyring unlock via `SEN8R_KEYRING_PASSPHRASE_FILE`.
+- **Readers** (`R/read.R`): `senaite_get()` (sorted paging, UID dedup,
+  complete/children/flatten), `senaite_get_record()`, `senaite_version()`,
+  `senaite_catalogs()`, `senaite_catalog_indexes()`, and `senaite_search()` with
+  mandatory index checks.
+- **Registry + getters** (`R/registry.R`, `R/getters.R`): one entry per entity
+  (type, portal_type, plural, catalog, addon) driving 67 generated
+  `senaite_get_<plural>()` getters.
+- **Transform** (`R/transform.R`): `senaite_flatten()` (UTC date parsing) and
+  vectorised `senaite_decode_results()`.
+- **Reports** (`R/reports.R`): `senaite_download_reports()` (profile-based,
+  base-URL-restricted, no silent overwrite).
+- **Add-on discovery** (`R/site.R`): `senaite_addons()` / `senaite_has_addon()`
+  probe representative type endpoints (works for low-privilege accounts), cached
+  per instance; getters raise `sen8r_addon_missing` when an add-on is absent.
+- **Renames:** clean break to `senaite_*` for the read path, profiles, transform,
+  reports and the two concrete creators; `construct_senaite_url()` and
+  `senaite_create_body()` are now internal; `httr` dropped. NEWS lists the renames;
+  README rewritten with a five-minute start and a from-scratch setup walkthrough.
+
+**Carried into Phase 3 (write path):** the write-engine exports
+(`post_senaite_data()`, `create_senaite_object()`, `create_from_rows()`,
+`labcontact_row_args()`) become `senaite_create()`/`senaite_update()` and the
+internal workbook engine; the creators' hard-coded `parent_path` defaults are
+replaced by site folder-path discovery. The read path has no hard-coded site paths.
+
 ### Picking up the work
 
 **Where things stand (5 December 2026)**
 
 - All work is on the `dev` branch, which has not been merged into `main`; the README installs from `dev`. Merging is part of the Phase 10 release.
-- Phase 0 and Phase 1 are complete. The spike scripts are in `dev/spikes/`; their findings are in the developer article. The test instance holds `zz-sen8r-test-*` objects from the spikes; roll it back to its template before the Phase 6 end-to-end build.
-- `dev/populate-example-lab.R` populates a plausible GLASS/CLSI example set on the test instance. It is a **dev/example tool, not package logic**: the package itself must stay **agnostic to the metadata** it populates (the registry + workbook drive everything, [section 5.2](#52-the-type-registry)). This example data is the seed for the example workbook (D22), which the agnostic importer will consume in Phase 3.
-- **README deliverable:** a complete, from-scratch walkthrough of setting up a blank instance with the package, marking every manual step. It is built up as the setup capability lands (Phase 3) and finalised in Phase 10; see [section 11](#11-testing-and-documentation).
-- **Phase 2 (Foundation) is next.** The write methods proven in Phase 1 feed the request layer and, later, the registry's per-field write strategy.
-- The function names are still the old ones (`get_senaite_data()`, `create_department()` and so on). The `senaite_` names in [section 6](#6-naming-conventions-and-function-map) arrive in Phase 2.
-- **Testing:** for now use the existing test instance. A **fresh SENAITE instance on a new URL (same credentials)** will be provided for the next iteration's end-to-end testing; add a profile for it when ready. Profiles already support multiple URLs.
+- Phases 0, 1 and 2 are complete. The spike scripts are in `dev/spikes/`; their findings are in the developer article. The test instance holds `zz-sen8r-test-*` objects from the spikes; roll it back to its template before the Phase 6 end-to-end build.
+- `dev/populate-example-lab.R` populates a plausible GLASS/CLSI example set on the test instance. It is a **dev/example tool, not package logic**: the package itself stays **agnostic to the metadata** (the registry + workbook drive everything, [section 5.2](#52-the-type-registry)). This example data is the seed for the example workbook (D22), which the agnostic importer will consume in Phase 3.
+- **README deliverable:** a from-scratch walkthrough is drafted in the README (marking manual steps and the Phase 3 workbook steps); it is completed as the workbook import lands and finalised in Phase 10.
+- **Phase 3 (Write engine and workbook) is next.** The per-field write methods proven in Phase 1 go into the registry's field specs; the engine creates/updates with read-back verification in dependency order; the workbook (openxlsx2) provides template/check/import/export.
+- **Testing:** for now use the existing test instance. A **fresh SENAITE instance on a new URL (same credentials)** will be provided for end-to-end testing; add a profile for it when ready. Profiles already support multiple URLs.
 - One question is still open: the name of the admission date field (Q6). It is needed only in Phases 8 and 9.
 
-**Before starting Phase 2**
+**Before starting Phase 3**
 
-1. The request layer moves to httr2 ([Phase 2](#phase-2--foundation)). Keep the Phase 1 findings beside you: never retry a POST, read every write back, and treat a reported error as unreliable until the read-back confirms it.
-2. The per-field write strategy proven in Phase 1 belongs in the registry (Phase 3), but the request layer must already support jsonapi form/JSON and restapi `POST`/`PATCH`/`DELETE`, repeated query keys, and classed errors.
-3. Run `devtools::test()` after each change; the offline suite must stay green. Live tests run only when `SEN8R_TEST_PROFILE` names a profile.
+1. Add field specs to the registry (write/read keys, kind, required, updatable, write method from the Phase 1 findings). Keep the package agnostic: no hard-coded metadata.
+2. Build the write engine (`senaite_create()`/`senaite_update()`) with create-or-update semantics, read-back verification, dependency order, and resume. Never retry a POST; treat a reported error as unreliable until the read-back confirms it.
+3. Replace the creators' hard-coded `parent_path` defaults with site folder-path discovery; fold `create_from_rows()`/`labcontact_row_args()` into the workbook engine.
+4. Run `devtools::test()` after each change; the offline suite must stay green. Live tests run only when `SEN8R_TEST_PROFILE` names a profile.
 
 **How each phase is finished**
 
