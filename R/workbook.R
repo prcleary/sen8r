@@ -15,7 +15,17 @@ workbook_sheets <- function() {
     list(sheet = "LabUsers", entity = "labuser", mode = "user"),
     list(sheet = "Departments", entity = "department", mode = "write"),
     list(sheet = "LabContactDepartments", entity = "labcontact", mode = "write",
-         only = c("email_address", "departments"))
+         only = c("email_address", "departments")),
+    list(sheet = "Clients", entity = "client", mode = "write"),
+    list(sheet = "ClientContacts", entity = "contact", mode = "write"),
+    list(sheet = "ContainerTypes", entity = "containertype", mode = "write"),
+    list(sheet = "Preservations", entity = "samplepreservation", mode = "write"),
+    list(sheet = "Containers", entity = "samplecontainer", mode = "write"),
+    list(sheet = "SampleMatrices", entity = "samplematrix", mode = "write"),
+    list(sheet = "SampleTypes", entity = "sampletype", mode = "write"),
+    list(sheet = "SamplePoints", entity = "samplepoint", mode = "write"),
+    list(sheet = "Manufacturers", entity = "manufacturer", mode = "write"),
+    list(sheet = "Suppliers", entity = "supplier", mode = "write")
   )
 }
 

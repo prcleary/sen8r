@@ -3,7 +3,11 @@ test_that("the template has one sheet per entity plus README and _meta", {
   senaite_write_template(path)
   wb <- senaite_read_workbook(path)
   expect_identical(names(wb), c("Laboratory", "LabContacts", "LabUsers",
-                                "Departments", "LabContactDepartments"))
+                                "Departments", "LabContactDepartments",
+                                "Clients", "ClientContacts", "ContainerTypes",
+                                "Preservations", "Containers", "SampleMatrices",
+                                "SampleTypes", "SamplePoints", "Manufacturers",
+                                "Suppliers"))
   # Address fields expand into their parts.
   expect_true(all(c("physical_address", "physical_city", "postal_zip") %in%
                     names(wb$LabContacts)))

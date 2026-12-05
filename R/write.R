@@ -40,7 +40,19 @@ cached_records <- function(type, profile) {
 site_path <- function(auth) {
   sub("/+$", "", httr2::url_parse(auth$base_url)$path)
 }
-entity_parent_path <- function(entity, auth) {
+entity_parent_path <- function(entity, auth, values = NULL, profile = NULL) {
+  # A nested entity (e.g. a client contact) lives inside another object whose
+  # path comes from a reference field in the row.
+  if (!is.null(entity$parent_field) && !is.null(values)) {
+    ref <- values[[entity$parent_field]]
+    if (!is.null(ref) && nzchar(trimws(as.character(ref)))) {
+      f <- field_by_column(entity, entity$parent_field)
+      uid <- resolve_ref(ref, f, profile)
+      target <- senaite_entity(f$to)
+      rec <- Filter(function(r) identical(r$uid, uid), cached_records(f$to, profile))
+      if (length(rec) && !is.null(rec[[1L]]$path)) return(rec[[1L]]$path)
+    }
+  }
   paste0(site_path(auth), "/", entity$folder)
 }
 
@@ -125,6 +137,7 @@ address_parts <- function(prefix, values) {
 prepare_row <- function(entity, values, profile, partial = FALSE) {
   entries <- list()
   for (f in entity$fields) {
+    if (isTRUE(f$transient)) next   # used only for parent/dependency resolution
     if (identical(f$kind, "address")) {
       addr <- address_parts(f$column, values)
       if (!length(addr)) {
@@ -214,54 +227,64 @@ verify_field <- function(field, saved, expect) {
 }
 
 # Send a create or update using the entity's proven transport. Returns the UID.
-send_write <- function(entity, auth, payload, existing) {
-  parent <- entity_parent_path(entity, auth)
+send_write <- function(entity, auth, payload, existing, parent_path = NULL) {
+  parent <- parent_path %||% entity_parent_path(entity, auth)
+  refs_fields <- Filter(function(f) f$kind %in% c("ref", "refs"), entity$fields)
+  ref_keys <- vapply(refs_fields, function(f) f$write, character(1))
+  ref_kind <- setNames(vapply(refs_fields, function(f) f$kind, character(1)), ref_keys)
+
+  # Set reference fields with a jsonapi form update (:list for multi-valued).
+  # This is the route that reliably saves DX references (Phase 1).
+  set_refs <- function(uid, refs) {
+    form <- list()
+    for (k in names(refs)) {
+      vals <- if (identical(ref_kind[[k]], "refs")) as.list(refs[[k]]) else list(refs[[k]])
+      for (v in vals) {
+        form[[length(form) + 1L]] <- v
+        names(form)[length(form)] <- if (identical(ref_kind[[k]], "refs"))
+          paste0(k, ":list") else k
+      }
+    }
+    senaite_post_json(paste0("update/", uid), auth, form, encoding = "form")
+  }
+
   if (is.null(existing)) {
-    if (identical(entity$write_method, "restapi")) {
-      if (is.null(payload$description)) payload$description <- ""
-      body <- c(list(`@type` = entity$portal_type), payload)
+    refs <- payload[intersect(ref_keys, names(payload))]
+    plain <- payload[setdiff(names(payload), ref_keys)]
+
+    uid <- if (identical(entity$write_method, "restapi")) {
+      if (is.null(plain$description)) plain$description <- ""
+      body <- c(list(`@type` = entity$portal_type), plain)
       res <- senaite_request("POST", paste0(auth$base_url, "/", entity$folder),
                              auth, body = body, encoding = "json")
-      return(res$UID %||% res$uid)
-    }
-    body <- c(list(portal_type = entity$portal_type, parent_path = parent), payload)
-    refs_fields <- Filter(function(f) identical(f$kind, "refs"), entity$fields)
-    ref_keys <- vapply(refs_fields, function(f) f$write, character(1))
-    if (any(ref_keys %in% names(body))) {
-      form <- body[!names(body) %in% ref_keys]
-      for (k in intersect(ref_keys, names(body))) {
-        for (v in body[[k]]) {
-          form[[length(form) + 1L]] <- v
-          names(form)[length(form)] <- paste0(k, ":list")
-        }
-      }
-      res <- senaite_post_json("create", auth, form, encoding = "form")
+      res$UID %||% res$uid
     } else {
+      body <- c(list(portal_type = entity$portal_type, parent_path = parent), plain)
       res <- senaite_post_json("create", auth, body, encoding = "json")
+      if (length(res$items) == 1L) res$items[[1L]]$uid else NULL
     }
-    return(if (length(res$items) == 1L) res$items[[1L]]$uid else NULL)
+    if (!is.null(uid) && length(refs)) set_refs(uid, refs)
+    return(uid)
   }
+
   uid <- existing$uid
-  if (identical(entity$write_method, "restapi")) {
+  if (identical(entity$write_method, "restapi") &&
+      !any(ref_keys %in% names(payload))) {
     url <- existing$url %||% paste0(auth$base_url, "/", entity$folder, "/", existing$id)
     senaite_request("PATCH", url, auth, body = payload, encoding = "json")
     return(uid)
   }
-  # jsonapi: multi-valued references must be form :list entries, not JSON.
-  refs_fields <- Filter(function(f) identical(f$kind, "refs"), entity$fields)
-  ref_keys <- vapply(refs_fields, function(f) f$write, character(1))
-  if (any(ref_keys %in% names(payload))) {
-    form <- payload[!names(payload) %in% ref_keys]
-    for (k in intersect(ref_keys, names(payload))) {
-      for (v in payload[[k]]) {
-        form[[length(form) + 1L]] <- v
-        names(form)[length(form)] <- paste0(k, ":list")
-      }
+  refs <- payload[intersect(ref_keys, names(payload))]
+  plain <- payload[setdiff(names(payload), ref_keys)]
+  if (length(plain)) {
+    if (identical(entity$write_method, "restapi")) {
+      url <- existing$url %||% paste0(auth$base_url, "/", entity$folder, "/", existing$id)
+      senaite_request("PATCH", url, auth, body = plain, encoding = "json")
+    } else {
+      senaite_post_json(paste0("update/", uid), auth, plain, encoding = "json")
     }
-    senaite_post_json(paste0("update/", uid), auth, form, encoding = "form")
-  } else {
-    senaite_post_json(paste0("update/", uid), auth, payload, encoding = "json")
   }
+  if (length(refs)) set_refs(uid, refs)
   uid
 }
 
@@ -327,7 +350,7 @@ write_entity <- function(entity, values, profile, if_exists = "update",
     if (dry_run) {
       return(list(action = "update", uid = existing$uid, payload = diff, dry_run = TRUE))
     }
-    uid <- send_write(entity, auth, diff, existing)
+    uid <- send_write(entity, auth, diff, existing, entity_parent_path(entity, auth, values, profile))
     saved <- senaite_get_record(uid, profile)
     bad <- names(diff)[!vapply(names(diff), function(k) {
       f <- Filter(function(fl) identical(fl$write, k), entity$fields)[[1L]]
@@ -344,7 +367,7 @@ write_entity <- function(entity, values, profile, if_exists = "update",
   if (dry_run) {
     return(list(action = "create", payload = payload, dry_run = TRUE))
   }
-  uid <- send_write(entity, auth, payload, NULL)
+  uid <- send_write(entity, auth, payload, NULL, entity_parent_path(entity, auth, values, profile))
   if (is.null(uid)) {
     stop("Create of '", entity$type, "' returned no UID. Check SENAITE before retrying.",
          call. = FALSE)

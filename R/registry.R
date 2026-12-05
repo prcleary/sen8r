@@ -128,10 +128,11 @@ senaite_registry_entry <- function(type) {
 # keys; `kind` governs validation and read-back comparison; `to`/`match` define
 # a reference (target entity and the field to match on).
 field <- function(column, write, read = NULL, kind = "text", required = FALSE,
-                  updatable = TRUE, to = NULL, match = NULL, help = "") {
+                  updatable = TRUE, to = NULL, match = NULL, help = "",
+                  transient = FALSE) {
   list(column = column, write = write, read = read %||% write, kind = kind,
        required = required, updatable = updatable, to = to, match = match,
-       help = help)
+       help = help, transient = transient)
 }
 
 # Write metadata + field specs per entity, keyed by type. `folder` is relative
@@ -189,6 +190,123 @@ senaite_write_specs <- function() {
               match = "email_address", required = TRUE,
               help = "Manager's lab-contact email"),
         field("description", "description", kind = "text")
+      )
+    ),
+    client = list(
+      sheet = "Clients", folder = "clients", framework = "AT",
+      key = "client_id", depends_on = character(), write_method = "jsonapi",
+      singleton = FALSE,
+      fields = list(
+        field("title", "title", kind = "text", required = TRUE),
+        field("client_id", "ClientID", kind = "text", required = TRUE,
+              updatable = FALSE, help = "Unique client code (natural key)"),
+        field("name", "Name", kind = "text"),
+        field("email_address", "EmailAddress", kind = "text"),
+        field("phone", "Phone", kind = "text"),
+        field("fax", "Fax", kind = "text")
+        # PhysicalAddress/PostalAddress record fields cannot be saved through
+        # the API yet (HTTP 500); set them in the web UI.
+      )
+    ),
+    contact = list(
+      sheet = "ClientContacts", folder = "clients", framework = "AT",
+      key = "email_address", depends_on = "client", write_method = "jsonapi",
+      parent_field = "client", singleton = FALSE,
+      fields = list(
+        field("client", "Client", kind = "ref", to = "client", match = "client_id",
+              required = TRUE, transient = TRUE,
+              help = "Client code (the contact is created inside it)"),
+        field("firstname", "Firstname", kind = "text", required = TRUE),
+        field("surname", "Surname", kind = "text", required = TRUE),
+        field("email_address", "EmailAddress", kind = "text"),
+        field("job_title", "JobTitle", kind = "text"),
+        field("business_phone", "BusinessPhone", kind = "text")
+      )
+    ),
+    containertype = list(
+      sheet = "ContainerTypes", folder = "setup/containertypes", framework = "DX",
+      key = "title", depends_on = character(), write_method = "restapi",
+      singleton = FALSE,
+      fields = list(
+        field("title", "title", kind = "text", required = TRUE),
+        field("description", "description", kind = "text")
+      )
+    ),
+    samplepreservation = list(
+      sheet = "Preservations", folder = "setup/samplepreservations",
+      framework = "DX", key = "title", depends_on = character(),
+      write_method = "restapi", singleton = FALSE,
+      fields = list(
+        field("title", "title", kind = "text", required = TRUE),
+        field("category", "category", kind = "choice", required = TRUE,
+              help = "field or lab"),
+        field("description", "description", kind = "text")
+      )
+    ),
+    samplecontainer = list(
+      sheet = "Containers", folder = "setup/samplecontainers", framework = "DX",
+      key = "title", depends_on = "containertype", write_method = "restapi",
+      singleton = FALSE,
+      fields = list(
+        field("title", "title", kind = "text", required = TRUE),
+        field("containertype", "containertype", kind = "ref",
+              to = "containertype", match = "title"),
+        field("capacity", "capacity", kind = "text"),
+        field("pre_preserved", "pre_preserved", kind = "boolean"),
+        field("security_seal_intact", "security_seal_intact", kind = "boolean")
+      )
+    ),
+    samplematrix = list(
+      sheet = "SampleMatrices", folder = "setup/samplematrices", framework = "DX",
+      key = "title", depends_on = character(), write_method = "restapi",
+      singleton = FALSE,
+      fields = list(
+        field("title", "title", kind = "text", required = TRUE),
+        field("description", "description", kind = "text")
+      )
+    ),
+    sampletype = list(
+      sheet = "SampleTypes", folder = "setup/sampletypes", framework = "DX",
+      key = "prefix", depends_on = "samplematrix", write_method = "jsonapi",
+      singleton = FALSE,
+      fields = list(
+        field("title", "title", kind = "text", required = TRUE),
+        field("prefix", "prefix", kind = "text", required = TRUE,
+              updatable = FALSE, help = "Unique sample-type prefix (natural key)"),
+        field("min_volume", "min_volume", kind = "text", required = TRUE),
+        field("hazardous", "hazardous", kind = "boolean")
+        # sample_matrix: a DX reference that neither JSON nor restapi saves
+        # cleanly (JSON skips it; restapi fails on a Duration default). Set it
+        # in the web UI.
+      )
+    ),
+    samplepoint = list(
+      sheet = "SamplePoints", folder = "setup/samplepoints", framework = "DX",
+      key = "title", depends_on = "sampletype", write_method = "restapi",
+      singleton = FALSE,
+      fields = list(
+        field("title", "title", kind = "text", required = TRUE),
+        field("sample_types", "sample_types", kind = "refs",
+              to = "sampletype", match = "title"),
+        field("composite", "composite", kind = "boolean")
+      )
+    ),
+    manufacturer = list(
+      sheet = "Manufacturers", folder = "setup/manufacturers", framework = "DX",
+      key = "title", depends_on = character(), write_method = "restapi",
+      singleton = FALSE,
+      fields = list(
+        field("title", "title", kind = "text", required = TRUE),
+        field("description", "description", kind = "text")
+      )
+    ),
+    supplier = list(
+      sheet = "Suppliers", folder = "setup/suppliers", framework = "DX",
+      key = "title", depends_on = character(), write_method = "restapi",
+      singleton = FALSE,
+      fields = list(
+        field("title", "title", kind = "text", required = TRUE)
+        # description does not persist through the API for this type.
       )
     )
   )
