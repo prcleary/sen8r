@@ -149,10 +149,13 @@ prepare_row <- function(entity, values, profile, partial = FALSE) {
       uid <- resolve_ref(raw, f, profile)
       entries[[length(entries) + 1L]] <- list(field = f, write = uid, expect = uid)
     } else if (identical(f$kind, "refs")) {
+      # A form sends repeated keys; JSON sends a list. Some AT fields only save
+      # a multi-valued reference when it is a list.
       items <- trimws(strsplit(as.character(raw), ";", fixed = TRUE)[[1L]])
       items <- items[nzchar(items)]
       uids <- vapply(items, function(x) resolve_ref(x, f, profile), character(1))
-      entries[[length(entries) + 1L]] <- list(field = f, write = as.list(uids), expect = uids)
+      entries[[length(entries) + 1L]] <- list(field = f,
+        write = as.list(uids), expect = uids)
     } else {
       v <- convert_value(f, raw)
       entries[[length(entries) + 1L]] <- list(field = f, write = v, expect = v)
@@ -222,7 +225,20 @@ send_write <- function(entity, auth, payload, existing) {
       return(res$UID %||% res$uid)
     }
     body <- c(list(portal_type = entity$portal_type, parent_path = parent), payload)
-    res <- senaite_post_json("create", auth, body, encoding = "json")
+    refs_fields <- Filter(function(f) identical(f$kind, "refs"), entity$fields)
+    ref_keys <- vapply(refs_fields, function(f) f$write, character(1))
+    if (any(ref_keys %in% names(body))) {
+      form <- body[!names(body) %in% ref_keys]
+      for (k in intersect(ref_keys, names(body))) {
+        for (v in body[[k]]) {
+          form[[length(form) + 1L]] <- v
+          names(form)[length(form)] <- paste0(k, ":list")
+        }
+      }
+      res <- senaite_post_json("create", auth, form, encoding = "form")
+    } else {
+      res <- senaite_post_json("create", auth, body, encoding = "json")
+    }
     return(if (length(res$items) == 1L) res$items[[1L]]$uid else NULL)
   }
   uid <- existing$uid
@@ -231,7 +247,21 @@ send_write <- function(entity, auth, payload, existing) {
     senaite_request("PATCH", url, auth, body = payload, encoding = "json")
     return(uid)
   }
-  senaite_post_json(paste0("update/", uid), auth, payload, encoding = "json")
+  # jsonapi: multi-valued references must be form :list entries, not JSON.
+  refs_fields <- Filter(function(f) identical(f$kind, "refs"), entity$fields)
+  ref_keys <- vapply(refs_fields, function(f) f$write, character(1))
+  if (any(ref_keys %in% names(payload))) {
+    form <- payload[!names(payload) %in% ref_keys]
+    for (k in intersect(ref_keys, names(payload))) {
+      for (v in payload[[k]]) {
+        form[[length(form) + 1L]] <- v
+        names(form)[length(form)] <- paste0(k, ":list")
+      }
+    }
+    senaite_post_json(paste0("update/", uid), auth, form, encoding = "form")
+  } else {
+    senaite_post_json(paste0("update/", uid), auth, payload, encoding = "json")
+  }
   uid
 }
 

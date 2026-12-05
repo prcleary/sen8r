@@ -17,8 +17,8 @@ Each phase is finished completely (code, tests, documentation and NEWS) before t
 | 0. Safety net | Complete | CI passed on Windows and Linux. See [Phase 0 results](#phase-0-results). |
 | 1. Write-path spikes | Complete | All six spikes run on the test instance; results in the developer article. See [Phase 1 results](#phase-1-results). |
 | 2. Foundation | Complete | httr2 request layer, profiles, readers, registry + getters, transform, reports, add-on discovery. See [Phase 2 results](#phase-2-results). Write-engine exports/folder paths finalised in Phase 3. |
-| 3. Write engine and workbook | Not started; next | |
-| 4. Core metadata | Not started | |
+| 3. Write engine and workbook | Complete | Registry field specs, create-or-update engine, lab users, openxlsx2 workbook (template/check/import/export). See [Phase 3 results](#phase-3-results). |
+| 4. Core metadata | Not started; next | |
 | 5. Microbiology and AMR metadata | Not started | |
 | 6. End-to-end build | Not started | |
 | 7. Test data | Not started | |
@@ -91,6 +91,20 @@ built on httr2:
 `labcontact_row_args()`) become `senaite_create()`/`senaite_update()` and the
 internal workbook engine; the creators' hard-coded `parent_path` defaults are
 replaced by site folder-path discovery. The read path has no hard-coded site paths.
+
+### Phase 3 results
+
+Phase 3 (write engine + workbook) is complete and proven on the workbook steps:
+
+- **Registry field specs** (`field()` in `R/registry.R`): per-field column, write/read keys, kind, required, updatable, reference target/match. Entities carry sheet, folder, framework, natural key, dependencies and the Phase 1 write method.
+- **Write engine** (`R/write.R`): `senaite_create()`/`senaite_update()` resolve references (cached, case-insensitive, ambiguous = error), match by natural key, create or update with one request, read back and verify (`sen8r_verify_error` carries the uid), and plan with `dry_run`/`if_exists`. Partial-update rows (e.g. LabContactDepartments) update named fields only.
+- **Lab users** (`R/users.R`): `senaite_create_lab_user()` uses restapi `@users`/`@groups`, links the contact, is idempotent, and returns a generated password once.
+- **Workbook** (`R/workbook.R`, openxlsx2): `senaite_write_template()`, `senaite_read_workbook()`, `senaite_check_workbook()` (offline), `senaite_import_workbook()` (dry-run planning with same-workbook reference fallback, ordered live run, resume, run log) and `senaite_export_setup()`.
+- **Clean-up:** `create_from_rows()` and `labcontact_row_args()` are folded into the workbook engine and removed.
+
+**Verified** live on the test instance: the example workbook imports, and a re-run reports every row unchanged (idempotent). Additional API findings (recorded in the developer article): AT multi-valued references need form `:list`; the Laboratory `Supervisor` reference and `PhysicalAddress` record field cannot be saved through the API (set in the web UI).
+
+**Not fully closed:** a full end-to-end run of every metadata type waits for Phases 4–5, which add the remaining registry entities.
 
 ### Picking up the work
 

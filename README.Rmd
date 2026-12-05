@@ -101,22 +101,10 @@ manager_uid <- manager$items[[1]]$uid
 senaite_create_department("Microbiology", "MICRO", manager_uid, profile = "lab")
 ```
 
-To create lab contacts from a spreadsheet, check every row with a dry run first.
-Name the columns after the arguments of `senaite_create_lab_contact()`, such as
-`firstname`, `surname` and `email_address`. Read the cells as text so phone
-numbers and postcodes keep their leading zeros.
-
-```{r}
-contacts <- readxl::read_excel("contacts.xlsx", col_types = "text")
-
-plan <- create_from_rows(contacts, senaite_create_lab_contact, labcontact_row_args,
-                         profile = "lab")
-plan$report   # every row should be "ready"
-
-result <- create_from_rows(contacts, senaite_create_lab_contact, labcontact_row_args,
-                           profile = "lab", dry_run = FALSE)
-result$report # one row per contact, with its UID
-```
+To set up a whole instance from a spreadsheet, use the workbook engine: check
+every row offline with `senaite_check_workbook()`, then plan with
+`senaite_import_workbook(dry_run = TRUE)` before importing. Read the workbook
+cells as text so phone numbers and postcodes keep leading zeros.
 
 ## Setting up a blank instance from scratch
 

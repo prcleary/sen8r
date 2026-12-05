@@ -148,9 +148,9 @@ senaite_write_specs <- function() {
         field("name", "Name", kind = "text", help = "Laboratory name"),
         field("email_address", "EmailAddress", kind = "text"),
         field("phone", "Phone", kind = "text"),
-        field("lab_url", "LabURL", kind = "text"),
-        field("supervisor", "Supervisor", kind = "text"),
-        field("physical", "PhysicalAddress", kind = "address")
+        field("lab_url", "LabURL", kind = "text")
+        # Supervisor (a user reference) and PhysicalAddress (a record field)
+        # cannot be saved through the API yet; set them in the web UI.
       )
     ),
     labcontact = list(

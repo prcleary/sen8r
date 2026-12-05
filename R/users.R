@@ -52,11 +52,15 @@ senaite_create_lab_user <- function(username, fullname, email,
                 contact_uid = contact_uid, dry_run = TRUE))
   }
 
-  # Create the account.
-  senaite_request("POST", paste0(auth$base_url, "/@users"), auth,
-                  body = list(username = username, fullname = fullname,
-                              email = email, password = password),
-                  encoding = "json")
+  # Idempotent: if the account exists, only (re)assign groups and the link.
+  existing <- tryCatch(senaite_request("GET", paste0(auth$base_url, "/@users/", username),
+                                      auth), sen8r_not_found = function(e) NULL, error = function(e) NULL)
+  if (is.null(existing)) {
+    senaite_request("POST", paste0(auth$base_url, "/@users"), auth,
+                    body = list(username = username, fullname = fullname,
+                                email = email, password = password),
+                    encoding = "json")
+  }
 
   # Add to each group (grants the group's roles).
   for (g in groups) {
