@@ -70,3 +70,8 @@ in the repository for the development plan.
   pipeline account. The findings are recorded in the developer article
   `vignettes/articles/senaite-api-notes.Rmd` and will drive the write
   engine's per-field strategy. No exported functions changed.
+* Added `dev/populate-example-lab.R`, an idempotent script that populates a
+  plausible, GLASS/CLSI-ready metadata set (WHONET antibiotic codes, GLASS
+  priority organisms, CLSI M100 breakpoints with disk content, AST panels
+  linked to breakpoints tables, and core setup). Further API findings are
+  recorded in the developer article.

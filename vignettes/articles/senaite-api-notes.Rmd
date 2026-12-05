@@ -194,6 +194,18 @@ Add-on folder objects are not cataloged: `GET <uid>` may fail, so read them back
 
 Every authenticated user (the default `Member` role, even in no group) can read samples, analyses, patients and departments (HTTP 200). `@addons` returns 401 for non-Managers, so **detect add-ons by probing their type endpoints** (`antibiotic`, `microorganism`, `astpanel`, `patient` → 200 when installed), which works read-only for a low-privilege account. Use a dedicated account; no special group is needed for reading.
 
+## Example-lab population notes
+
+`dev/populate-example-lab.R` adds a plausible, GLASS/CLSI-ready metadata set (WHONET antibiotic codes, GLASS priority organisms, CLSI M100 breakpoints, linked AST panels, and core setup). It is idempotent and re-runnable. Building it surfaced more API behaviour:
+
+- **ASTPanel multi-value fields:** restapi's deserializer for the panel's `antibiotics`/`microorganisms` (List-of-Choice) raises `unhashable type: 'dict'` for **two or more** items (one item is fine). The reliable route is a minimal restapi create, then a **jsonapi FORM update with `:list`** (`antibiotics:list`, `microorganisms:list`). Set `breakpoints_table` (a single reference) with a restapi `PATCH`.
+- **BreakpointsTable `microorganism` column:** the *species* vocabulary lists microorganism **categories**, not individual species — CLSI breakpoints apply to a group (e.g. Enterobacterales). Send the **category UID**. The *microorganisms* vocabulary (used by ASTPanel) lists individual species UIDs.
+- **DX Float fields and whole numbers:** `jsonlite::toJSON(8)` emits `8`, which Python parses as `int` and the DX `Float` field rejects. Force a decimal (e.g. regex `"mic_s":([0-9]+)(?=[,}])` → `\1.0`) before sending. Real CLSI MIC breakpoints are whole numbers (8, 32, 1, 4…), so this matters.
+- **AnalysisProfile:** jsonapi create raises a false `"Profile keyword must be unique"`; use restapi. Its `services` grid is a list of `{uid, hidden}` rows, set via jsonapi JSON.
+- **AnalysisSpec:** its `title` is **computed from the SampleType**, so match specs by `SampleType`, not title. `ResultsRange` rows are `{keyword, min, max}` (SENAITE adds `uid`, operators and warn limits).
+- **AnalysisService `ResultOptions`:** a single `:records` row works; multiple rows are unreliable (`Result Value must be unique`). The example lab uses String results for culture services.
+- **Antibiotic defaults:** the senaite.abx defaults use non-WHONET abbreviations (Penicillin=`P`, Ampicillin=`Am`) and no class; the script updates them to WHONET codes (PEN, AMP…) and assigns classes via restapi `PATCH`, and fixes the `Imienem`→`Imipenem` typo.
+
 ## Testing sen8r
 
 ### Offline tests

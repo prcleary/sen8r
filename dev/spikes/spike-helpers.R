@@ -63,7 +63,7 @@ rest_url <- function(path, auth) {
 # (NULL when the body is not JSON). Does not stop on HTTP errors, so a spike
 # can record a failed attempt and move on.
 spike_http <- function(method, url, auth, body = NULL,
-                       encoding = c("json", "form", "none"),
+                       encoding = c("json", "form", "none", "raw"),
                        accept = "application/json", handle = NULL) {
   encoding <- match.arg(encoding)
   cfg <- list(
@@ -76,6 +76,10 @@ spike_http <- function(method, url, auth, body = NULL,
                                 na = "null", digits = NA)
     cfg <- c(cfg, list(httr::content_type_json(),
                        body = charToRaw(enc2utf8(as.character(payload)))))
+  } else if (!is.null(body) && encoding == "raw") {
+    # body is already a JSON string (used to force float formatting)
+    cfg <- c(cfg, list(httr::content_type_json(),
+                       body = charToRaw(enc2utf8(body))))
   } else if (!is.null(body) && encoding == "form") {
     cfg <- c(cfg, list(body = spike_normalize_form(body), encode = "form"))
   }
