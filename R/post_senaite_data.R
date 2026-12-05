@@ -30,73 +30,13 @@ post_senaite_data <- function(body, profile = "default", encoding = c("json", "f
   senaite_post_json(path = "create", auth = auth, body = body, encoding = match.arg(encoding))
 }
 
-# Internal helper: send one JSON POST request using resolved credentials.
+# Internal helper: send one POST request using resolved credentials.
+# A thin adapter over senaite_request().
 senaite_post_json <- function(path, auth, body, encoding = c("json", "form")) {
   url <- construct_senaite_url(
     endpoint = path,
     params = list(),
     base_url = auth$base_url
   )
-
-  encoding <- match.arg(encoding)
-
-  if (encoding == "form") {
-    response <- httr::POST(
-      url,
-      httr::authenticate(auth$username, auth$password, type = "basic"),
-      httr::accept_json(),
-      httr::config(followlocation = 0L),
-      body = body,
-      encode = "form"
-    )
-  } else {
-    payload <- jsonlite::toJSON(
-      body, auto_unbox = TRUE, null = "null", na = "null", digits = NA
-    )
-    response <- httr::POST(
-      url,
-      httr::authenticate(auth$username, auth$password, type = "basic"),
-      httr::accept_json(),
-      httr::content_type_json(),
-      httr::config(followlocation = 0L),
-      body = charToRaw(enc2utf8(as.character(payload)))
-    )
-  }
-
-  status <- httr::status_code(response)
-  if (status >= 300L && status < 400L) {
-    stop(
-      "SENAITE returned a redirect (HTTP ", status, "). ",
-      "Check that the profile contains the final instance URL.",
-      call. = FALSE
-    )
-  }
-
-  text <- httr::content(response, as = "text", encoding = "UTF-8")
-
-  if (httr::http_error(response)) {
-    detail <- trimws(text)
-    if (!nzchar(detail)) {
-      detail <- "(SENAITE returned no error body)"
-    }
-
-    stop(
-      "SENAITE create failed (HTTP ", status, ").\n",
-      substr(detail, 1L, 2000L),
-      call. = FALSE
-    )
-  }
-  if (!nzchar(trimws(text))) {
-    return(NULL)
-  }
-
-  if (!jsonlite::validate(text)) {
-    stop(
-      "SENAITE returned HTTP ", status, " but the response was not JSON. ",
-      "Check whether the object was created before retrying.",
-      call. = FALSE
-    )
-  }
-
-  jsonlite::fromJSON(text, simplifyVector = FALSE)
+  senaite_request("POST", url, auth, body = body, encoding = match.arg(encoding))
 }

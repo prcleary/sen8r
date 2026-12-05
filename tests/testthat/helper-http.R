@@ -1,9 +1,11 @@
-# Every request goes through two internal functions, senaite_get_json() and
-# senaite_post_json(), after senaite_credentials() has read the profile.
-# local_fake_senaite() replaces all three for the calling test, records each
-# request, and answers it with the supplied responder functions, so no
-# request leaves the machine. Phase 2 of the plan moves the request layer to
-# httr2, and these helpers will then use httr2::local_mocked_responses().
+# Every request goes through senaite_request() (R/request.R, httr2), via the two
+# internal adapters senaite_get_json() and senaite_post_json(), after
+# senaite_credentials() has read the profile. local_fake_senaite() replaces the
+# adapters and the credential reader for the calling test, records each request,
+# and answers it with the supplied responder functions, so no request leaves the
+# machine. Replacing the adapters (rather than httr2 mocking) keeps query values
+# type-faithful for these unit tests; the request layer itself is tested with
+# httr2::local_mocked_responses() in test-request.R.
 
 fake_auth <- function(base_url = "https://lims.example.org/senaite") {
   list(base_url = base_url, username = "tester", password = "s3cret")
