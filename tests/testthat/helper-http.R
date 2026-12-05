@@ -12,13 +12,16 @@ fake_auth <- function(base_url = "https://lims.example.org/senaite") {
 }
 
 # `get(path, query)` and `post(path, body, encoding)` return the parsed
-# response. A request without a responder fails the test.
-local_fake_senaite <- function(get = NULL, post = NULL,
+# response. `rest(method, url, body, encoding)` answers plone.restapi writes.
+# A request without a responder fails the test.
+local_fake_senaite <- function(get = NULL, post = NULL, rest = NULL,
                                .env = parent.frame()) {
   senaite_site_cache_clear()
+  write_cache_clear()
   log <- new.env(parent = emptyenv())
   log$get <- list()
   log$post <- list()
+  log$rest <- list()
   log$profiles <- character()
 
   local_mocked_bindings(
@@ -42,6 +45,14 @@ local_fake_senaite <- function(get = NULL, post = NULL,
         list(path = path, body = body, encoding = encoding)
       if (is.null(post)) stop("Unexpected POST request: ", path, call. = FALSE)
       post(path, body, encoding)
+    },
+    senaite_request = function(method, url, auth, body = NULL,
+                               encoding = c("json", "form"), max_tries = 3L) {
+      force(auth)
+      log$rest[[length(log$rest) + 1L]] <-
+        list(method = method, url = url, body = body)
+      if (is.null(rest)) stop("Unexpected rest request: ", method, " ", url, call. = FALSE)
+      rest(method, url, body, encoding)
     },
     .env = .env
   )

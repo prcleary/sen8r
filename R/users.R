@@ -1,0 +1,77 @@
+# Lab user accounts: create a Plone user, assign SENAITE groups (which grant the
+# roles), and link the user to a lab contact. Uses plone.restapi @users/@groups
+# (Route A, proven in the Phase 1 spikes). The initial password is generated,
+# returned once, and never written to a log.
+
+# A strong random password (letters, digits, symbols).
+generate_password <- function(n = 16L) {
+  chars <- c(letters, LETTERS, 0:9, strsplit("!@#$%^&*-_=+", "")[[1L]])
+  paste0(sample(chars, n, replace = TRUE), collapse = "")
+}
+
+#' Create a lab user account and link it to a lab contact
+#'
+#' Creates the account with `POST @users`, adds it to the given SENAITE groups
+#' with `PATCH @groups`, and (optionally) links a lab contact by setting its
+#' `Username`. A strong initial password is generated and returned once in the
+#' result; it is never logged.
+#'
+#' @param username Login name for the new account.
+#' @param fullname Display name.
+#' @param email Email address.
+#' @param groups Character vector of SENAITE group ids (e.g. `"LabClerks"`).
+#' @param contact Optional lab-contact email to link (sets the contact's
+#'   `Username`).
+#' @param profile Connection profile.
+#' @param dry_run If `TRUE` (default), return the plan without creating.
+#' @returns A list with `username`, `password`, `groups` and `contact_uid`.
+#' @export
+senaite_create_lab_user <- function(username, fullname, email,
+                                    groups = "LabClerks", contact = NULL,
+                                    profile = senaite_default_profile(),
+                                    dry_run = TRUE) {
+  for (arg in list(username = username, fullname = fullname, email = email)) {
+    if (!is.character(arg) || length(arg) != 1L || is.na(arg) || !nzchar(trimws(arg))) {
+      stop("`username`, `fullname` and `email` must be non-empty strings.", call. = FALSE)
+    }
+  }
+  if (!is.character(groups) || !length(groups)) {
+    stop("`groups` must be a non-empty character vector.", call. = FALSE)
+  }
+  auth <- senaite_credentials(profile)
+
+  contact_uid <- NULL
+  if (!is.null(contact)) {
+    contact_uid <- resolve_ref(contact, field("contact", "Username", kind = "ref",
+                                              to = "labcontact", match = "email_address"),
+                               profile)
+  }
+
+  password <- generate_password()
+  if (dry_run) {
+    return(list(username = username, password = password, groups = groups,
+                contact_uid = contact_uid, dry_run = TRUE))
+  }
+
+  # Create the account.
+  senaite_request("POST", paste0(auth$base_url, "/@users"), auth,
+                  body = list(username = username, fullname = fullname,
+                              email = email, password = password),
+                  encoding = "json")
+
+  # Add to each group (grants the group's roles).
+  for (g in groups) {
+    senaite_request("PATCH", paste0(auth$base_url, "/@groups/", g), auth,
+                    body = list(users = setNames(list(TRUE), username)),
+                    encoding = "json")
+  }
+
+  # Link the lab contact by setting its Username.
+  if (!is.null(contact_uid)) {
+    senaite_post_json(paste0("update/", contact_uid), auth,
+                      list(Username = username), encoding = "json")
+  }
+
+  list(username = username, password = password, groups = groups,
+       contact_uid = contact_uid, dry_run = FALSE)
+}

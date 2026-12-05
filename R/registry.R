@@ -115,3 +115,111 @@ senaite_registry_entry <- function(type) {
   if (!nrow(hit)) return(NULL)
   hit[1L, ]
 }
+
+
+# Write specs --------------------------------------------------------------
+#
+# Phase 3 extends the registry with per-entity write metadata and per-field
+# specs. These drive the write engine and the workbook; the package stays
+# agnostic because everything is data here. Field write methods come from the
+# Phase 1 spikes (see the developer article).
+
+# One field spec. `column` is the workbook column; `write`/`read` are the API
+# keys; `kind` governs validation and read-back comparison; `to`/`match` define
+# a reference (target entity and the field to match on).
+field <- function(column, write, read = NULL, kind = "text", required = FALSE,
+                  updatable = TRUE, to = NULL, match = NULL, help = "") {
+  list(column = column, write = write, read = read %||% write, kind = kind,
+       required = required, updatable = updatable, to = to, match = match,
+       help = help)
+}
+
+# Write metadata + field specs per entity, keyed by type. `folder` is relative
+# to the site root (resolved at run time, never hard-coded with /senaite).
+# `key` is the natural-key column (NA for a singleton). `write_method` is the
+# transport proven in Phase 1: "restapi", "jsonapi" or "user".
+senaite_write_specs <- function() {
+  list(
+    laboratory = list(
+      sheet = "Laboratory", folder = "bika_setup/laboratory", framework = "AT",
+      key = NA_character_, depends_on = character(), write_method = "restapi",
+      singleton = TRUE,
+      fields = list(
+        field("name", "Name", kind = "text", help = "Laboratory name"),
+        field("email_address", "EmailAddress", kind = "text"),
+        field("phone", "Phone", kind = "text"),
+        field("lab_url", "LabURL", kind = "text"),
+        field("supervisor", "Supervisor", kind = "text"),
+        field("physical", "PhysicalAddress", kind = "address")
+      )
+    ),
+    labcontact = list(
+      sheet = "LabContacts", folder = "bika_setup/bika_labcontacts",
+      framework = "AT", key = "email_address", depends_on = character(),
+      write_method = "jsonapi", singleton = FALSE,
+      fields = list(
+        field("firstname", "Firstname", kind = "text", required = TRUE),
+        field("surname", "Surname", kind = "text", required = TRUE),
+        field("email_address", "EmailAddress", kind = "text"),
+        field("salutation", "Salutation", kind = "text"),
+        field("middle_initial", "Middleinitial", kind = "text"),
+        field("middle_name", "Middlename", kind = "text"),
+        field("job_title", "JobTitle", kind = "text"),
+        field("business_phone", "BusinessPhone", kind = "text"),
+        field("business_fax", "BusinessFax", kind = "text"),
+        field("home_phone", "HomePhone", kind = "text"),
+        field("mobile_phone", "MobilePhone", kind = "text"),
+        field("physical", "PhysicalAddress", kind = "address"),
+        field("postal", "PostalAddress", kind = "address"),
+        field("departments", "Departments", kind = "refs", to = "department",
+              match = "title", help = "Department titles, separated by ';'"),
+        field("username", "Username", kind = "text",
+              help = "Linked login (set by LabUsers)")
+      )
+    ),
+    department = list(
+      sheet = "Departments", folder = "setup/departments", framework = "DX",
+      key = "department_id", depends_on = "labcontact", write_method = "restapi",
+      singleton = FALSE,
+      fields = list(
+        field("title", "title", kind = "text", required = TRUE),
+        field("department_id", "department_id", kind = "text", required = TRUE,
+              updatable = FALSE, help = "Unique department code (natural key)"),
+        field("manager", "manager", kind = "ref", to = "labcontact",
+              match = "email_address", required = TRUE,
+              help = "Manager's lab-contact email"),
+        field("description", "description", kind = "text")
+      )
+    )
+  )
+}
+
+# Full entity spec: registry row + write metadata. NULL if no write support yet.
+senaite_entity <- function(type) {
+  entry <- senaite_registry_entry(type)
+  if (is.null(entry)) return(NULL)
+  spec <- senaite_write_specs()[[type]]
+  if (is.null(spec)) return(NULL)
+  c(list(type = entry$type, portal_type = entry$portal_type,
+         plural = entry$plural, catalog = entry$catalog, addon = entry$addon),
+    spec)
+}
+
+# Entity types that have write support, in dependency (creation) order.
+senaite_creation_order <- function() {
+  specs <- senaite_write_specs()
+  ordered <- character()
+  remaining <- names(specs)
+  while (length(remaining)) {
+    ready <- remaining[vapply(remaining, function(t) {
+      all(specs[[t]]$depends_on %in% ordered)
+    }, logical(1))]
+    if (!length(ready)) {
+      stop("Dependency cycle among: ", paste(remaining, collapse = ", "),
+           call. = FALSE)
+    }
+    ordered <- c(ordered, ready)
+    remaining <- setdiff(remaining, ready)
+  }
+  ordered
+}

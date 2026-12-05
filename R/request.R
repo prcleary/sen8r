@@ -106,7 +106,7 @@ senaite_request <- function(method, url, auth, body = NULL,
   }
 
   if (!nzchar(trimws(text))) {
-    if (identical(method, "POST")) return(NULL)
+    if (method %in% c("POST", "PATCH", "PUT", "DELETE")) return(NULL)
     senaite_abort("sen8r_http_error",
                   paste0("SENAITE returned an empty body (HTTP ", status, ")."), status)
   }

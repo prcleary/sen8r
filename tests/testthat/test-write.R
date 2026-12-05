@@ -1,0 +1,163 @@
+# A small stateful fake for the write engine: lab contacts (reference targets)
+# and departments (restapi DX writes). `state` holds the records.
+fake_write_server <- function(departments = list(), contacts = list()) {
+  state <- new.env(parent = emptyenv())
+  state$departments <- departments
+  state$contacts <- contacts
+  state$next_id <- length(departments) + 1L
+
+  get <- function(path, query) {
+    if (path == "labcontact") return(collection_response(state$contacts))
+    if (path == "department") return(collection_response(state$departments))
+    hit <- Filter(function(r) identical(r$uid, path), state$departments)
+    if (length(hit)) return(hit[[1L]])
+    stop("Unexpected GET: ", path, call. = FALSE)
+  }
+  rest <- function(method, url, body, encoding) {
+    if (method == "POST") {
+      uid <- sprintf("%032d", state$next_id)
+      id <- paste0("department-", state$next_id)
+      state$next_id <- state$next_id + 1L
+      rec <- body
+      rec[["@type"]] <- NULL
+      rec$uid <- uid
+      rec$id <- id
+      rec$url <- paste0("https://lims.example.org/senaite/setup/departments/", id)
+      if (is.character(rec$manager)) rec$manager <- list(uid = rec$manager)
+      state$departments <- c(state$departments, list(rec))
+      return(list(UID = uid))
+    }
+    if (method == "PATCH") {
+      id <- sub(".*/", "", url)
+      for (i in seq_along(state$departments)) {
+        if (identical(state$departments[[i]]$id, id)) {
+          for (k in names(body)) state$departments[[i]][[k]] <- body[[k]]
+          if (is.character(state$departments[[i]]$manager)) {
+            state$departments[[i]]$manager <- list(uid = state$departments[[i]]$manager)
+          }
+          return(NULL)   # 204
+        }
+      }
+      stop("PATCH target not found: ", url, call. = FALSE)
+    }
+    stop("Unexpected rest method: ", method, call. = FALSE)
+  }
+  list(get = get, rest = rest, state = state)
+}
+
+mgr_contact <- list(uid = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                    Firstname = "Man", Surname = "Ager",
+                    EmailAddress = "mgr@example.org")
+
+test_that("dry run plans a create without writing", {
+  srv <- fake_write_server(contacts = list(mgr_contact))
+  log <- local_fake_senaite(get = srv$get, rest = srv$rest)
+  r <- senaite_create("department",
+                      list(title = "Micro", department_id = "MIC", manager = "mgr@example.org"),
+                      dry_run = TRUE)
+  expect_identical(r$action, "create")
+  expect_identical(r$payload$manager, mgr_contact$uid)
+  expect_length(log$rest, 0)   # nothing sent
+})
+
+test_that("a create is sent once and verified by read-back", {
+  srv <- fake_write_server(contacts = list(mgr_contact))
+  log <- local_fake_senaite(get = srv$get, rest = srv$rest)
+  r <- senaite_create("department",
+                      list(title = "Micro", department_id = "MIC", manager = "mgr@example.org"),
+                      dry_run = FALSE)
+  expect_identical(r$action, "create")
+  expect_length(log$rest, 1)
+  expect_identical(log$rest[[1]]$method, "POST")
+  expect_length(srv$state$departments, 1)
+})
+
+test_that("re-running an identical row changes nothing", {
+  depts <- list(list(uid = "cccccccccccccccccccccccccccccccc", id = "department-1",
+                     url = "https://lims.example.org/senaite/setup/departments/department-1",
+                     title = "Micro", department_id = "MIC",
+                     manager = list(uid = mgr_contact$uid)))
+  srv <- fake_write_server(departments = depts, contacts = list(mgr_contact))
+  log <- local_fake_senaite(get = srv$get, rest = srv$rest)
+  r <- senaite_create("department",
+                      list(title = "Micro", department_id = "MIC", manager = "mgr@example.org"),
+                      dry_run = FALSE)
+  expect_identical(r$action, "unchanged")
+  expect_length(log$rest, 0)
+})
+
+test_that("a changed field is updated, natural key is not", {
+  depts <- list(list(uid = "cccccccccccccccccccccccccccccccc", id = "department-1",
+                     url = "https://lims.example.org/senaite/setup/departments/department-1",
+                     title = "Micro", department_id = "MIC",
+                     manager = list(uid = mgr_contact$uid)))
+  srv <- fake_write_server(departments = depts, contacts = list(mgr_contact))
+  log <- local_fake_senaite(get = srv$get, rest = srv$rest)
+  r <- senaite_create("department",
+                      list(title = "Microbiology", department_id = "MIC", manager = "mgr@example.org"),
+                      dry_run = FALSE)
+  expect_identical(r$action, "update")
+  expect_length(log$rest, 1)
+  expect_identical(log$rest[[1]]$method, "PATCH")
+  expect_identical(log$rest[[1]]$body, list(title = "Microbiology"))
+})
+
+test_that("if_exists = skip and error are honoured", {
+  depts <- list(list(uid = "cccccccccccccccccccccccccccccccc", id = "department-1",
+                     title = "Micro", department_id = "MIC",
+                     manager = list(uid = mgr_contact$uid)))
+  srv <- fake_write_server(departments = depts, contacts = list(mgr_contact))
+  local_fake_senaite(get = srv$get, rest = srv$rest)
+  vals <- list(title = "Other", department_id = "MIC", manager = "mgr@example.org")
+  expect_identical(senaite_create("department", vals, if_exists = "skip",
+                                  dry_run = FALSE)$action, "skip")
+  expect_error(senaite_create("department", vals, if_exists = "error", dry_run = FALSE),
+               "already exists")
+})
+
+test_that("required fields and references are validated", {
+  srv <- fake_write_server(contacts = list(mgr_contact))
+  local_fake_senaite(get = srv$get, rest = srv$rest)
+  expect_error(senaite_create("department", list(department_id = "MIC", manager = "mgr@example.org"),
+                              dry_run = TRUE), "Missing required field 'title'")
+  expect_error(senaite_create("department", list(title = "X", department_id = "MIC", manager = "nobody@example.org"),
+                              dry_run = TRUE), "No 'labcontact'")
+})
+
+test_that("an ambiguous reference is an error", {
+  dup <- list(mgr_contact,
+              list(uid = "dddddddddddddddddddddddddddddddd", Firstname = "Other",
+                   Surname = "Person", EmailAddress = "mgr@example.org"))
+  srv <- fake_write_server(contacts = dup)
+  local_fake_senaite(get = srv$get, rest = srv$rest)
+  expect_error(senaite_create("department",
+                              list(title = "X", department_id = "MIC", manager = "mgr@example.org"),
+                              dry_run = TRUE), "Ambiguous")
+})
+
+test_that("a read-back mismatch raises sen8r_verify_error carrying the uid", {
+  srv <- fake_write_server(contacts = list(mgr_contact))
+  # Sabotage the read-back: the saved title differs from what was sent.
+  get <- function(path, query) {
+    if (path == "labcontact") return(collection_response(list(mgr_contact)))
+    if (path == "department") return(collection_response(list()))
+    rec <- srv$get(path, query)
+    rec$title <- "WRONG"
+    rec
+  }
+  local_fake_senaite(get = get, rest = srv$rest)
+  expect_error(
+    senaite_create("department",
+                   list(title = "Micro", department_id = "MIC", manager = "mgr@example.org"),
+                   dry_run = FALSE),
+    "did not save", class = "sen8r_verify_error"
+  )
+})
+
+test_that("senaite_update requires an existing object", {
+  srv <- fake_write_server(contacts = list(mgr_contact))
+  local_fake_senaite(get = srv$get, rest = srv$rest)
+  expect_error(senaite_update("department",
+                              list(title = "X", department_id = "MIC", manager = "mgr@example.org"),
+                              dry_run = TRUE), "No existing")
+})
