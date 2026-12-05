@@ -15,6 +15,7 @@ fake_auth <- function(base_url = "https://lims.example.org/senaite") {
 # response. A request without a responder fails the test.
 local_fake_senaite <- function(get = NULL, post = NULL,
                                .env = parent.frame()) {
+  senaite_site_cache_clear()
   log <- new.env(parent = emptyenv())
   log$get <- list()
   log$post <- list()

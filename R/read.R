@@ -62,6 +62,7 @@ senaite_get <- function(type, query = list(), complete = FALSE, children = FALSE
   }
 
   auth <- senaite_credentials(profile)
+  senaite_require_addon(type, profile)
   params <- query
   if (complete) params$complete <- "yes"
   if (children) params$children <- "yes"
