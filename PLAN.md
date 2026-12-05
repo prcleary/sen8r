@@ -59,8 +59,11 @@ All six spikes ran against the SENAITE 2.6.0 test instance on 5 December 2026. S
 
 - All work is on the `dev` branch, which has not been merged into `main`; the README installs from `dev`. Merging is part of the Phase 10 release.
 - Phase 0 and Phase 1 are complete. The spike scripts are in `dev/spikes/`; their findings are in the developer article. The test instance holds `zz-sen8r-test-*` objects from the spikes; roll it back to its template before the Phase 6 end-to-end build.
+- `dev/populate-example-lab.R` populates a plausible GLASS/CLSI example set on the test instance. It is a **dev/example tool, not package logic**: the package itself must stay **agnostic to the metadata** it populates (the registry + workbook drive everything, [section 5.2](#52-the-type-registry)). This example data is the seed for the example workbook (D22), which the agnostic importer will consume in Phase 3.
+- **README deliverable:** a complete, from-scratch walkthrough of setting up a blank instance with the package, marking every manual step. It is built up as the setup capability lands (Phase 3) and finalised in Phase 10; see [section 11](#11-testing-and-documentation).
 - **Phase 2 (Foundation) is next.** The write methods proven in Phase 1 feed the request layer and, later, the registry's per-field write strategy.
 - The function names are still the old ones (`get_senaite_data()`, `create_department()` and so on). The `senaite_` names in [section 6](#6-naming-conventions-and-function-map) arrive in Phase 2.
+- **Testing:** for now use the existing test instance. A **fresh SENAITE instance on a new URL (same credentials)** will be provided for the next iteration's end-to-end testing; add a profile for it when ready. Profiles already support multiple URLs.
 - One question is still open: the name of the admission date field (Q6). It is needed only in Phases 8 and 9.
 
 **Before starting Phase 2**
@@ -861,6 +864,15 @@ Registry consistency means: specs are well formed, dependencies have no cycles, 
 **Documentation**
 
 - **README:** what sen8r does, how to install it from GitHub, a five-minute start (set a profile, check the connection, get data, flatten), and links to the articles.
+- **README from-scratch walkthrough (explicit deliverable):** a complete, ordered walkthrough of setting up a **blank** SENAITE instance with the package, from installation to a verified, populated instance. It must mark every **manual step** (things the API cannot do). Built up as the capability lands (Phase 3), finalised in Phase 10. Outline:
+  1. *Prerequisites (manual):* install SENAITE + the add-ons (senaite.patient, ast, abx, microorganism, diagnosis) and create the Zope admin account — instance/buildout setup, not API.
+  2. *Connect:* `senaite_set_profile()`, `senaite_check_connection()` (version, user, add-ons).
+  3. *Template:* `senaite_write_template()`; fill the workbook (the example workbook is the fictional lab, D22).
+  4. *Check & dry run:* `senaite_check_workbook()`, `senaite_import_workbook(dry_run = TRUE)`.
+  5. *Import:* `senaite_import_workbook(dry_run = FALSE)` in dependency order, with read-back verification; re-run to resume.
+  6. *Users:* `senaite_create_lab_user()` (initial passwords shown once).
+  7. *Manual steps to flag:* site settings not writable via the API; dynamic analysis specs (file upload) and report templates; AST panel application to samples (`add_ast_panel` browser view, Phase 7); anything the Phase 1 spikes found unwritable.
+  8. *Verify:* `senaite_export_setup()` and compare with the workbook.
 - **Articles.** Code is shown but not run, so the site builds without a server.
   1. *Get started:* profiles on Windows and Linux, checking the connection, first queries.
   2. *Daily extraction pipelines:* extract functions, filters, the daily refresh to Parquet files, scheduling.
