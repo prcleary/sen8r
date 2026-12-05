@@ -6,8 +6,21 @@
 # Per-session cache of downloaded reference/target collections.
 .write_cache <- new.env(parent = emptyenv())
 
+# Fallback reference records (from workbook rows during a dry run), so a
+# reference to an object created in the same import can be planned.
+.write_ref_fallback <- new.env(parent = emptyenv())
+
 write_cache_clear <- function() {
   rm(list = ls(.write_cache), envir = .write_cache)
+  invisible(NULL)
+}
+
+set_ref_fallback <- function(type, records) {
+  .write_ref_fallback[[type]] <- records
+  invisible(NULL)
+}
+clear_ref_fallback <- function() {
+  rm(list = ls(.write_ref_fallback), envir = .write_ref_fallback)
   invisible(NULL)
 }
 
@@ -78,8 +91,12 @@ resolve_ref <- function(value, field, profile) {
     stop("Match column '", field$match, "' not found on '", field$to, "'.", call. = FALSE)
   }
   read_key <- match_field$read
-  records <- cached_records(field$to, profile)
+  records <- c(cached_records(field$to, profile),
+               .write_ref_fallback[[field$to]] %||% list())
   hits <- Filter(function(r) same_text(r[[read_key]] %||% "", value), records)
+  # Identical records (e.g. the same planned object seen twice) are not ambiguous.
+  uids <- unique(vapply(hits, function(r) r$uid %||% NA_character_, character(1)))
+  hits <- hits[match(uids, vapply(hits, function(r) r$uid %||% NA_character_, character(1)))]
   if (!length(hits)) {
     stop("No '", field$to, "' with ", field$match, " = '", value, "'.", call. = FALSE)
   }
@@ -105,13 +122,13 @@ address_parts <- function(prefix, values) {
 # Prepare one row: validate required fields, convert values, resolve references.
 # Returns a list of per-field entries with the write value and the read-back
 # expectation. Blank optional fields are omitted.
-prepare_row <- function(entity, values, profile) {
+prepare_row <- function(entity, values, profile, partial = FALSE) {
   entries <- list()
   for (f in entity$fields) {
     if (identical(f$kind, "address")) {
       addr <- address_parts(f$column, values)
       if (!length(addr)) {
-        if (f$required) stop("Missing required address '", f$column, "'.", call. = FALSE)
+        if (f$required && !partial) stop("Missing required address '", f$column, "'.", call. = FALSE)
         next
       }
       entries[[length(entries) + 1L]] <- list(field = f, write = addr, expect = addr)
@@ -122,7 +139,9 @@ prepare_row <- function(entity, values, profile) {
     blank <- is.null(raw) || (is.atomic(raw) && length(raw) == 1L &&
                               (is.na(raw) || !nzchar(trimws(as.character(raw)))))
     if (blank) {
-      if (f$required) stop("Missing required field '", f$column, "'.", call. = FALSE)
+      required_here <- isTRUE(f$required) && !isTRUE(partial) &&
+        !identical(f$column, entity$key)
+      if (required_here) stop("Missing required field '", f$column, "'.", call. = FALSE)
       next
     }
 
@@ -153,6 +172,11 @@ find_existing <- function(entity, values, profile) {
   if (is.null(key_value) || !nzchar(trimws(as.character(key_value)))) return(NULL)
   read_key <- key_field$read
   hits <- Filter(function(r) same_text(r[[read_key]] %||% "", key_value), records)
+  # In a dry run, a row may match an object planned earlier in the same workbook.
+  if (!length(hits) && length(.write_ref_fallback[[entity$type]] %||% list())) {
+    hits <- Filter(function(r) same_text(r[[read_key]] %||% "", key_value),
+                   .write_ref_fallback[[entity$type]])
+  }
   if (length(hits) > 1L) {
     stop("More than one '", entity$type, "' matches natural key '", key_value, "'.",
          call. = FALSE)
@@ -215,8 +239,35 @@ send_write <- function(entity, auth, payload, existing) {
 write_entity <- function(entity, values, profile, if_exists = "update",
                          dry_run = TRUE) {
   auth <- senaite_credentials(profile)
-  entries <- prepare_row(entity, values, profile)
   existing <- find_existing(entity, values, profile)
+  # A row that only updates fields (e.g. LabContactDepartments) may omit the
+  # natural key; it then matches nothing and is treated as a partial update.
+  key_value <- values[[entity$key]]
+  key_blank <- is.null(key_value)
+  if (!key_blank) {
+    kv <- as.character(key_value)
+    key_blank <- any(is.na(kv)) || !nzchar(trimws(kv[1L]))
+  }
+  # A row is "partial" (an update of named fields only) when it provides no
+  # required field value, e.g. LabContactDepartments sets only `departments`.
+  # Otherwise it is a create and gets the normal required-field errors.
+  provided <- names(Filter(function(v) {
+    !is.null(v) && !(is.atomic(v) && length(v) == 1L && is.na(v)) &&
+      any(nzchar(trimws(as.character(v))))
+  }, values))
+  required_cols <- vapply(Filter(function(f) isTRUE(f$required), entity$fields),
+                          function(f) f$column, character(1))
+  partial <- !is.null(existing) || is.na(entity$key) ||
+    (key_blank && !any(required_cols %in% provided))
+  if (is.null(existing) && partial && !isTRUE(entity$singleton)) {
+    stop("No existing '", entity$type, "' matches; supply its natural key ('",
+         entity$key, "') to update it.", call. = FALSE)
+  }
+  entries <- prepare_row(entity, values, profile, partial = partial)
+  if (!is.null(existing) && !is.na(entity$key)) {
+    # The natural key is not updatable anyway; drop it from a partial update.
+    entries <- Filter(function(e) !identical(e$field$column, entity$key), entries)
+  }
 
   payload <- list()
   expected <- list()

@@ -118,7 +118,7 @@ test_that("if_exists = skip and error are honoured", {
 test_that("required fields and references are validated", {
   srv <- fake_write_server(contacts = list(mgr_contact))
   local_fake_senaite(get = srv$get, rest = srv$rest)
-  expect_error(senaite_create("department", list(department_id = "MIC", manager = "mgr@example.org"),
+  expect_error(senaite_create("department", list(manager = "mgr@example.org"),
                               dry_run = TRUE), "Missing required field 'title'")
   expect_error(senaite_create("department", list(title = "X", department_id = "MIC", manager = "nobody@example.org"),
                               dry_run = TRUE), "No 'labcontact'")

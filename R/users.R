@@ -46,7 +46,6 @@ senaite_create_lab_user <- function(username, fullname, email,
                                               to = "labcontact", match = "email_address"),
                                profile)
   }
-
   password <- generate_password()
   if (dry_run) {
     return(list(username = username, password = password, groups = groups,

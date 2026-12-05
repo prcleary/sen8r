@@ -17,6 +17,7 @@ Imports:
     httr2,
     jsonlite,
     keyring,
+    openxlsx2,
     utils
 Suggests:
     testthat (>= 3.1.7),
