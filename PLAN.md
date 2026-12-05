@@ -15,8 +15,8 @@ Each phase is finished completely (code, tests, documentation and NEWS) before t
 | Phase | Status | Notes |
 |---|---|---|
 | 0. Safety net | Complete | CI passed on Windows and Linux. See [Phase 0 results](#phase-0-results). |
-| 1. Write-path spikes | Not started; next | On hold. See [Picking up the work](#picking-up-the-work). |
-| 2. Foundation | Not started | |
+| 1. Write-path spikes | Complete | All six spikes run on the test instance; results in the developer article. See [Phase 1 results](#phase-1-results). |
+| 2. Foundation | Not started; next | |
 | 3. Write engine and workbook | Not started | |
 | 4. Core metadata | Not started | |
 | 5. Microbiology and AMR metadata | Not started | |
@@ -39,29 +39,35 @@ Each phase is finished completely (code, tests, documentation and NEWS) before t
   - A suspected empty-body bug in `senaite_post_json()` turned out not to exist: httr returns `""` for an empty body. Tests now cover both cases.
 - **Also done:** NEWS.md, a short README, URL and BugReports in DESCRIPTION, removal of the stale `utils` imports, GitHub Actions workflows (`R-CMD-check.yaml`, `test-coverage.yaml`) and the developer article `vignettes/articles/senaite-api-notes.Rmd`.
 
+### Phase 1 results
+
+All six spikes ran against the SENAITE 2.6.0 test instance on 5 December 2026. Scripts are in `dev/spikes/`; the full findings are in the developer article's "Write-path spike results" section. The headline results:
+
+- **A verified create method exists for every field kind.** plone.restapi `POST <folder>` with `@type` and snake_case keys works for all Dexterity kinds; jsonapi JSON works for text, boolean, number and data grids, and jsonapi form (CamelCase setter keys) works for single references.
+- **Dexterity references are not set by JSON** (the field manager silently skips them); use form CamelCase or restapi. Data grid rows must carry every column. DX `Float` fields reject integer-valued JSON numbers. A stored boolean `false` reads back as `null`.
+- **AnalysisService needs form encoding** (its create adapter reads `request.form`); JSON create fails. LabContact addresses and AnalysisSpec `ResultsRange` work as JSON.
+- **False "must be unique" errors** on jsonapi create for Antibiotic, Microorganism, Disease and Symptom, and on Antibiotic update — but the update still persists. restapi avoids them. Department updates do not raise the error.
+- **Laboratory, bika_setup and setup are writable through restapi `PATCH`**, not jsonapi update (401). Registry settings through `PATCH @registry`.
+- **Lab users: both routes confirmed** (restapi `@users`/`@groups`, and the Login details form). Spike users were deleted afterwards.
+- **Pipeline account:** any authenticated user can read samples, analyses and patients; `@addons` is Manager-only, so detect add-ons by probing their type endpoints.
+
+**Done-when met:** every field kind has a verified create and update method, and lab users are confirmed (both routes). The write strategy per field goes into the registry in Phase 3.
+
 ### Picking up the work
 
-**Where things stand (1 December 2026)**
+**Where things stand (5 December 2026)**
 
 - All work is on the `dev` branch, which has not been merged into `main`; the README installs from `dev`. Merging is part of the Phase 10 release.
-- Phase 0 is complete. Phase 1 has not started: there are no spike scripts yet, and nothing has been created on the test instance.
+- Phase 0 and Phase 1 are complete. The spike scripts are in `dev/spikes/`; their findings are in the developer article. The test instance holds `zz-sen8r-test-*` objects from the spikes; roll it back to its template before the Phase 6 end-to-end build.
+- **Phase 2 (Foundation) is next.** The write methods proven in Phase 1 feed the request layer and, later, the registry's per-field write strategy.
 - The function names are still the old ones (`get_senaite_data()`, `create_department()` and so on). The `senaite_` names in [section 6](#6-naming-conventions-and-function-map) arrive in Phase 2.
 - One question is still open: the name of the admission date field (Q6). It is needed only in Phases 8 and 9.
 
-**Before starting Phase 1**
+**Before starting Phase 2**
 
-1. Start the test instance (`http://192.168.1.193:8080/senaite`) and snapshot its VM in Proxmox. The spikes create objects that the API cannot delete, so the snapshot lets you roll back afterwards.
-2. On the computer that will run the spikes, save a profile for the test instance and point the live tests at it:
-
-   ```r
-   senaite_setup(profile = "lab-lan",
-                 base_url = "http://192.168.1.193:8080/senaite",
-                 allow_http = TRUE)
-   ```
-
-   Then add `SEN8R_TEST_PROFILE=lab-lan` to `.Renviron` (`usethis::edit_r_environ()`) and restart R.
-3. Run `devtools::test()`. Every test should pass, including the live read test, which confirms that the instance and the profile work.
-4. Work through [Phase 1](#phase-1--write-path-spikes-on-the-test-instance). Put the spike scripts in `dev/spikes/`, give test objects `test_prefix()` names, and record each result in the "Write-path spike results" table of the developer article.
+1. The request layer moves to httr2 ([Phase 2](#phase-2--foundation)). Keep the Phase 1 findings beside you: never retry a POST, read every write back, and treat a reported error as unreliable until the read-back confirms it.
+2. The per-field write strategy proven in Phase 1 belongs in the registry (Phase 3), but the request layer must already support jsonapi form/JSON and restapi `POST`/`PATCH`/`DELETE`, repeated query keys, and classed errors.
+3. Run `devtools::test()` after each change; the offline suite must stay green. Live tests run only when `SEN8R_TEST_PROFILE` names a profile.
 
 **How each phase is finished**
 
@@ -523,6 +529,8 @@ Live tests run locally against the test instance.
 **Done when:** CI passes on both systems and every current export has tests.
 
 ### Phase 1 — Write-path spikes on the test instance
+
+**Complete (5 December 2026).** All six spikes ran; the findings are in the developer article's "Write-path spike results" section and summarised in [Phase 1 results](#phase-1-results). The scripts are kept in `dev/spikes/` for reproducibility.
 
 Settle every write question before building the write engine. Spike scripts go in `dev/spikes/`. Results go into the developer article and later into the registry. Test objects use `test_prefix()` names.
 

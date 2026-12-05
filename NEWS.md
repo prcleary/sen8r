@@ -61,3 +61,12 @@ in the repository for the development plan.
   connection profile.
 * Added GitHub Actions workflows that run `R CMD check` on Windows and
   Linux and report test coverage.
+
+## Development
+
+* Phase 1 write-path spikes are complete. Scripts in `dev/spikes/` probe
+  how the SENAITE 2.6 API saves each kind of field (Dexterity and
+  Archetypes), updates, add-on folders, lab users and the least-privileged
+  pipeline account. The findings are recorded in the developer article
+  `vignettes/articles/senaite-api-notes.Rmd` and will drive the write
+  engine's per-field strategy. No exported functions changed.

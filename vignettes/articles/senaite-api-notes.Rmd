@@ -117,17 +117,82 @@ These use plone.restapi.
 
 ## Write-path spike results
 
-Phase 1 of the development plan tests each way of writing each kind of field on the test instance. The results will be recorded here.
+Phase 1 tested each way of writing each kind of field on the SENAITE 2.6.0 test instance. The scripts are in `dev/spikes/` (run them against a test instance only); the raw results are saved under `dev/spikes/results/`. Every object was named with `test_prefix()`. **Always read a write back: several methods report an error yet still persist the change, and several persist nothing yet report success.**
+
+### Summary
 
 | Question | Result |
 |---|---|
-| Dexterity fields: which encoding and key style saves text, boolean, number, single and multiple reference, and data grid fields? | Not yet tested |
-| Archetypes fields, including references, addresses, `ResultOptions` and `ResultsRange` | Not yet tested |
-| Updates with `update/<uid>`, including false "must be unique" errors, and plone.restapi `PATCH` as a fallback | Not yet tested |
-| The Laboratory object and site settings | Not yet tested |
-| Creating objects in the add-on folders | Not yet tested |
-| Creating lab users: plone.restapi or the Login details form | Not yet tested |
-| The least-privileged group for a pipeline account | Not yet tested |
+| Dexterity fields: which encoding and key style saves each kind? | See the matrix below. **plone.restapi `POST <folder>` with `@type` and snake_case keys works for every kind.** jsonapi works for text/boolean/number/grid as JSON, and for single references as a form. |
+| Archetypes fields, including references, addresses, `ResultOptions`, `ResultsRange` | JSON with CamelCase keys works for LabContact addresses and AnalysisSpec `ResultsRange`. **AnalysisService needs form encoding** (its create adapter reads `request.form`); `ResultOptions` uses `:records`. |
+| Updates with `update/<uid>`, false "must be unique", and `PATCH` fallback | jsonapi `update/<uid>` works for Department, LabContact, Microorganism. **Antibiotic raises a false uniqueness error but still saves.** Laboratory and `bika_setup` reject jsonapi update (401); **use restapi `PATCH`**. |
+| The Laboratory object and site settings | Laboratory, `bika_setup` (AT) and `setup` (DX) are all writable through **restapi `PATCH`**; registry settings through `PATCH @registry`. jsonapi update is blocked for Laboratory/bika_setup. |
+| Creating objects in the add-on folders | Works with `parent_path` (jsonapi) or `POST <folder>` (restapi). **Antibiotic, Microorganism, Disease and Symptom raise false uniqueness on jsonapi create; use restapi.** |
+| Creating lab users: plone.restapi or the Login details form | **Both work.** Route A: `POST @users` + `PATCH @groups` + set the contact's `Username`. Route B: the Login details form creates, groups and links in one step. |
+| The least-privileged group for a pipeline account | **Any authenticated user can read** samples, analyses and patients. `@addons` is Manager-only; detect add-ons by probing their type endpoints instead. |
+
+### Dexterity write matrix
+
+One type per field kind. ✓ = the field read back as sent; ✗ = it did not.
+
+| Kind | Type tested | jsonapi JSON snake | jsonapi JSON Camel | jsonapi form Camel | form `:list`/`:records` | restapi `POST @type` |
+|---|---|---|---|---|---|---|
+| text | ContainerType | ✓ | ✓ | ✓ | n/a | ✓ |
+| boolean | SampleContainer | ✓ | ✓ | ✗ | n/a | ✓ |
+| number (Float) | SubGroup | ✓ | ✓ | ✗ | n/a | ✓ |
+| single reference | Department | ✗ | ✗ | ✓ | n/a | ✓ |
+| multiple references | Antibiotic | ✗ | ✗ | ✗ | ✗ | ✓ |
+| data grid | WorksheetTemplate | ✓ | ✓ | ✗ | ✗ | ✓ |
+
+**Why the key style matters.** `DexterityDataManager.set` prioritises setters: key `X` calls `setX` if it exists, else falls back to the schema field. SENAITE's explicit setters are CamelCase (`setManager`, `setDepartmentID`, `setAntibioticClass`). A single-word lowercase key (`manager`) happens to match `setManager`; a multi-word snake_case key (`department_id`) looks for `setDepartment_id`, misses, and the field manager then **silently swallows** the reference (a `WrongType` is logged, not raised). Form encoding with the CamelCase setter key is the reliable jsonapi route for references; JSON does not set them.
+
+**Field-kind notes**
+
+- **Boolean:** JSON `true`/`false` save. A stored `false` reads back as `null`, so verification must treat `null` as `false`. Form encoding sends the string `"TRUE"`/`"FALSE"`, which fails boolean validation.
+- **Number:** DX `Float` fields reject integer-valued JSON numbers. `jsonlite::toJSON(7.0)` emits `7`, which Python parses as `int`, and `Float.validate` raises `WrongType` (silently skipped). Send a non-integer float (e.g. `7.5`) or force a decimal point. Form strings fail too.
+- **Data grid:** a row must carry **every** column of its row schema; optional columns are sent as `null` or an empty list. A partial row fails validation silently (jsonapi) or with "Wrong contained type" (restapi). Send a JSON list of full row dicts. `WorksheetTemplate.template_layout` and `BreakpointsTable.breakpoints` both work this way; the latter's `Float` columns need non-integer floats. Form `:records` marshalling is impractical for grids.
+- **restapi create:** supply `description = ""` explicitly; omitting it triggers a description validation error on some types.
+
+### Archetypes writes
+
+- **LabContact:** JSON CamelCase (`Firstname`, `Surname`, `EmailAddress`) with nested `PhysicalAddress`/`PostalAddress` dicts (`address`, `city`, `zip`, `country`, …). Plain fields also work as a form.
+- **AnalysisService:** has a delegated create adapter that reads `request.form`, so **JSON create fails** with `'NoneType' object has no attribute 'form'` and creates nothing. Use **form encoding**: the AT title field is lowercase `title`, the rest CamelCase (`Keyword`, `Category`, `Department`). `ResultOptions` is a record field sent with `:records` marshalling (`ResultOptions.ResultValue:records`, `ResultOptions.ResultText:records`). A JSON *update* persists the change but reports the same spurious `NoneType` error — read back to confirm.
+- **AnalysisSpec:** JSON CamelCase with a `SampleType` reference and `ResultsRange` as a list of `{keyword, min, max}`. SENAITE adds `uid`, `warn_min`, `warn_max`, `min_operator`, `max_operator` on read-back.
+- **SampleType** (Dexterity, but `@types` returns 500): JSON snake_case with `title`, `prefix` (no whitespace), `min_volume`; `retention_period` defaults.
+
+### Updates
+
+The same per-field encodings from the create matrix apply to updates through the same transport. Verified per kind: boolean and number via jsonapi `update/<uid>` JSON; single reference, multiple references and data grid via restapi `PATCH` (a grid update sends the full replacement list of rows).
+
+- **Department (DX):** jsonapi `update/<uid>` as form or JSON snake_case, and restapi `PATCH`, all work. Re-sending the same `DepartmentID` does **not** raise a false uniqueness error on update.
+- **LabContact (AT):** jsonapi `update/<uid>` JSON CamelCase works.
+- **Antibiotic (DX):** jsonapi update raises a false `"Abbreviation must be unique"` **but the change persists**. restapi `PATCH` is clean.
+- **Microorganism (DX):** jsonapi update and restapi `PATCH` both work.
+- **Laboratory, bika_setup (AT):** jsonapi `update/<uid>` returns **401 "Update … not allowed"**. Use restapi `PATCH`.
+- **setup (DX):** jsonapi `?complete=yes` hits a RichText serialization bug (`'unicode' object has no attribute 'output'`); read and write it through restapi.
+- **Registry:** `PATCH @registry` with `{"<key>": <value>}` works (tested `senaite.patient.gender_visible`). `GET @registry` is batched and some pages 500 on non-serializable values; read a single key with `GET @registry/<key>`.
+
+### Add-on folders
+
+| Type | jsonapi create | restapi create |
+|---|---|---|
+| AntibioticClass, MicroorganismCategory, EtiologicAgent | ✓ | ✓ |
+| Disease, Symptom | ✗ false "Code must be unique" | ✓ |
+| Antibiotic, Microorganism | ✗ false "Title must be unique" | ✓ |
+| ASTPanel | ✓ JSON (not form) | ✓ |
+| BreakpointsTable | ✓ JSON (full rows) | ✓ |
+
+Add-on folder objects are not cataloged: `GET <uid>` may fail, so read them back through their type endpoint. ASTPanel `antibiotics`/`microorganisms` are choice lists of UID tokens; form encoding cannot set them.
+
+### Lab users
+
+- **Route A (restapi):** `POST @users` `{username, fullname, email, password}` → 201; `PATCH @groups/<group>` `{"users": {"<username>": true}}` → 204; link the contact by setting its `Username` through jsonapi `update/<uid>`. Group membership appears as **roles** in `GET @users/<username>` (LabClerks → `LabClerk`, Analysts → `Analyst`), and in `GET @groups/<group>` `items`.
+- **Route B (Login details form):** `GET <contact>/login_details`, extract `_authenticator` from the `contact_edit_form` (the page has two forms with different tokens), then POST the form with `fullname`, `username`, `password`, `confirm`, `email`, `groups`, `save_button`, `submitted=1` and the token, reusing the cookie handle. A 302 means success; the user is created, grouped and linked to the contact in one step.
+- **Cleanup:** `DELETE @users/<username>` → 204 removes the user. Both routes are confirmed; Phase 3 chooses one.
+
+### Pipeline account
+
+Every authenticated user (the default `Member` role, even in no group) can read samples, analyses, patients and departments (HTTP 200). `@addons` returns 401 for non-Managers, so **detect add-ons by probing their type endpoints** (`antibiotic`, `microorganism`, `astpanel`, `patient` → 200 when installed), which works read-only for a low-privilege account. Use a dedicated account; no special group is needed for reading.
 
 ## Testing sen8r
 
