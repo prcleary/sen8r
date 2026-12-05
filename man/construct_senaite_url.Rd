@@ -16,7 +16,7 @@ non-missing character, numeric, or logical value. An empty list adds
 no query string.}
 
 \item{base_url}{The SENAITE instance URL, including its port and instance
-path if applicable. Required. When called from \code{\link[=get_senaite_data]{get_senaite_data()}},
+path if applicable. Required. When called from \code{\link[=senaite_get]{senaite_get()}},
 this comes from the selected connection profile.}
 }
 \value{
@@ -41,5 +41,5 @@ construct_senaite_url(
 
 }
 \seealso{
-\code{\link[=get_senaite_data]{get_senaite_data()}}, \code{\link[=senaite_set_profile]{senaite_set_profile()}}
+\code{\link[=senaite_get]{senaite_get()}}, \code{\link[=senaite_set_profile]{senaite_set_profile()}}
 }

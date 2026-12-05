@@ -47,11 +47,12 @@ test_that("a department is posted as a form, then read back and verified", {
   )
   # One read to check for duplicates, one to verify.
   expect_length(log$get, 2)
-  expect_identical(log$get[[1]], list(path = "department", query = list(complete = "yes", limit = 100)))
+  expect_identical(log$get[[1]], list(path = "department", query = list(complete = "yes", sort_on = "created", limit = 100)))
   expect_true(all(log$profiles == "lab"))
 })
 
 test_that("progress messages report each read of the departments folder", {
+  withr::local_options(sen8r.verbose = TRUE)
   srv <- department_server()
   local_fake_senaite(get = srv$get, post = srv$post)
   messages <- capture_messages(create_department("Microbiology", "MICRO", manager))

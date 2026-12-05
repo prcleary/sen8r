@@ -3,18 +3,18 @@
 test_that("a live instance answers read requests", {
   profile <- skip_if_no_live_senaite()
 
-  version <- get_version(profile = profile)
+  version <- senaite_version(profile = profile)
   expect_match(version$version, "^[0-9]+\\.[0-9]+")
 
-  departments <- get_senaite_data("department", params = list(complete = "yes"),
-                                  verbose = FALSE, profile = profile)
+  departments <- senaite_get("department", complete = TRUE,
+                             verbose = FALSE, profile = profile)
   expect_type(departments, "list")
   if (length(departments)) {
-    expect_s3_class(flatten_senaite_output(departments), "data.table")
-    record <- get_senaite_record(departments[[1]]$uid, profile = profile)
+    expect_s3_class(senaite_flatten(departments), "data.table")
+    record <- senaite_get_record(departments[[1]]$uid, profile = profile)
     expect_identical(record$uid, departments[[1]]$uid)
   }
 
-  indexes <- senaite_get_catalog_indexes("senaite_catalog_sample", profile = profile)
+  indexes <- senaite_catalog_indexes("senaite_catalog_sample", profile = profile)
   expect_true(all(c("UID", "created", "modified") %in% indexes))
 })

@@ -29,9 +29,7 @@ create_department <- function(title, department_id, manager_uid,
   manager_uid <- trimws(manager_uid)
 
   read_departments <- function() {
-    get_senaite_data(
-      "department", params = list(complete = "yes"), profile = profile
-    )
+    senaite_get("department", complete = TRUE, profile = profile)
   }
 
   # Catch an accidental rerun before issuing a write.

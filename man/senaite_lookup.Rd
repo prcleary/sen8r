@@ -4,13 +4,17 @@
 \alias{senaite_lookup}
 \title{Create a cached lookup for a SENAITE endpoint}
 \usage{
-senaite_lookup(endpoint, profile = "default", verbose = TRUE)
+senaite_lookup(
+  endpoint,
+  profile = senaite_default_profile(),
+  verbose = getOption("sen8r.verbose", interactive())
+)
 }
 \arguments{
 \item{endpoint}{A SENAITE collection endpoint, such as \code{"analysisservice"},
 \code{"client"}, or \code{"samplepoint"}.}
 
-\item{profile}{Connection profile passed to \code{\link[=get_senaite_data]{get_senaite_data()}}.}
+\item{profile}{Connection profile passed to \code{\link[=senaite_get]{senaite_get()}}.}
 
 \item{verbose}{If \code{TRUE}, report download progress and the available
 lookup fields.}
@@ -43,5 +47,5 @@ service_lookup(c("uid1", "uid2"), from = "uid", to = "title")
 
 }
 \seealso{
-\code{\link[=get_senaite_data]{get_senaite_data()}}, \code{\link[=flatten_senaite_output]{flatten_senaite_output()}}
+\code{\link[=senaite_get]{senaite_get()}}, \code{\link[=senaite_flatten]{senaite_flatten()}}
 }

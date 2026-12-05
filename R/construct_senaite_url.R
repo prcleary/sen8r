@@ -11,7 +11,7 @@
 #'   non-missing character, numeric, or logical value. An empty list adds
 #'   no query string.
 #' @param base_url The SENAITE instance URL, including its port and instance
-#'   path if applicable. Required. When called from [get_senaite_data()],
+#'   path if applicable. Required. When called from [senaite_get()],
 #'   this comes from the selected connection profile.
 #'
 #' @returns A single character string containing the complete API URL.
@@ -28,7 +28,7 @@
 #'   base_url = "https://lims.example.com/senaite"
 #' )
 #'
-#' @seealso [get_senaite_data()], [senaite_set_profile()]
+#' @seealso [senaite_get()], [senaite_set_profile()]
 #' @export
 construct_senaite_url <- function(endpoint, params = list(), base_url) {
   if (missing(base_url)) {
@@ -79,24 +79,27 @@ construct_senaite_url <- function(endpoint, params = list(), base_url) {
     utils::URLencode(enc2utf8(x), reserved = TRUE, repeated = TRUE)
   }
 
-  values <- vapply(seq_along(params), function(i) {
+  # A vector value becomes repeated keys (key=v1&key=v2), which SENAITE
+  # combines with OR. Scalars are the single-value case.
+  pairs <- character()
+  for (i in seq_along(params)) {
     value <- params[[i]]
 
-    if (length(value) != 1L || !is.null(dim(value)) ||
-        !(is.character(value) || is.numeric(value) || is.logical(value)) ||
-        is.na(value)) {
+    if (!is.atomic(value) || is.null(value) || !length(value) || anyNA(value) ||
+        !(is.character(value) || is.numeric(value) || is.logical(value))) {
       stop(
         "Query parameter '", keys[[i]],
-        "' must be a single, non-missing character, numeric, or logical value.",
+        "' must be a non-missing character, numeric, or logical value; ",
+        "a vector gives repeated keys.",
         call. = FALSE
       )
     }
 
-    encode(as.character(value))
-  }, character(1))
+    ek <- encode(keys[[i]])
+    for (v in value) {
+      pairs <- c(pairs, paste0(ek, "=", encode(as.character(v))))
+    }
+  }
 
-  encoded_keys <- vapply(keys, encode, character(1), USE.NAMES = FALSE)
-  query <- paste0(encoded_keys, "=", values, collapse = "&")
-
-  paste0(api_url, "?", query)
+  paste0(api_url, "?", paste(pairs, collapse = "&"))
 }

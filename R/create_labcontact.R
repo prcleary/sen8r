@@ -105,7 +105,7 @@ create_labcontact <- function(firstname, surname, profile = "default",
   }
 
   saved <- tryCatch(
-    get_senaite_record(uid, profile = profile),
+    senaite_get_record(uid, profile = profile),
     error = function(e) {
       stop("LabContact ", uid, " was created, but read-back failed: ",
            conditionMessage(e), ". Do not repost.", call. = FALSE)

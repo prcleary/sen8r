@@ -62,7 +62,7 @@ test_that("the instance URL is required and checked", {
   )
 })
 
-test_that("query parameters must be named single values", {
+test_that("query parameters must be named, non-missing atomic values", {
   expect_error(
     construct_senaite_url("client", params = "x", base_url = base),
     "named list"
@@ -79,10 +79,22 @@ test_that("query parameters must be named single values", {
     construct_senaite_url("client", params = list(a = 1, a = 2), base_url = base),
     "unique, non-empty name"
   )
-  for (value in list(c("a", "b"), NA, list("a"), NULL, character())) {
+  for (value in list(NA, list("a"), NULL, character())) {
     expect_error(
       construct_senaite_url("client", params = list(a = value), base_url = base),
-      "single, non-missing"
+      "non-missing character"
     )
   }
+})
+
+test_that("a vector query value becomes repeated keys", {
+  expect_identical(
+    construct_senaite_url("client", params = list(review_state = c("a", "b")),
+                          base_url = base),
+    paste0(api, "client?review_state=a&review_state=b")
+  )
+  expect_identical(
+    construct_senaite_url("client", params = list(n = c(1, 2)), base_url = base),
+    paste0(api, "client?n=1&n=2")
+  )
 })

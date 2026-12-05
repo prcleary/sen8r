@@ -5,7 +5,7 @@
 #'
 #' @param endpoint A SENAITE collection endpoint, such as `"analysisservice"`,
 #'   `"client"`, or `"samplepoint"`.
-#' @param profile Connection profile passed to [get_senaite_data()].
+#' @param profile Connection profile passed to [senaite_get()].
 #' @param verbose If `TRUE`, report download progress and the available
 #'   lookup fields.
 #'
@@ -30,12 +30,13 @@
 #' service_lookup(c("uid1", "uid2"), from = "uid", to = "title")
 #' }
 #'
-#' @seealso [get_senaite_data()], [flatten_senaite_output()]
+#' @seealso [senaite_get()], [senaite_flatten()]
 #' @export
-senaite_lookup <- function(endpoint, profile = "default", verbose = TRUE) {
-  records <- get_senaite_data(
-    endpoint = endpoint,
-    params = list(children = "yes", complete = "yes"),
+senaite_lookup <- function(endpoint, profile = senaite_default_profile(), verbose = getOption("sen8r.verbose", interactive())) {
+  records <- senaite_get(
+    type = endpoint,
+    complete = TRUE,
+    children = TRUE,
     profile = profile,
     verbose = verbose
   )
@@ -53,7 +54,7 @@ senaite_lookup <- function(endpoint, profile = "default", verbose = TRUE) {
     )
   }
 
-  lookup_table <- flatten_senaite_output(records)
+  lookup_table <- senaite_flatten(records)
   rm(records)  # Don't retain both raw and flattened records in the closure.
   fields <- names(lookup_table)
 

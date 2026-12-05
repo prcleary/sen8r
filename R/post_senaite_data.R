@@ -12,7 +12,7 @@
 #' @returns The parsed, unflattened JSON response, or `NULL` for an empty
 #'   successful response. HTTP errors raise an error.
 #'
-#' @seealso [senaite_set_profile()], [get_senaite_data()]
+#' @seealso [senaite_set_profile()], [senaite_get()]
 #' @export
 post_senaite_data <- function(body, profile = "default", encoding = c("json", "form")) {
   keys <- names(body)

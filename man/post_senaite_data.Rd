@@ -24,5 +24,5 @@ Submits a named list to the SENAITE \code{create} endpoint using the
 connection settings for the selected profile.
 }
 \seealso{
-\code{\link[=senaite_set_profile]{senaite_set_profile()}}, \code{\link[=get_senaite_data]{get_senaite_data()}}
+\code{\link[=senaite_set_profile]{senaite_set_profile()}}, \code{\link[=senaite_get]{senaite_get()}}
 }

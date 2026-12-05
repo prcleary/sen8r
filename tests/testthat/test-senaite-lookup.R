@@ -5,9 +5,12 @@ departments <- list(
 
 test_that("a lookup downloads once, then translates between fields", {
   seen <- list()
-  local_mocked_bindings(get_senaite_data = function(endpoint, params = list(), limit = 100,
-                                                    verbose = TRUE, profile = "default") {
-    seen[[length(seen) + 1L]] <<- list(endpoint = endpoint, params = params, profile = profile)
+  local_mocked_bindings(senaite_get = function(type, query = list(), complete = FALSE,
+                                               children = FALSE, page_size = 100,
+                                               flatten = FALSE, profile = "default",
+                                               verbose = TRUE) {
+    seen[[length(seen) + 1L]] <<- list(type = type, complete = complete,
+                                       children = children, profile = profile)
     departments
   })
 
@@ -20,13 +23,12 @@ test_that("a lookup downloads once, then translates between fields", {
   expect_length(seen, 1)
   expect_identical(
     seen[[1]],
-    list(endpoint = "department", params = list(children = "yes", complete = "yes"),
-         profile = "lab")
+    list(type = "department", complete = TRUE, children = TRUE, profile = "lab")
   )
 })
 
 test_that("the first matching record wins", {
-  local_mocked_bindings(get_senaite_data = function(...) {
+  local_mocked_bindings(senaite_get = function(...) {
     c(departments, list(list(uid = "u3", title = "Chemistry", department_id = "CHEM2",
                              manager = list(uid = "m3"))))
   })
@@ -35,20 +37,20 @@ test_that("the first matching record wins", {
 })
 
 test_that("field names are checked when the lookup is used", {
-  local_mocked_bindings(get_senaite_data = function(...) departments)
+  local_mocked_bindings(senaite_get = function(...) departments)
   lookup <- senaite_lookup("department", verbose = FALSE)
   expect_error(lookup("x", from = "Title", to = "uid"), "`from` must be one of: uid, title")
   expect_error(lookup("x", from = "title", to = c("uid", "title")), "`to` must be one of")
 })
 
 test_that("the available fields are listed when verbose", {
-  local_mocked_bindings(get_senaite_data = function(...) departments)
+  local_mocked_bindings(senaite_get = function(...) departments)
   expect_message(senaite_lookup("department", verbose = TRUE), "Lookup fields: uid, title")
 })
 
 test_that("endpoints without records cannot be used for lookups", {
   response <- NULL
-  local_mocked_bindings(get_senaite_data = function(...) response)
+  local_mocked_bindings(senaite_get = function(...) response)
   expect_error(senaite_lookup("version", verbose = FALSE), "did not return a collection")
   response <- list()
   expect_error(senaite_lookup("client", verbose = FALSE), "No records available")
