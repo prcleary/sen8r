@@ -61,6 +61,14 @@ extract_drop <- function() {
   c("allowedRolesAndUsers", "tags", "effective", "api_url", "parent_url")
 }
 
+# Empty strings become NA before flattening, so a whole column of ISO dates
+# still parses to POSIXct when some records have an empty value.
+empty_to_na <- function(records) {
+  rapply(records, function(x) {
+    if (is.character(x) && !is.na(x) && !nzchar(trimws(x))) NA_character_ else x
+  }, classes = "character", how = "replace")
+}
+
 # Rename known API keys, keeping every other column.
 rename_columns <- function(dt, map) {
   old <- intersect(names(dt), names(map))
@@ -105,9 +113,10 @@ since_query <- function(index, since) {
   if (is.null(since)) return(list())
   value <- format(as.POSIXct(since), "%Y-%m-%dT%H:%M:%S", tz = "UTC")
   if (identical(index, "modified")) return(list(modified_since = value))
-  stats::setNames(list(value, "min"),
-                  c(paste0(index, ".query:record:date"),
-                    paste0(index, ".range:record")))
+  out <- list(value, "min")
+  names(out) <- c(paste0(index, ".query:record:date"),
+                  paste0(index, ".range:record"))
+  out
 }
 
 #' Extract samples
@@ -131,7 +140,7 @@ senaite_extract_samples <- function(profile = senaite_default_profile(),
   records <- senaite_get("analysisrequest", query = since_query("modified", since),
                          complete = complete, page_size = page_size,
                          profile = profile, verbose = FALSE)
-  dt <- senaite_flatten(records)
+  dt <- senaite_flatten(empty_to_na(records))
   dt <- rename_columns(dt, sample_renames())
   dt <- dt[, setdiff(names(dt), extract_drop()), with = FALSE]
   dt <- list_columns_to_text(dt)
@@ -184,7 +193,7 @@ senaite_extract_results <- function(profile = senaite_default_profile(),
                          query = since_query("getResultCaptureDate", since),
                          page_size = page_size, profile = profile,
                          verbose = FALSE)
-  dt <- senaite_flatten(records)
+  dt <- senaite_flatten(empty_to_na(records))
   dt <- rename_columns(dt, result_renames())
   dt <- dt[, setdiff(names(dt), extract_drop()), with = FALSE]
   # Decode before the option lists become text.
@@ -234,7 +243,7 @@ senaite_extract_patients <- function(profile = senaite_default_profile(),
   senaite_require_addon("patient", profile)
   records <- senaite_get("patient", complete = TRUE, page_size = page_size,
                          profile = profile, verbose = FALSE)
-  dt <- senaite_flatten(records)
+  dt <- senaite_flatten(empty_to_na(records))
   dt <- rename_columns(dt, patient_renames())
   dt <- dt[, setdiff(names(dt), extract_drop()), with = FALSE]
   dt <- list_columns_to_text(dt)

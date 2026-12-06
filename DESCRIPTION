@@ -22,6 +22,7 @@ Imports:
 Suggests:
     testthat (>= 3.1.7),
     withr,
-    nanoparquet
+    nanoparquet,
+    digest
 Config/testthat/edition: 3
 Config/roxygen2/version: 8.1.0

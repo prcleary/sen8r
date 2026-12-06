@@ -136,3 +136,9 @@ function starts with `senaite_`. See `PLAN.md` for the development plan.
   counts and timings. `since` windows use the `modified` index for samples and
   the result-capture date for analyses. The scheduling article covers Windows
   Task Scheduler, cron and systemd.
+* Phase 9 (AMR outputs) is complete: `senaite_extract_ast()` returns one row
+  per sample, organism and antibiotic (S/I/R decoded from the choice index,
+  MIC, zone, disk content, breakpoints table, reportable and extrapolated
+  flags), and `senaite_extract_isolates()` pivots it into a WHONET/BacLink line
+  list with optional WHONET code mapping, a configurable admission date field,
+  a GLASS hospital/community origin and optional MRN pseudonymisation.

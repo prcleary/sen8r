@@ -23,7 +23,7 @@ Each phase is finished completely (code, tests, documentation and NEWS) before t
 | 6. End-to-end build | Complete | Example workbook + `dev/e2e-build.R`: import, idempotent re-run, export comparison. See [Phase 6 results](#phase-6-results). |
 | 7. Test data | Complete | Patients, samples, workflow transitions, results and a seeded generator, all refusing non-test profiles. See [Phase 7 results](#phase-7-results). |
 | 8. Extraction and the daily refresh | Complete | Catalog-metadata extraction, the joined results table, the refresh with atomic Parquet/CSV writes, `since` windows and a scheduling article. See [Phase 8 results](#phase-8-results). |
-| 9. AMR outputs | Not started | |
+| 9. AMR outputs | Complete | `senaite_extract_ast()` (sample x organism x antibiotic) and `senaite_extract_isolates()` (WHONET/BacLink line list, optional mapping, origin and pseudonymisation). See [Phase 9 results](#phase-9-results). |
 | 10. Documentation and release | Not started | |
 
 ### Phase 0 results
@@ -280,23 +280,53 @@ Phase 8 (extraction and the daily refresh) is complete for the package.
   one. Sequential requests stay the default: the measured gain from larger
   pages is already small, and parallelism would burden the server.
 
+### Phase 9 results
+
+Phase 9 (AMR outputs) is complete for the package. `R/ast.R` adds
+`senaite_extract_ast()` and `senaite_extract_isolates()`; the optional
+`senaite_to_glass()` is not implemented (the plan lists it as later and
+experimental).
+
+- **AST long table:** one row per sample, organism and antibiotic, combining
+  the per-antibiotic interim fields of the AST analyses: S/I/R (decoded from
+  the choice index), MIC, zone diameter, disk content, breakpoints table,
+  reportable and extrapolated flags (with the representative antibiotic).
+  Sample fields are joined by sample UID.
+- **Isolate line list:** one row per sample and organism with laboratory,
+  patient id (optionally a keyed hash), sex, birthdate, age, admission date
+  (from a configurable sample field, Q6), location, specimen number/date/type,
+  organism, and antibiotic columns (`<code>_ND<disk>`, `<code>_NM` or the plain
+  code, plus `<code>_MIC`/`<code>_ZD`). A mapping table can rename codes to
+  WHONET ones and override disk content; `origin` applies the GLASS
+  hospital/community rule.
+- **Verified live** on the test instance (`p7test` profile): the long table and
+  the line list each run in about one second; BLD-0001 yields one isolate
+  (Acinetobacter baumannii, amikacin S, zone 5). Mapping, origin, admission
+  lookup, pseudonymisation and the empty-collection case were exercised.
+- **AST analyses are read complete:** `InterimFields` is not catalog metadata.
+  The collection is filtered with the `getPointOfCapture` index; the query key
+  `point_of_capture` is silently ignored.
+- **Pending:** validation of the line list in WHONET with BacLink needs a
+  WHONET install, and the admission field name is still open (Q6). Both are
+  part of the full testing on the fresh instance.
+
 ### Picking up the work
 
 **Where things stand (6 December 2026)**
 
 - All work is on the `dev` branch, which has not been merged into `main`; the README installs from `dev`. Merging is part of the Phase 10 release.
-- Phases 0–8 are complete. The spike scripts are in `dev/spikes/`; findings are in the developer article. The test instance holds `zz-sen8r-test-*`, `zz-p4-*`, `zz-p5-*`, the example-lab objects and the generated test patients/samples; roll it back to its template before a from-scratch acceptance run.
+- Phases 0–9 are complete. The spike scripts are in `dev/spikes/`; findings are in the developer article. The test instance holds `zz-sen8r-test-*`, `zz-p4-*`, `zz-p5-*`, the example-lab objects and the generated test patients/samples; roll it back to its template before a from-scratch acceptance run.
 - `dev/populate-example-lab.R` populates a plausible GLASS/CLSI example set directly through the API. It is a **dev/example tool, not package logic**: the package stays **agnostic to the metadata** (the registry + workbook drive everything, [section 5.2](#52-the-type-registry)).
-- **README deliverable:** the from-scratch walkthrough now reflects Phases 3–8 and the manual steps; it is finalised in Phase 10.
-- **Phase 9 (AMR outputs) is next.** Add `R/ast.R`: `senaite_extract_ast()` (one row per sample, organism and antibiotic) and `senaite_extract_isolates()` (a WHONET/BacLink line list including the admission date field, Q6). Validate a line list built from the generated test data in WHONET with BacLink.
+- **README deliverable:** the from-scratch walkthrough now reflects Phases 3–9 and the manual steps; it is finalised in Phase 10.
+- **Phase 10 (Documentation and release) is next.** Finish the README walkthrough, the developer article and the pkgdown reference, then the release checks (`R CMD check`, NEWS, version, `dev` -> `main`).
 - **Testing:** the example workbook and `dev/e2e-build.R` are the setup acceptance run (`dev/e2e-walkthrough.md`); test data uses a profile marked `test_instance = TRUE` (the `p7test` profile on the dev machine). A **fresh SENAITE instance on a new URL (same credentials)** will be provided; add a profile for it and run the walkthrough there.
-- One question is still open: the name of the admission date field (Q6). It is needed only in Phase 9.
+- One question is still open: the name of the admission date field (Q6). It is an argument of `senaite_extract_isolates()` until it is settled.
 
-**Before starting Phase 9**
+**Before starting Phase 10**
 
-1. Read section 10 of the plan and the AST notes in the developer article.
-2. Generate a few microbiology samples with `senaite_generate_test_data()` on the test instance (`p7test` profile) for the AST extraction.
-3. Run `devtools::test()` after each change; the offline suite must stay green. Live tests run only when `SEN8R_TEST_PROFILE` names a profile.
+1. Run the full walkthrough on the fresh instance (setup workbook, test data, extraction) and validate a line list in WHONET/BacLink.
+2. Settle the open question (Q6, the admission date field) or keep it documented as an argument.
+3. Run `devtools::test()` and `R CMD check`; the offline suite must stay green. Live tests run only when `SEN8R_TEST_PROFILE` names a profile.
 
 **How each phase is finished**
 

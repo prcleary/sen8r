@@ -98,6 +98,24 @@ are written under a temporary name, then renamed, so a failed run never leaves
 a half-written file. See the scheduling article for running it from Windows Task
 Scheduler, cron or a systemd timer.
 
+## AMR outputs
+
+`senaite_extract_ast()` returns one row per sample, organism and antibiotic
+(S/I/R, MIC, zone diameter, disk content, breakpoints table, reportable and
+extrapolated flags). `senaite_extract_isolates()` pivots it into a WHONET/BacLink
+line list:
+
+```{r}
+ast <- senaite_extract_ast(profile = "lab")
+
+isolates <- senaite_extract_isolates(
+  profile = "lab",
+  admission_field = "AdmissionDate",   # the senaite.starter field, when it exists
+  mapping = whonet_codes,              # optional abbreviation -> WHONET code
+  origin = TRUE                       # GLASS hospital/community
+)
+```
+
 ## Creating setup data
 
 Create functions read each new object back and stop with an error if it was not
