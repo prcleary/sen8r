@@ -7,15 +7,17 @@
 # type-faithful for these unit tests; the request layer itself is tested with
 # httr2::local_mocked_responses() in test-request.R.
 
-fake_auth <- function(base_url = "https://lims.example.org/senaite") {
-  list(base_url = base_url, username = "tester", password = "s3cret")
+fake_auth <- function(base_url = "https://lims.example.org/senaite",
+                      test_instance = TRUE) {
+  list(base_url = base_url, username = "tester", password = "s3cret",
+       test_instance = test_instance)
 }
 
 # `get(path, query)` and `post(path, body, encoding)` return the parsed
 # response. `rest(method, url, body, encoding)` answers plone.restapi writes.
 # A request without a responder fails the test.
 local_fake_senaite <- function(get = NULL, post = NULL, rest = NULL,
-                               .env = parent.frame()) {
+                               test_instance = TRUE, .env = parent.frame()) {
   senaite_site_cache_clear()
   write_cache_clear()
   log <- new.env(parent = emptyenv())
@@ -27,7 +29,7 @@ local_fake_senaite <- function(get = NULL, post = NULL, rest = NULL,
   local_mocked_bindings(
     senaite_credentials = function(profile = "default") {
       log$profiles <- c(log$profiles, profile)
-      fake_auth()
+      fake_auth(test_instance = test_instance)
     },
     # The real functions always use `auth`, so force it: callers may pass
     # senaite_credentials(profile) directly as the argument.
@@ -47,7 +49,8 @@ local_fake_senaite <- function(get = NULL, post = NULL, rest = NULL,
       post(path, body, encoding)
     },
     senaite_request = function(method, url, auth, body = NULL,
-                               encoding = c("json", "form"), max_tries = 3L) {
+                               encoding = c("json", "form"), max_tries = 3L,
+                               parse = c("json", "text")) {
       force(auth)
       log$rest[[length(log$rest) + 1L]] <-
         list(method = method, url = url, body = body)

@@ -21,7 +21,7 @@ Each phase is finished completely (code, tests, documentation and NEWS) before t
 | 4. Core metadata | Complete | Clients/contacts, containers, sample types/points, suppliers, methods, instruments, categories, services, specs, profiles, templates, simple lists, diagnosis types. Child-table support. See [Phase 4 results](#phase-4-results). Calculation is UI-only. |
 | 5. Microbiology and AMR metadata | Complete | Antibiotic classes/antibiotics, microorganism categories/microorganisms, breakpoints tables, AST panels, add-on gating, and the Settings sheet. See [Phase 5 results](#phase-5-results). |
 | 6. End-to-end build | Complete | Example workbook + `dev/e2e-build.R`: import, idempotent re-run, export comparison. See [Phase 6 results](#phase-6-results). |
-| 7. Test data | Not started | |
+| 7. Test data | Complete | Patients, samples, workflow transitions, results and a seeded generator, all refusing non-test profiles. See [Phase 7 results](#phase-7-results). |
 | 8. Extraction and the daily refresh | Not started | |
 | 9. AMR outputs | Not started | |
 | 10. Documentation and release | Not started | |
@@ -212,22 +212,53 @@ change nothing → export and compare every imported cell.
   password, so the example workbook leaves LabUsers empty and the walkthrough
   creates users with `senaite_create_lab_user()` when the password matters.
 
+### Phase 7 results
+
+Phase 7 (test data) is complete for the package. `R/test-data.R` adds
+`senaite_create_patient()`, `senaite_create_sample()`,
+`senaite_do_transition()`, `senaite_set_results()` and
+`senaite_generate_test_data(n, seed)`. Every function refuses a profile that is
+not marked `test_instance = TRUE`.
+
+- **Verified live** on the test instance through the `p7test` profile (a copy
+  of `default` marked as a test instance): a patient is created and then
+  matched by MRN; a sample is created with two services and linked to the
+  patient; `receive` moves it to `sample_received`; results are written and
+  submitted, moving the sample to `to_be_verified`; and
+  `senaite_generate_test_data(n = 6, seed = 42)` creates patients, samples and
+  results.
+- **Creation routes:** patient = restapi `POST /patients` (the body needs
+  `description = ""`); sample = jsonapi `create` (AnalysisRequest inside its
+  client, `Analyses` = unnamed UID list); transition = plone.restapi
+  `POST <object>/@workflow/<action>`; result = jsonapi update of the analysis,
+  with a form `Result:list` for multi-valued results.
+- **Documented limits:** MRN uniqueness is not enforced on API create, so sen8r
+  matches first; an analysis result is only writable before the analysis is
+  submitted; a sample's `modified` changes when an analysis is submitted, not
+  when a result is entered; and applying an AST panel stays a browser step
+  because identification `ResultOptions` are empty on new analyses and cannot
+  be written through the API.
+- **Volumes:** the generator takes `n`. This round ran n = 6; the 10,000-sample
+  benchmark for Phase 8 is a long scripted run (each sample makes several
+  requests) and was not executed here. Small synthetic extracts in
+  `inst/extdata/` are part of Phase 8's extraction work.
+
 ### Picking up the work
 
 **Where things stand (6 December 2026)**
 
 - All work is on the `dev` branch, which has not been merged into `main`; the README installs from `dev`. Merging is part of the Phase 10 release.
-- Phases 0–6 are complete. The spike scripts are in `dev/spikes/`; findings are in the developer article. The test instance holds `zz-sen8r-test-*`, `zz-p4-*`, `zz-p5-*` and the example-lab objects; roll it back to its template before a from-scratch acceptance run.
+- Phases 0–7 are complete. The spike scripts are in `dev/spikes/`; findings are in the developer article. The test instance holds `zz-sen8r-test-*`, `zz-p4-*`, `zz-p5-*`, the example-lab objects and the generated test patients/samples; roll it back to its template before a from-scratch acceptance run.
 - `dev/populate-example-lab.R` populates a plausible GLASS/CLSI example set directly through the API. It is a **dev/example tool, not package logic**: the package stays **agnostic to the metadata** (the registry + workbook drive everything, [section 5.2](#52-the-type-registry)).
-- **README deliverable:** the from-scratch walkthrough now reflects Phases 3–6 and the manual steps; it is finalised in Phase 10.
-- **Phase 7 (Test data) is next.** Add `R/test-data.R`: dummy patients, samples, results and AST results for test instances, with `senaite_create_patient()`, `senaite_create_sample()`, `senaite_do_transition()`, `senaite_set_results()` and `senaite_generate_test_data()`.
-- **Testing:** the example workbook and `dev/e2e-build.R` are the acceptance run (`dev/e2e-walkthrough.md`). A **fresh SENAITE instance on a new URL (same credentials)** will be provided; add a profile for it and run the walkthrough there.
+- **README deliverable:** the from-scratch walkthrough now reflects Phases 3–7 and the manual steps; it is finalised in Phase 10.
+- **Phase 8 (Extraction and the daily refresh) is next.** Add `R/extract.R` and `R/ast.R`: analysis-ready data.tables for samples, results, patients and AST results, the daily full refresh writing Parquet with nanoparquet, and the isolate line list. The admission date field (Q6) is passed as an argument until its name is settled.
+- **Testing:** the example workbook and `dev/e2e-build.R` are the setup acceptance run (`dev/e2e-walkthrough.md`); test data uses a profile marked `test_instance = TRUE` (the `p7test` profile on the dev machine). A **fresh SENAITE instance on a new URL (same credentials)** will be provided; add a profile for it and run the walkthrough there.
 - One question is still open: the name of the admission date field (Q6). It is needed only in Phases 8 and 9.
 
-**Before starting Phase 7**
+**Before starting Phase 8**
 
-1. Run `dev/e2e-build.R` once on a freshly rolled-back instance (the walkthrough) to confirm the from-scratch path.
-2. Read the test-data section of the plan and the senaite.patient creation notes.
+1. Build a volume set for the benchmark: `senaite_generate_test_data(n = ..., seed = 1)` on a rolled-back test instance (10,000 samples is a long run).
+2. Read section 9 of the plan and the catalog metadata notes in the developer article.
 3. Run `devtools::test()` after each change; the offline suite must stay green. Live tests run only when `SEN8R_TEST_PROFILE` names a profile.
 
 **How each phase is finished**

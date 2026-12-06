@@ -41,8 +41,10 @@ whole_double_keys <- function(x) {
 }
 
 senaite_request <- function(method, url, auth, body = NULL,
-                            encoding = c("json", "form"), max_tries = 3L) {
+                            encoding = c("json", "form"), max_tries = 3L,
+                            parse = c("json", "text")) {
   encoding <- match.arg(encoding)
+  parse <- match.arg(parse)
 
   req <- httr2::request(url)
   req <- httr2::req_auth_basic(req, auth$username, auth$password)
@@ -138,6 +140,9 @@ senaite_request <- function(method, url, auth, body = NULL,
     senaite_abort("sen8r_http_error",
                   paste0("SENAITE returned an empty body (HTTP ", status, ")."), status)
   }
+
+  # Some legacy browser views answer with plain text, not JSON.
+  if (identical(parse, "text")) return(text)
 
   if (!jsonlite::validate(text)) {
     if (identical(method, "POST")) {

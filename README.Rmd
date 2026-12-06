@@ -155,6 +155,31 @@ import, idempotency re-run, export comparison - is scripted in
 [`dev/e2e-walkthrough.md`](dev/e2e-walkthrough.md). The example laboratory
 workbook is `inst/extdata/example-setup.xlsx`.
 
+## Test data on a disposable instance
+
+Test-data functions write to an instance, so they refuse any profile not
+marked as disposable (`test_instance = TRUE`):
+
+```{r}
+senaite_create_patient("MRN-001", firstname = "Ada", surname = "Lovelace",
+                       profile = "sandbox")
+
+sample <- senaite_create_sample(
+  client = "EXH", sample_type = "Blood",
+  services = c("colony_count", "gram_stain"),
+  patient = "MRN-001", profile = "sandbox"
+)
+
+senaite_do_transition(sample, "receive", profile = "sandbox")
+senaite_set_results(sample$uid, list(colony_count = "42", gram_stain = "positive"),
+                    submit = TRUE, profile = "sandbox")
+
+# Patients, samples and results in bulk (deterministic for a seed)
+generated <- senaite_generate_test_data(n = 10, seed = 1, profile = "sandbox")
+```
+
+Applying an AST panel to a sample is still a browser step.
+
 ## Getting help
 
 Please report bugs and suggest features at <https://github.com/prcleary/sen8r/issues>.

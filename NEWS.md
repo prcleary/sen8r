@@ -118,3 +118,12 @@ function starts with `senaite_`. See `PLAN.md` for the development plan.
   sheet gained its preservation reference. Remaining manual steps (analysis
   profile analyses, an analysis service's department, calculations, some
   address/supervisor fields) are listed in the walkthrough.
+* Phase 7 (test data) is complete: `senaite_create_patient()`,
+  `senaite_create_sample()`, `senaite_do_transition()`,
+  `senaite_set_results()` and `senaite_generate_test_data()` create patients,
+  samples, workflow transitions and results on disposable instances. All of
+  them refuse a profile that is not marked `test_instance = TRUE`. Findings are
+  in the developer article: samples are created through the jsonapi create
+  adapter; workflow transitions through plone.restapi `@workflow`; a
+  multi-valued result is set with a form `Result:list`; and an AST panel still
+  has to be applied in the browser.
