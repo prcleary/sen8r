@@ -88,3 +88,10 @@ function starts with `senaite_`. See `PLAN.md` for the development plan.
   example metadata set (WHONET antibiotic codes, GLASS priority organisms, CLSI
   M100 breakpoints with disk content, AST panels linked to breakpoints tables,
   and core setup). It is example data, not package logic.
+* Phase 4 (core metadata) is complete: registry entries and workbook sheets for
+  clients/contacts, containers, sample types/points, suppliers, methods,
+  instruments, analysis categories/services/specs/profiles, sample templates,
+  the simple lists and the senaite.diagnosis types, with child-table support
+  (ResultOptions, SpecRanges, TemplatePartitions, TemplateServices). Calculation
+  is UI-only (a SENAITE `setFormula` API bug); the optional Settings sheet is a
+  small deferred follow-up. Findings are in the developer article.

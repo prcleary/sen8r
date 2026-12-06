@@ -129,10 +129,12 @@ senaite_registry_entry <- function(type) {
 # a reference (target entity and the field to match on).
 field <- function(column, write, read = NULL, kind = "text", required = FALSE,
                   updatable = TRUE, to = NULL, match = NULL, help = "",
-                  transient = FALSE) {
+                  transient = FALSE, child_sheet = NULL, child_key = NULL,
+                  child_fields = NULL) {
   list(column = column, write = write, read = read %||% write, kind = kind,
        required = required, updatable = updatable, to = to, match = match,
-       help = help, transient = transient)
+       help = help, transient = transient, child_sheet = child_sheet,
+       child_key = child_key, child_fields = child_fields)
 }
 
 # Write metadata + field specs per entity, keyed by type. `folder` is relative
@@ -431,6 +433,138 @@ senaite_write_specs <- function() {
                           updatable = FALSE, help = "Unique symptom code (natural key)"),
                     field("title", "title", kind = "text", required = TRUE),
                     field("description", "description", kind = "text"))
+    ),
+    analysisservice = list(
+      sheet = "AnalysisServices", folder = "bika_setup/bika_analysisservices",
+      framework = "AT", key = "keyword", depends_on = "analysiscategory",
+      write_method = "form", singleton = FALSE,
+      fields = list(
+        field("title", "title", kind = "text", required = TRUE),
+        field("keyword", "Keyword", kind = "text", required = TRUE,
+              updatable = FALSE, help = "Unique service keyword (natural key)"),
+        field("category", "Category", kind = "ref", to = "analysiscategory",
+              match = "title", required = TRUE),
+        field("department", "Department", kind = "ref", to = "department",
+              match = "title"),
+        field("point_of_capture", "PointOfCapture", kind = "choice",
+              help = "lab or ast"),
+        field("result_type", "ResultType", kind = "choice",
+              help = "String, Numeric, ..."),
+        field("unit", "Unit", kind = "text"),
+        field("result_options", "ResultOptions", kind = "child",
+              child_sheet = "ResultOptions", child_key = "service",
+              child_fields = list(
+                field("result_value", "ResultValue", kind = "text", required = TRUE),
+                field("result_text", "ResultText", kind = "text", required = TRUE)))
+      )
+    ),
+    # Calculation is NOT writable through the API: Formula is required, but
+    # jsonapi's dm.set(k, v, **record) passes Formula to setFormula() twice
+    # ("got multiple values for keyword argument 'Formula'"), and restapi has no
+    # converter for the AT type. Create calculations in the web UI. See the
+    # developer article.
+    analysisspec = list(
+      sheet = "AnalysisSpecs", folder = "bika_setup/bika_analysisspecs",
+      framework = "AT", key = "sampletype", depends_on = "sampletype",
+      write_method = "jsonapi", singleton = FALSE,
+      fields = list(
+        field("sampletype", "SampleType", kind = "ref", to = "sampletype",
+              match = "title", required = TRUE,
+              help = "Sample type title (the spec is named after it)"),
+        field("spec_ranges", "ResultsRange", kind = "child",
+              child_sheet = "SpecRanges", child_key = "sampletype",
+              child_fields = list(
+                field("keyword", "keyword", kind = "text", required = TRUE),
+                field("min", "min", kind = "text"),
+                field("max", "max", kind = "text")))
+      )
+    ),
+    analysisprofile = list(
+      sheet = "AnalysisProfiles", folder = "setup/analysisprofiles",
+      framework = "DX", key = "profile_key", depends_on = "analysisservice",
+      write_method = "restapi", singleton = FALSE,
+      fields = list(
+        field("title", "title", kind = "text", required = TRUE),
+        field("profile_key", "profile_key", kind = "text", required = TRUE,
+              updatable = FALSE, help = "Unique profile key (natural key)"),
+        field("description", "description", kind = "text"),
+        field("services", "services", kind = "refgrid", to = "analysisservice",
+              match = "keyword", help = "Service keywords, separated by ';'")
+      )
+    ),
+    sampletemplate = list(
+      sheet = "SampleTemplates", folder = "setup/sampletemplates",
+      framework = "DX", key = "title", depends_on = "analysisservice",
+      write_method = "jsonapi", singleton = FALSE,
+      fields = list(
+        field("title", "title", kind = "text", required = TRUE),
+        field("description", "description", kind = "text"),
+        field("auto_partition", "auto_partition", kind = "boolean"),
+        field("services", "services", kind = "child",
+              child_sheet = "TemplateServices", child_key = "template",
+              child_fields = list(
+                field("service", "uid", kind = "ref", to = "analysisservice",
+                      match = "keyword", required = TRUE),
+                field("part_id", "part_id", kind = "text"),
+                field("hidden", "hidden", kind = "boolean"))),
+        field("partitions", "partitions", kind = "child",
+              child_sheet = "TemplatePartitions", child_key = "template",
+              child_fields = list(
+                field("part_id", "part_id", kind = "text", required = TRUE),
+                field("sampletype", "sampletype", kind = "ref",
+                      to = "sampletype", match = "title"),
+                field("container", "container", kind = "ref",
+                      to = "samplecontainer", match = "title"),
+                field("preservation", "preservation", kind = "ref",
+                      to = "samplepreservation", match = "title")))
+      )
+    ),
+    instrument = list(
+      sheet = "Instruments", folder = "bika_setup/bika_instruments",
+      framework = "AT", key = "title", depends_on = c("supplier", "instrumenttype", "manufacturer"),
+      write_method = "jsonapi", singleton = FALSE,
+      fields = list(
+        field("title", "title", kind = "text", required = TRUE),
+        field("supplier", "Supplier", kind = "ref", to = "supplier",
+              match = "title", required = TRUE),
+        field("instrumenttype", "InstrumentType", kind = "ref",
+              to = "instrumenttype", match = "title", required = TRUE),
+        field("manufacturer", "Manufacturer", kind = "ref",
+              to = "manufacturer", match = "title", required = TRUE),
+        field("instrumentlocation", "InstrumentLocation", kind = "ref",
+              to = "instrumentlocation", match = "title"),
+        field("method", "Method", kind = "ref", to = "method", match = "title")
+      )
+    ),
+    interpretationtemplate = list(
+      sheet = "InterpretationTemplates", folder = "setup/interpretationtemplates",
+      framework = "DX", key = "title", depends_on = character(),
+      write_method = "restapi", singleton = FALSE,
+      fields = list(
+        field("title", "title", kind = "text", required = TRUE),
+        field("description", "description", kind = "text"),
+        field("text", "text", kind = "text")
+      )
+    ),
+    worksheettemplate = list(
+      sheet = "WorksheetTemplates", folder = "setup/worksheettemplates",
+      framework = "DX", key = "title", depends_on = character(),
+      write_method = "jsonapi", singleton = FALSE,
+      fields = list(
+        field("title", "title", kind = "text", required = TRUE),
+        field("description", "description", kind = "text"),
+        field("num_of_positions", "num_of_positions", kind = "integer")
+        # template_layout is a DX grid needing every column; set it in the web UI.
+      )
+    ),
+    referencedefinition = list(
+      sheet = "ReferenceDefinitions", folder = "bika_setup/bika_referencedefinitions",
+      framework = "AT", key = "title", depends_on = character(),
+      write_method = "jsonapi", singleton = FALSE,
+      fields = list(
+        field("title", "title", kind = "text", required = TRUE),
+        field("description", "description", kind = "text")
+      )
     )
   )
 }

@@ -30,7 +30,11 @@ workbook_sheets <- function() {
     list(sheet = "InstrumentTypes", entity = "instrumenttype", mode = "write"),
     list(sheet = "InstrumentLocations", entity = "instrumentlocation", mode = "write"),
     list(sheet = "AnalysisCategories", entity = "analysiscategory", mode = "write"),
-    list(sheet = "Calculations", entity = "calculation", mode = "write"),
+    list(sheet = "AnalysisServices", entity = "analysisservice", mode = "write"),
+    list(sheet = "AnalysisSpecs", entity = "analysisspec", mode = "write"),
+    list(sheet = "AnalysisProfiles", entity = "analysisprofile", mode = "write"),
+    list(sheet = "SampleTemplates", entity = "sampletemplate", mode = "write"),
+    list(sheet = "Instruments", entity = "instrument", mode = "write"),
     list(sheet = "SubGroups", entity = "subgroup", mode = "write"),
     list(sheet = "SampleConditions", entity = "samplecondition", mode = "write"),
     list(sheet = "SamplingDeviations", entity = "samplingdeviation", mode = "write"),
@@ -41,12 +45,51 @@ workbook_sheets <- function() {
     list(sheet = "LabProducts", entity = "labproduct", mode = "write"),
     list(sheet = "EtiologicAgents", entity = "etiologicagent", mode = "write"),
     list(sheet = "Diseases", entity = "disease", mode = "write"),
-    list(sheet = "Symptoms", entity = "symptom", mode = "write")
+    list(sheet = "Symptoms", entity = "symptom", mode = "write"),
+    list(sheet = "InterpretationTemplates", entity = "interpretationtemplate", mode = "write"),
+    list(sheet = "WorksheetTemplates", entity = "worksheettemplate", mode = "write"),
+    list(sheet = "ReferenceDefinitions", entity = "referencedefinition", mode = "write")
   )
 }
 
 address_part_names <- function(prefix) {
   paste(prefix, c("address", "city", "district", "state", "zip", "country"), sep = "_")
+}
+
+# Child-table sheets (ResultOptions, SpecRanges, TemplatePartitions, ...). Each
+# belongs to a parent entity and is keyed by the parent's natural-key value.
+child_sheet_specs <- function() {
+  out <- list()
+  for (type in names(senaite_write_specs())) {
+    entity <- senaite_entity(type)
+    for (f in entity$fields) {
+      if (!identical(f$kind, "child")) next
+      out[[length(out) + 1L]] <- list(
+        sheet = f$child_sheet, entity = type, field = f,
+        key = f$child_key,
+        columns = c(f$child_key, vapply(f$child_fields, function(cf) cf$column, character(1))),
+        required = c(f$child_key,
+                     vapply(Filter(function(cf) isTRUE(cf$required), f$child_fields),
+                            function(cf) cf$column, character(1))))
+    }
+  }
+  out
+}
+
+# Attach child-table rows to a parent row's values, grouped by the parent key.
+attach_children <- function(entity, values, wb) {
+  for (f in entity$fields) {
+    if (!identical(f$kind, "child")) next
+    cdf <- wb[[f$child_sheet]]
+    if (is.null(cdf) || !nrow(cdf)) { values[[f$column]] <- list(); next }
+    key_val <- trimws(as.character(values[[entity$key]] %||% ""))
+    match <- trimws(as.character(cdf[[f$child_key]])) == key_val & nzchar(key_val)
+    rows <- lapply(which(match), function(i) {
+      as.list(cdf[i, setdiff(names(cdf), c(".row", f$child_key)), drop = FALSE])
+    })
+    values[[f$column]] <- rows
+  }
+  values
 }
 
 # Workbook columns for a sheet, expanding address fields into their parts.
@@ -109,6 +152,20 @@ build_template_wb <- function() {
     for (j in seq_along(cols)) {
       if (cols[j] %in% req) {
         wb$add_comment(spec$sheet, dim = paste0(openxlsx2::int2col(j), "1"),
+                       comment = "Required")
+      }
+    }
+  }
+
+  # Child-table sheets, keyed by the parent's natural-key value.
+  for (cs in child_sheet_specs()) {
+    wb$add_worksheet(cs$sheet)
+    header <- as.data.frame(as.list(setNames(rep("", length(cs$columns)), cs$columns)),
+                            stringsAsFactors = FALSE)
+    wb$add_data(cs$sheet, header, col_names = TRUE)
+    for (j in seq_along(cs$columns)) {
+      if (cs$columns[j] %in% cs$required) {
+        wb$add_comment(cs$sheet, dim = paste0(openxlsx2::int2col(j), "1"),
                        comment = "Required")
       }
     }
@@ -194,6 +251,30 @@ senaite_check_workbook <- function(wb) {
         k <- df[[key]]
         dups <- duplicated(k) & !blank(k)
         for (i in which(dups)) add(sn, df$.row[i], key, "Duplicate natural key")
+      }
+    }
+  }
+
+  # Child-table sheets: required child fields and a parent key that exists.
+  for (cs in child_sheet_specs()) {
+    cdf <- wb[[cs$sheet]]
+    if (is.null(cdf) || !nrow(cdf)) next
+    unknown <- setdiff(setdiff(names(cdf), ".row"), cs$columns)
+    for (u in unknown) add(cs$sheet, NA, u, "Unknown column")
+    parent_df <- wb[[senaite_entity(cs$entity)$sheet]]
+    parent_keys <- if (!is.null(parent_df)) {
+      pk <- senaite_entity(cs$entity)$key
+      if (!is.na(pk) && pk %in% names(parent_df)) trimws(as.character(parent_df[[pk]])) else character()
+    } else character()
+    for (i in seq_len(nrow(cdf))) {
+      for (r in cs$required) {
+        if (r %in% names(cdf) && isTRUE(blank(cdf[[r]][i]))) {
+          add(cs$sheet, cdf$.row[i], r, "Missing required value")
+        }
+      }
+      kv <- trimws(as.character(cdf[[cs$key]][i]))
+      if (!blank(kv) && length(parent_keys) && !(kv %in% parent_keys)) {
+        add(cs$sheet, cdf$.row[i], cs$key, "Parent key not found in parent sheet")
       }
     }
   }
@@ -301,6 +382,9 @@ senaite_import_workbook <- function(wb, sheets = NULL,
     for (i in seq_len(nrow(df))) {
       row <- df[i, , drop = FALSE]
       values <- as.list(row[setdiff(names(row), ".row")])
+      if (!identical(spec$mode, "user")) {
+        values <- attach_children(senaite_entity(spec$entity), values, wb)
+      }
       res <- tryCatch({
         if (identical(spec$mode, "user")) {
           groups <- trimws(strsplit(values$groups %||% "LabClerks", ";", fixed = TRUE)[[1L]])
@@ -399,6 +483,35 @@ senaite_export_setup <- function(path, profile = senaite_default_profile()) {
     df <- records_to_sheet(records, spec, profile)
     wb$add_worksheet(spec$sheet)
     wb$add_data(spec$sheet, df)
+  }
+  # Child-table sheets, reconstructed from each parent record's child field.
+  for (cs in child_sheet_specs()) {
+    entity <- senaite_entity(cs$entity)
+    records <- senaite_get(entity$type, complete = TRUE, profile = profile, verbose = FALSE)
+    f <- cs$field
+    key_field <- field_by_column(entity, entity$key)
+    rows <- list()
+    for (r in records) {
+      kids <- r[[f$read]]
+      if (!is.list(kids) || !length(kids)) next
+      key_val <- r[[key_field$read]]
+      key_val <- if (is.list(key_val)) (key_val$uid %||% "") else as.character(key_val %||% "")
+      for (k in kids) {
+        row <- setNames(rep("", length(cs$columns)), cs$columns)
+        row[[cs$key]] <- key_val
+        for (cf in f$child_fields) {
+          v <- k[[cf$write]]
+          row[[cf$column]] <- if (is.null(v)) "" else if (is.list(v))
+            paste(vapply(v, function(x) if (is.list(x)) (x$uid %||% "") else as.character(x),
+                         character(1)), collapse = ";") else as.character(v)
+        }
+        rows[[length(rows) + 1L]] <- as.data.frame(as.list(row), stringsAsFactors = FALSE)
+      }
+    }
+    df <- if (length(rows)) do.call(rbind, rows) else
+      as.data.frame(as.list(setNames(rep("", length(cs$columns)), cs$columns)), stringsAsFactors = FALSE)
+    wb$add_worksheet(cs$sheet)
+    wb$add_data(cs$sheet, df)
   }
   openxlsx2::wb_save(wb, path)
   invisible(path)

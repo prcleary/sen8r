@@ -18,8 +18,8 @@ Each phase is finished completely (code, tests, documentation and NEWS) before t
 | 1. Write-path spikes | Complete | All six spikes run on the test instance; results in the developer article. See [Phase 1 results](#phase-1-results). |
 | 2. Foundation | Complete | httr2 request layer, profiles, readers, registry + getters, transform, reports, add-on discovery. See [Phase 2 results](#phase-2-results). Write-engine exports/folder paths finalised in Phase 3. |
 | 3. Write engine and workbook | Complete | Registry field specs, create-or-update engine, lab users, openxlsx2 workbook (template/check/import/export). See [Phase 3 results](#phase-3-results). |
-| 4. Core metadata | Not started; next | |
-| 5. Microbiology and AMR metadata | Not started | |
+| 4. Core metadata | Complete | Clients/contacts, containers, sample types/points, suppliers, methods, instruments, categories, services, specs, profiles, templates, simple lists, diagnosis types. Child-table support. See [Phase 4 results](#phase-4-results). Settings sheet deferred; Calculation is UI-only. |
+| 5. Microbiology and AMR metadata | Not started; next | |
 | 6. End-to-end build | Not started | |
 | 7. Test data | Not started | |
 | 8. Extraction and the daily refresh | Not started | |
@@ -106,23 +106,55 @@ Phase 3 (write engine + workbook) is complete and proven on the workbook steps:
 
 **Not fully closed:** a full end-to-end run of every metadata type waits for Phases 4–5, which add the remaining registry entities.
 
+### Phase 4 results
+
+Phase 4 (core metadata) is complete for the metadata types. The registry now
+covers, with workbook sheets: Clients, ClientContacts, ContainerTypes,
+Preservations, Containers, SampleMatrices, SampleTypes, SamplePoints,
+Manufacturers, Suppliers, Methods, InstrumentTypes, InstrumentLocations,
+Instruments, AnalysisCategories, AnalysisServices, AnalysisSpecs,
+AnalysisProfiles, SampleTemplates, SubGroups, SampleConditions,
+SamplingDeviations, AttachmentTypes, BatchLabels, Labels, StorageLocations,
+LabProducts, InterpretationTemplates, WorksheetTemplates, ReferenceDefinitions,
+and the senaite.diagnosis types (EtiologicAgents, Diseases, Symptoms).
+
+- **Child-table support:** `ResultOptions`, `SpecRanges`, `TemplatePartitions`
+  and `TemplateServices` are separate sheets keyed by the parent's natural key;
+  the engine attaches the rows and writes them as a list of dicts.
+- **Verified live** (create → re-run `unchanged`): clients, client contacts,
+  container types, preservations, sample matrices/types, manufacturers, methods,
+  instrument types/locations, analysis categories/services (with ResultOptions),
+  analysis specs (with SpecRanges), sample templates, instruments, subgroups,
+  sample conditions, interpretation/reference definitions, worksheet templates,
+  and the diagnosis types.
+- **API limits (documented in the developer article):** Calculation cannot be
+  created through the API (`setFormula` kwarg bug) — UI-only; SampleTemplate
+  partition references accept only empty collections; AnalysisProfile create
+  reports a spurious uniqueness error (the engine recovers by natural key) and
+  its grid-setting is the least reliable core type; Laboratory/Client address
+  record fields and the Laboratory Supervisor are UI-only.
+
+**Deferred within Phase 4:** the optional **Settings sheet** (site settings via
+restapi `PATCH` on `bika_setup`/`setup` and `PATCH @registry`) — the read/write
+paths are proven in the spikes; the sheet itself is a small follow-up.
+
 ### Picking up the work
 
-**Where things stand (5 December 2026)**
+**Where things stand (6 December 2026)**
 
 - All work is on the `dev` branch, which has not been merged into `main`; the README installs from `dev`. Merging is part of the Phase 10 release.
-- Phases 0, 1 and 2 are complete. The spike scripts are in `dev/spikes/`; their findings are in the developer article. The test instance holds `zz-sen8r-test-*` objects from the spikes; roll it back to its template before the Phase 6 end-to-end build.
-- `dev/populate-example-lab.R` populates a plausible GLASS/CLSI example set on the test instance. It is a **dev/example tool, not package logic**: the package itself stays **agnostic to the metadata** (the registry + workbook drive everything, [section 5.2](#52-the-type-registry)). This example data is the seed for the example workbook (D22), which the agnostic importer will consume in Phase 3.
-- **README deliverable:** a from-scratch walkthrough is drafted in the README (marking manual steps and the Phase 3 workbook steps); it is completed as the workbook import lands and finalised in Phase 10.
-- **Phase 3 (Write engine and workbook) is next.** The per-field write methods proven in Phase 1 go into the registry's field specs; the engine creates/updates with read-back verification in dependency order; the workbook (openxlsx2) provides template/check/import/export.
-- **Testing:** for now use the existing test instance. A **fresh SENAITE instance on a new URL (same credentials)** will be provided for end-to-end testing; add a profile for it when ready. Profiles already support multiple URLs.
+- Phases 0–4 are complete (Phase 4's Settings sheet is a small deferred follow-up). The spike scripts are in `dev/spikes/`; findings are in the developer article. The test instance holds `zz-sen8r-test-*` and `zz-p4-*` objects; roll it back to its template before the Phase 6 end-to-end build.
+- `dev/populate-example-lab.R` populates a plausible GLASS/CLSI example set. It is a **dev/example tool, not package logic**: the package stays **agnostic to the metadata** (the registry + workbook drive everything, [section 5.2](#52-the-type-registry)).
+- **README deliverable:** the from-scratch walkthrough is drafted; it is finalised in Phase 10.
+- **Phase 5 (Microbiology and AMR metadata) is next.** Antibiotic classes/antibiotics (WHONET codes), microorganism categories/microorganisms, breakpoints tables, AST panels, microbiology services/templates, and department links — all through the same registry + workbook engine. The Phase 1 spikes already proved the add-on write paths.
+- **Testing:** for now use the existing test instance. A **fresh SENAITE instance on a new URL (same credentials)** will be provided for end-to-end testing; add a profile for it when ready.
 - One question is still open: the name of the admission date field (Q6). It is needed only in Phases 8 and 9.
 
-**Before starting Phase 3**
+**Before starting Phase 5**
 
-1. Add field specs to the registry (write/read keys, kind, required, updatable, write method from the Phase 1 findings). Keep the package agnostic: no hard-coded metadata.
-2. Build the write engine (`senaite_create()`/`senaite_update()`) with create-or-update semantics, read-back verification, dependency order, and resume. Never retry a POST; treat a reported error as unreliable until the read-back confirms it.
-3. Replace the creators' hard-coded `parent_path` defaults with site folder-path discovery; fold `create_from_rows()`/`labcontact_row_args()` into the workbook engine.
+1. Add registry entries for the add-on types (antibioticclass, antibiotic, microorganismcategory, microorganism, breakpointstable, astpanel), using the Phase 1 write paths (restapi for the false-uniqueness types; form `:list` for ASTPanel multi-value fields).
+2. Breakpoints tables need the species vocabulary populated (microorganisms) and full rows with `disk_content`; the `microorganism` column takes a category UID.
+3. Optionally add the deferred Settings sheet (restapi `PATCH` on `bika_setup`/`setup`, `PATCH @registry`).
 4. Run `devtools::test()` after each change; the offline suite must stay green. Live tests run only when `SEN8R_TEST_PROFILE` names a profile.
 
 **How each phase is finished**

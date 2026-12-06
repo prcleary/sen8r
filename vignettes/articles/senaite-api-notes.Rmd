@@ -203,7 +203,7 @@ Every authenticated user (the default `Member` role, even in no group) can read 
 - **DX Float fields and whole numbers:** `jsonlite::toJSON(8)` emits `8`, which Python parses as `int` and the DX `Float` field rejects. Force a decimal (e.g. regex `"mic_s":([0-9]+)(?=[,}])` → `\1.0`) before sending. Real CLSI MIC breakpoints are whole numbers (8, 32, 1, 4…), so this matters.
 - **AnalysisProfile:** jsonapi create raises a false `"Profile keyword must be unique"`; use restapi. Its `services` grid is a list of `{uid, hidden}` rows, set via jsonapi JSON.
 - **AnalysisSpec:** its `title` is **computed from the SampleType**, so match specs by `SampleType`, not title. `ResultsRange` rows are `{keyword, min, max}` (SENAITE adds `uid`, operators and warn limits).
-- **AnalysisService `ResultOptions`:** a single `:records` row works; multiple rows are unreliable (`Result Value must be unique`). The example lab uses String results for culture services.
+- **AnalysisService `ResultOptions`:** form `:records` at create is unreliable for multiple rows, but a **jsonapi JSON update** with a list of `{ResultValue, ResultText}` dicts saves any number of rows. The engine creates the service by form, then sets `ResultOptions` by JSON update (the child-table route).
 - **Antibiotic defaults:** the senaite.abx defaults use non-WHONET abbreviations (Penicillin=`P`, Ampicillin=`Am`) and no class; the script updates them to WHONET codes (PEN, AMP…) and assigns classes via restapi `PATCH`, and fixes the `Imienem`→`Imipenem` typo.
 
 ## Writing metadata through the API
@@ -217,6 +217,17 @@ The setup workbook (`senaite_import_workbook()`) writes metadata through the eng
 - **Multi-valued references:** AT `Departments` on a LabContact saves through form `:list`. SamplePoint `sample_types` (a DX UIDReferenceField) did not persist in testing.
 - **Idempotency:** re-running an import reports every row `unchanged`, because each row is matched by its natural key and compared field by field.
 - **Type-specific quirks:** Supplier `description` does not persist; SampleType `sample_matrix` is unreliable; the Laboratory singleton updates through restapi `PATCH`.
+
+### Child tables and the remaining core types (Phase 4)
+
+- **Child tables** (`ResultOptions`, `SpecRanges`, `TemplatePartitions`, `TemplateServices`) are separate workbook sheets keyed by the parent's natural-key value. The engine attaches the rows to the parent and writes them as a list of dicts. AT record fields (`ResultOptions`, `ResultsRange`) save via a jsonapi **JSON update**; DX grids save in the JSON create body.
+- **AnalysisService** must be created by **form** (a JSON create leaves an orphan). `Category` is required; `Keyword` is the natural key and is not updatable.
+- **AnalysisSpec** is keyed by its `SampleType` (its title is computed from it). `ResultsRange` rows are `{keyword, min, max}`; SENAITE adds `uid`, operators and warn limits on read-back.
+- **Calculation cannot be created through the API.** `Formula` is required, but jsonapi's `dm.set(k, v, **record)` passes `Formula` to `setFormula()` twice ("got multiple values for keyword argument"), and restapi has no converter for the AT type. Create calculations in the web UI.
+- **SampleTemplate** `partitions` reference columns (`sampletype`/`container`/`preservation`) only accept an **empty** collection through the API; a populated reference is rejected. The engine creates partitions with `part_id` and empty references; set the references in the web UI. `services` rows need `part_id`.
+- **AnalysisProfile** create reports a spurious "Profile keyword must be unique" yet still creates the object; the engine re-checks by natural key and applies the `services` grid afterwards. Setting the grid can still hit the uniqueness validator, so profiles are the least reliable core type.
+- **Instrument** requires `Supplier`, `InstrumentType` and `Manufacturer` references at create.
+- **restapi grids:** a populated grid in a restapi create body is rejected ("Wrong contained type"); send it empty at create, then fill it with a jsonapi JSON update.
 
 ## Testing sen8r
 

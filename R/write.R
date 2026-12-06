@@ -149,8 +149,9 @@ prepare_row <- function(entity, values, profile, partial = FALSE) {
     }
 
     raw <- values[[f$column]]
-    blank <- is.null(raw) || (is.atomic(raw) && length(raw) == 1L &&
-                              (is.na(raw) || !nzchar(trimws(as.character(raw)))))
+    blank <- is.null(raw) || (is.list(raw) && !length(raw)) ||
+      (is.atomic(raw) && length(raw) == 1L &&
+       (is.na(raw) || !nzchar(trimws(as.character(raw)))))
     if (blank) {
       required_here <- isTRUE(f$required) && !isTRUE(partial) &&
         !identical(f$column, entity$key)
@@ -169,12 +170,53 @@ prepare_row <- function(entity, values, profile, partial = FALSE) {
       uids <- vapply(items, function(x) resolve_ref(x, f, profile), character(1))
       entries[[length(entries) + 1L]] <- list(field = f,
         write = as.list(uids), expect = uids)
+    } else if (identical(f$kind, "refgrid")) {
+      # A grid of references, e.g. a profile's services: [{uid, hidden}].
+      items <- trimws(strsplit(as.character(raw), ";", fixed = TRUE)[[1L]])
+      items <- items[nzchar(items)]
+      uids <- vapply(items, function(x) resolve_ref(x, f, profile), character(1))
+      grid <- lapply(uids, function(u) list(uid = u, hidden = FALSE))
+      entries[[length(entries) + 1L]] <- list(field = f, write = grid, expect = uids)
+    } else if (identical(f$kind, "child")) {
+      # A child table: `raw` is a list of rows (named lists of child columns).
+      rows <- lapply(raw, function(row) prepare_child_row(f, row, profile))
+      entries[[length(entries) + 1L]] <- list(field = f, write = rows, expect = rows)
     } else {
       v <- convert_value(f, raw)
       entries[[length(entries) + 1L]] <- list(field = f, write = v, expect = v)
     }
   }
   entries
+}
+
+# Convert one child-table row to a dict keyed by the child fields' write keys.
+prepare_child_row <- function(field, row, profile) {
+  out <- list()
+  for (cf in field$child_fields) {
+    v <- row[[cf$column]]
+    blank <- is.null(v) || (is.atomic(v) && length(v) == 1L &&
+                            (is.na(v) || !nzchar(trimws(as.character(v)))))
+    if (blank) {
+      if (isTRUE(cf$required)) {
+        stop("Missing required child field '", cf$column, "' in '",
+             field$child_sheet, "'.", call. = FALSE)
+      }
+      # DX grids need every column present; references use an empty collection.
+      out[[cf$write]] <- if (cf$kind %in% c("ref", "refs", "refgrid")) list() else NULL
+      next
+    }
+    if (identical(cf$kind, "ref")) {
+      out[[cf$write]] <- resolve_ref(v, cf, profile)
+    } else if (identical(cf$kind, "refs")) {
+      items <- trimws(strsplit(as.character(v), ";", fixed = TRUE)[[1L]])
+      items <- items[nzchar(items)]
+      out[[cf$write]] <- as.list(vapply(items, function(x) resolve_ref(x, cf, profile),
+                                        character(1)))
+    } else {
+      out[[cf$write]] <- convert_value(cf, v)
+    }
+  }
+  out
 }
 
 # Find an existing object by the entity's natural key (or the singleton).
@@ -187,7 +229,17 @@ find_existing <- function(entity, values, profile) {
   key_value <- values[[entity$key]]
   if (is.null(key_value) || !nzchar(trimws(as.character(key_value)))) return(NULL)
   read_key <- key_field$read
-  hits <- Filter(function(r) same_text(r[[read_key]] %||% "", key_value), records)
+  # A reference natural key (e.g. a spec's SampleType) matches on the target UID.
+  if (identical(key_field$kind, "ref")) {
+    key_uid <- tryCatch(resolve_ref(key_value, key_field, profile), error = function(e) NULL)
+    if (is.null(key_uid)) return(NULL)
+    hits <- Filter(function(r) {
+      got <- r[[read_key]]
+      identical(as.character(if (is.list(got)) got$uid else got), key_uid)
+    }, records)
+  } else {
+    hits <- Filter(function(r) same_text(r[[read_key]] %||% "", key_value), records)
+  }
   # In a dry run, a row may match an object planned earlier in the same workbook.
   if (!length(hits) && length(.write_ref_fallback[[entity$type]] %||% list())) {
     hits <- Filter(function(r) same_text(r[[read_key]] %||% "", key_value),
@@ -222,6 +274,32 @@ verify_field <- function(field, saved, expect) {
       if (!is.list(got)) return(FALSE)
       all(vapply(names(expect), function(p) identical(got[[p]], expect[[p]]), logical(1)))
     },
+    refgrid = {
+      got_uids <- if (is.list(got)) {
+        vapply(got, function(x) if (is.list(x)) (x$uid %||% NA_character_) else as.character(x),
+               character(1))
+      } else character()
+      setequal(got_uids, expect)
+    },
+    child = {
+      if (!is.list(got)) return(FALSE)
+      if (length(got) != length(expect)) return(FALSE)
+      # Each expected row must match some saved row on every child subfield.
+      keys <- vapply(field$child_fields, function(cf) cf$write, character(1))
+      norm <- function(v) {
+        if (is.list(v)) {
+          if (!is.null(v$uid)) return(as.character(v$uid))
+          return(sort(vapply(v, function(x) if (is.list(x)) (x$uid %||% "") else as.character(x),
+                             character(1))))
+        }
+        as.character(v %||% "")
+      }
+      all(vapply(expect, function(er) {
+        any(vapply(got, function(gr) {
+          all(vapply(keys, function(k) identical(norm(er[[k]]), norm(gr[[k]])), logical(1)))
+        }, logical(1)))
+      }, logical(1)))
+    },
     identical(as.character(got %||% ""), as.character(expect))
   )
 }
@@ -229,63 +307,84 @@ verify_field <- function(field, saved, expect) {
 # Send a create or update using the entity's proven transport. Returns the UID.
 send_write <- function(entity, auth, payload, existing, parent_path = NULL) {
   parent <- parent_path %||% entity_parent_path(entity, auth)
-  refs_fields <- Filter(function(f) f$kind %in% c("ref", "refs"), entity$fields)
-  ref_keys <- vapply(refs_fields, function(f) f$write, character(1))
-  ref_kind <- setNames(vapply(refs_fields, function(f) f$kind, character(1)), ref_keys)
+  kind_of <- setNames(vapply(entity$fields, function(f) f$kind, character(1)),
+                      vapply(entity$fields, function(f) f$write, character(1)))
+  keys_in <- function(kinds) intersect(names(payload),
+    names(kind_of)[kind_of %in% kinds])
+  ref_keys <- keys_in(c("ref", "refs"))
+  grid_keys <- keys_in(c("child", "refgrid"))
+  plain_keys <- setdiff(names(payload), c(ref_keys, grid_keys))
+  refs <- payload[ref_keys]
+  grids <- payload[grid_keys]
+  plain <- payload[plain_keys]
 
-  # Set reference fields with a jsonapi form update (:list for multi-valued).
-  # This is the route that reliably saves DX references (Phase 1).
-  set_refs <- function(uid, refs) {
+  # References: jsonapi form update (:list for multi-valued) is the reliable
+  # DX route (Phase 1). restapi saves them in the body instead.
+  set_refs <- function(uid) {
+    if (!length(refs)) return(invisible(NULL))
     form <- list()
     for (k in names(refs)) {
-      vals <- if (identical(ref_kind[[k]], "refs")) as.list(refs[[k]]) else list(refs[[k]])
+      vals <- if (identical(kind_of[[k]], "refs")) as.list(refs[[k]]) else list(refs[[k]])
       for (v in vals) {
         form[[length(form) + 1L]] <- v
-        names(form)[length(form)] <- if (identical(ref_kind[[k]], "refs"))
+        names(form)[length(form)] <- if (identical(kind_of[[k]], "refs"))
           paste0(k, ":list") else k
       }
     }
     senaite_post_json(paste0("update/", uid), auth, form, encoding = "form")
   }
+  set_grids <- function(uid) {
+    if (!length(grids)) return(invisible(NULL))
+    senaite_post_json(paste0("update/", uid), auth, grids, encoding = "json")
+  }
+  new_uid <- function(res) {
+    if (length(res$items) == 1L && !is.null(res$items[[1L]]$uid)) return(res$items[[1L]]$uid)
+    res$uid %||% res$UID
+  }
 
   if (is.null(existing)) {
-    # restapi saves references sent in the body, so send the whole payload at
-    # once (a required reference must be present at create). jsonapi silently
-    # drops references from JSON, so it sends the plain fields and follows up.
     if (identical(entity$write_method, "restapi")) {
-      if (is.null(payload$description)) payload$description <- ""
-      body <- c(list(`@type` = entity$portal_type), payload)
+      body <- c(list(`@type` = entity$portal_type), plain, refs)
+      if (is.null(body$description)) body$description <- ""
+      # restapi rejects populated grid rows at create but accepts empty grids;
+      # send them empty (satisfies required fields), then fill via JSON update.
+      for (k in grid_keys) body[[k]] <- list()
       res <- senaite_request("POST", paste0(auth$base_url, "/", entity$folder),
                              auth, body = body, encoding = "json")
-      return(res$UID %||% res$uid)
+      uid <- res$UID %||% res$uid
+      if (!is.null(uid)) set_grids(uid)
+      return(uid)
     }
-    refs <- payload[intersect(ref_keys, names(payload))]
-    plain <- payload[setdiff(names(payload), ref_keys)]
-    body <- c(list(portal_type = entity$portal_type, parent_path = parent), plain)
+    if (identical(entity$write_method, "form")) {
+      # AT types with a delegated create adapter (AnalysisService, Calculation):
+      # form create with plain fields + references; grids follow as JSON.
+      body <- c(list(portal_type = entity$portal_type, parent_path = parent),
+                plain, refs)
+      res <- senaite_post_json("create", auth, body, encoding = "form")
+      uid <- new_uid(res)
+      if (!is.null(uid)) set_grids(uid)
+      return(uid)
+    }
+    # jsonapi: AT references save in the JSON body; DX references are dropped,
+    # so they are (re)set by a form follow-up. Grids save in the JSON body.
+    body <- c(list(portal_type = entity$portal_type, parent_path = parent),
+              plain, grids, refs)
     res <- senaite_post_json("create", auth, body, encoding = "json")
-    uid <- if (length(res$items) == 1L) res$items[[1L]]$uid else NULL
-    if (!is.null(uid) && length(refs)) set_refs(uid, refs)
+    uid <- new_uid(res)
+    if (!is.null(uid)) set_refs(uid)
     return(uid)
   }
 
   uid <- existing$uid
-  if (identical(entity$write_method, "restapi") &&
-      !any(ref_keys %in% names(payload))) {
+  if (identical(entity$write_method, "restapi")) {
     url <- existing$url %||% paste0(auth$base_url, "/", entity$folder, "/", existing$id)
     senaite_request("PATCH", url, auth, body = payload, encoding = "json")
     return(uid)
   }
-  refs <- payload[intersect(ref_keys, names(payload))]
-  plain <- payload[setdiff(names(payload), ref_keys)]
-  if (length(plain)) {
-    if (identical(entity$write_method, "restapi")) {
-      url <- existing$url %||% paste0(auth$base_url, "/", entity$folder, "/", existing$id)
-      senaite_request("PATCH", url, auth, body = plain, encoding = "json")
-    } else {
-      senaite_post_json(paste0("update/", uid), auth, plain, encoding = "json")
-    }
+  if (length(plain) || length(grids)) {
+    senaite_post_json(paste0("update/", uid), auth, c(plain, grids), encoding = "json")
   }
-  if (length(refs)) set_refs(uid, refs)
+  set_refs(uid)
   uid
 }
 
@@ -368,7 +467,24 @@ write_entity <- function(entity, values, profile, if_exists = "update",
   if (dry_run) {
     return(list(action = "create", payload = payload, dry_run = TRUE))
   }
-  uid <- send_write(entity, auth, payload, NULL, entity_parent_path(entity, auth, values, profile))
+  uid <- tryCatch(
+    send_write(entity, auth, payload, NULL, entity_parent_path(entity, auth, values, profile)),
+    error = function(e) e)
+  if (inherits(uid, "error")) {
+    # Some types (e.g. AnalysisProfile) report a spurious error yet still create
+    # the object. Re-check by natural key before trusting the error (Phase 1).
+    write_cache_clear()
+    made <- find_existing(entity, values, profile)
+    if (is.null(made)) stop(uid)
+    uid <- made$uid
+    # The interrupted create skipped the grid follow-up; apply it now.
+    kind_of <- setNames(vapply(entity$fields, function(f) f$kind, character(1)),
+                        vapply(entity$fields, function(f) f$write, character(1)))
+    gk <- intersect(names(payload), names(kind_of)[kind_of %in% c("child", "refgrid")])
+    if (length(gk)) {
+      senaite_post_json(paste0("update/", uid), auth, payload[gk], encoding = "json")
+    }
+  }
   if (is.null(uid)) {
     stop("Create of '", entity$type, "' returned no UID. Check SENAITE before retrying.",
          call. = FALSE)

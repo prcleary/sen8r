@@ -9,11 +9,16 @@ test_that("the template has one sheet per entity plus README and _meta", {
                                 "SampleTypes", "SamplePoints", "Manufacturers",
                                 "Suppliers", "Methods", "InstrumentTypes",
                                 "InstrumentLocations", "AnalysisCategories",
-                                "Calculations", "SubGroups", "SampleConditions",
+                                "AnalysisServices", "AnalysisSpecs",
+                                "AnalysisProfiles", "SampleTemplates",
+                                "Instruments", "SubGroups", "SampleConditions",
                                 "SamplingDeviations", "AttachmentTypes",
                                 "BatchLabels", "Labels", "StorageLocations",
                                 "LabProducts", "EtiologicAgents", "Diseases",
-                                "Symptoms"))
+                                "Symptoms", "InterpretationTemplates",
+                                "WorksheetTemplates", "ReferenceDefinitions",
+                                "ResultOptions", "SpecRanges", "TemplateServices",
+                                "TemplatePartitions"))
   # Address fields expand into their parts.
   expect_true(all(c("physical_address", "physical_city", "postal_zip") %in%
                     names(wb$LabContacts)))
