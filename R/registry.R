@@ -108,12 +108,25 @@ senaite_registry <- function() {
   reg
 }
 
-# Look up one registry entry by type (endpoint) or portal_type.
+# Normalise a type name for matching: lower case, without separators.
+registry_key <- function(x) gsub("[_[:space:]-]+", "", tolower(as.character(x)))
+
+# Look up one registry entry by type (endpoint), portal type, plural getter
+# name or its singular. So "contact", "Contact", "client_contacts" and
+# "clientcontact" all name the client-contact entity.
 senaite_registry_entry <- function(type) {
   reg <- senaite_registry()
+  if (!is.character(type) || length(type) != 1L || is.na(type)) return(NULL)
   hit <- reg[reg$type == type | reg$portal_type == type, ]
-  if (!nrow(hit)) return(NULL)
-  hit[1L, ]
+  if (nrow(hit)) return(hit[1L, ])
+  key <- registry_key(type)
+  variants <- function(row) {
+    c(row$type, row$portal_type, row$plural, sub("s$", "", row$plural))
+  }
+  matched <- vapply(seq_len(nrow(reg)), function(i)
+    key %in% registry_key(variants(reg[i, ])), logical(1))
+  if (!any(matched)) return(NULL)
+  reg[which(matched)[1L], ]
 }
 
 
@@ -671,7 +684,7 @@ senaite_write_specs <- function() {
 senaite_entity <- function(type) {
   entry <- senaite_registry_entry(type)
   if (is.null(entry)) return(NULL)
-  spec <- senaite_write_specs()[[type]]
+  spec <- senaite_write_specs()[[entry$type]]
   if (is.null(spec)) return(NULL)
   c(list(type = entry$type, portal_type = entry$portal_type,
          plural = entry$plural, catalog = entry$catalog, addon = entry$addon),

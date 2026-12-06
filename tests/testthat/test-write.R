@@ -246,3 +246,16 @@ test_that("resolve_ref accepts an existing UID directly", {
                            to = "department", match = "title"), "default")
   expect_identical(uid, "d1")
 })
+
+test_that("a type can be named by portal type, plural or singular alias", {
+  expect_identical(senaite_entity("clientcontact")$type, "contact")
+  expect_identical(senaite_entity("Contact")$type, "contact")
+  expect_identical(senaite_entity("client_contacts")$type, "contact")
+  expect_identical(senaite_entity("SampleType")$type, "sampletype")
+})
+
+test_that("an unknown or unwritable type gets a helpful error", {
+  expect_error(senaite_create("clientcontactt", list()),
+               "Did you mean 'client_contacts'")
+  expect_error(senaite_create("samples", list()), "has no write support")
+})

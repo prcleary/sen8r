@@ -130,6 +130,19 @@ resolve_ref <- function(value, field, profile) {
   hits[[1L]]$uid
 }
 
+# A helpful error for an unknown or unwritable type.
+no_write_support_message <- function(type) {
+  entry <- senaite_registry_entry(type)
+  if (!is.null(entry)) {
+    return(paste0("Type '", type, "' (", entry$type, ") has no write support."))
+  }
+  reg <- senaite_registry()
+  choices <- unique(c(reg$type, reg$plural))
+  near <- choices[which.min(utils::adist(registry_key(type), registry_key(choices)))]
+  suggestion <- if (!is.null(near)) paste0(" Did you mean '", near, "'?") else ""
+  paste0("No write support for type '", type, "'.", suggestion)
+}
+
 # Collect address parts (prefix_address, prefix_city, ...) into a nested list.
 address_parts <- function(prefix, values) {
   parts <- c("address", "city", "district", "state", "zip", "country")
@@ -600,7 +613,9 @@ write_entity <- function(entity, values, profile, if_exists = "update",
 #' by its natural key, then creates or updates and reads the result back to
 #' verify every field. Never retries a POST.
 #'
-#' @param type A registry type with write support, e.g. `"department"`.
+#' @param type A registry type with write support, e.g. `"department"`. The
+#'   portal type or plural getter name also works (`"Department"`,
+#'   `"departments"`), as does a singular alias (`"clientcontact"`).
 #' @param values A named list of workbook-column values.
 #' @param profile Connection profile.
 #' @param dry_run If `TRUE` (default), return the plan/payload without writing.
@@ -611,7 +626,9 @@ write_entity <- function(entity, values, profile, if_exists = "update",
 senaite_create <- function(type, values, profile = senaite_default_profile(),
                            dry_run = TRUE, if_exists = c("update", "skip", "error")) {
   entity <- senaite_entity(type)
-  if (is.null(entity)) stop("No write support for type '", type, "'.", call. = FALSE)
+  if (is.null(entity)) {
+    stop(no_write_support_message(type), call. = FALSE)
+  }
   if (!is.list(values)) stop("`values` must be a named list.", call. = FALSE)
   write_entity(entity, values, profile, match.arg(if_exists), dry_run)
 }
@@ -627,7 +644,9 @@ senaite_create <- function(type, values, profile = senaite_default_profile(),
 senaite_update <- function(type, values, profile = senaite_default_profile(),
                            dry_run = TRUE) {
   entity <- senaite_entity(type)
-  if (is.null(entity)) stop("No write support for type '", type, "'.", call. = FALSE)
+  if (is.null(entity)) {
+    stop(no_write_support_message(type), call. = FALSE)
+  }
   auth <- senaite_credentials(profile)
   existing <- find_existing(entity, values, profile)
   if (is.null(existing)) {

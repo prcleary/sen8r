@@ -13,7 +13,9 @@ senaite_create(
 )
 }
 \arguments{
-\item{type}{A registry type with write support, e.g. \code{"department"}.}
+\item{type}{A registry type with write support, e.g. \code{"department"}. The
+portal type or plural getter name also works (\code{"Department"},
+\code{"departments"}), as does a singular alias (\code{"clientcontact"}).}
 
 \item{values}{A named list of workbook-column values.}
 
