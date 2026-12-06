@@ -2,9 +2,10 @@ test_that("the template has one sheet per entity plus README and _meta", {
   path <- withr::local_tempfile(fileext = ".xlsx")
   senaite_write_template(path)
   wb <- senaite_read_workbook(path)
-  expect_identical(names(wb), c("Laboratory", "LabContacts", "LabUsers",
-                                "Departments", "LabContactDepartments",
-                                "Clients", "ClientContacts", "ContainerTypes",
+  expect_identical(names(wb), c("Settings", "Laboratory", "LabContacts",
+                                "LabUsers", "Departments",
+                                "LabContactDepartments", "Clients",
+                                "ClientContacts", "ContainerTypes",
                                 "Preservations", "Containers", "SampleMatrices",
                                 "SampleTypes", "SamplePoints", "Manufacturers",
                                 "Suppliers", "Methods", "InstrumentTypes",
@@ -17,8 +18,18 @@ test_that("the template has one sheet per entity plus README and _meta", {
                                 "LabProducts", "EtiologicAgents", "Diseases",
                                 "Symptoms", "InterpretationTemplates",
                                 "WorksheetTemplates", "ReferenceDefinitions",
-                                "ResultOptions", "SpecRanges", "TemplateServices",
-                                "TemplatePartitions"))
+                                "AntibioticClasses", "Antibiotics",
+                                "MicroorganismCategories", "Microorganisms",
+                                "BreakpointsTables", "ASTPanels", "ResultOptions",
+                                "SpecRanges", "TemplateServices",
+                                "TemplatePartitions", "Breakpoints"))
+  # The settings sheet lists the curated settings, ready to fill.
+  expect_true("self_verification" %in% wb$Settings$setting)
+  expect_true("value" %in% names(wb$Settings))
+  # Child grids live on their own sheets, not as a parent column.
+  expect_false("result_options" %in% names(wb$AnalysisServices))
+  expect_false("breakpoints" %in% names(wb$BreakpointsTables))
+  expect_true("antibiotic" %in% names(wb$Breakpoints))
   # Address fields expand into their parts.
   expect_true(all(c("physical_address", "physical_city", "postal_zip") %in%
                     names(wb$LabContacts)))

@@ -240,11 +240,9 @@ find_existing <- function(entity, values, profile) {
   } else {
     hits <- Filter(function(r) same_text(r[[read_key]] %||% "", key_value), records)
   }
-  # In a dry run, a row may match an object planned earlier in the same workbook.
-  if (!length(hits) && length(.write_ref_fallback[[entity$type]] %||% list())) {
-    hits <- Filter(function(r) same_text(r[[read_key]] %||% "", key_value),
-                   .write_ref_fallback[[entity$type]])
-  }
+  # In a dry run, refs to objects planned earlier in the same workbook are
+  # resolved via the fallback in resolve_ref(). Do not treat a planned row as
+  # an existing object here: a new row should plan as a create.
   if (length(hits) > 1L) {
     stop("More than one '", entity$type, "' matches natural key '", key_value, "'.",
          call. = FALSE)
@@ -309,22 +307,41 @@ send_write <- function(entity, auth, payload, existing, parent_path = NULL) {
   parent <- parent_path %||% entity_parent_path(entity, auth)
   kind_of <- setNames(vapply(entity$fields, function(f) f$kind, character(1)),
                       vapply(entity$fields, function(f) f$write, character(1)))
+  via_form_of <- setNames(vapply(entity$fields, function(f) isTRUE(f$via_form), logical(1)),
+                          vapply(entity$fields, function(f) f$write, character(1)))
   keys_in <- function(kinds) intersect(names(payload),
     names(kind_of)[kind_of %in% kinds])
   ref_keys <- keys_in(c("ref", "refs"))
   grid_keys <- keys_in(c("child", "refgrid"))
+  # References flagged via_form (e.g. ASTPanel choice lists) always use a form
+  # :list follow-up; restapi rejects them in the body when multi-valued.
+  form_ref_keys <- ref_keys[via_form_of[ref_keys]]
+  body_ref_keys <- setdiff(ref_keys, form_ref_keys)
   plain_keys <- setdiff(names(payload), c(ref_keys, grid_keys))
-  refs <- payload[ref_keys]
+  form_refs <- payload[form_ref_keys]
+  body_refs <- payload[body_ref_keys]
   grids <- payload[grid_keys]
   plain <- payload[plain_keys]
 
-  # References: jsonapi form update (:list for multi-valued) is the reliable
-  # DX route (Phase 1). restapi saves them in the body instead.
-  set_refs <- function(uid) {
-    if (!length(refs)) return(invisible(NULL))
+  set_form_refs <- function(uid) {
+    if (!length(form_refs)) return(invisible(NULL))
     form <- list()
-    for (k in names(refs)) {
-      vals <- if (identical(kind_of[[k]], "refs")) as.list(refs[[k]]) else list(refs[[k]])
+    for (k in names(form_refs)) {
+      vals <- if (identical(kind_of[[k]], "refs")) as.list(form_refs[[k]]) else list(form_refs[[k]])
+      for (v in vals) {
+        form[[length(form) + 1L]] <- v
+        names(form)[length(form)] <- if (identical(kind_of[[k]], "refs"))
+          paste0(k, ":list") else k
+      }
+    }
+    senaite_post_json(paste0("update/", uid), auth, form, encoding = "form")
+  }
+  # DX references sent as JSON are dropped; reset them by form (Phase 1).
+  set_body_refs <- function(uid) {
+    if (!length(body_refs) || identical(entity$framework, "AT")) return(invisible(NULL))
+    form <- list()
+    for (k in names(body_refs)) {
+      vals <- if (identical(kind_of[[k]], "refs")) as.list(body_refs[[k]]) else list(body_refs[[k]])
       for (v in vals) {
         form[[length(form) + 1L]] <- v
         names(form)[length(form)] <- if (identical(kind_of[[k]], "refs"))
@@ -337,6 +354,15 @@ send_write <- function(entity, auth, payload, existing, parent_path = NULL) {
     if (!length(grids)) return(invisible(NULL))
     senaite_post_json(paste0("update/", uid), auth, grids, encoding = "json")
   }
+  # restapi expects a multi-valued reference as a plain list of UID strings;
+  # a named list becomes a JSON object ("unhashable type: 'dict'").
+  body_ref_values <- function() {
+    out <- body_refs
+    for (k in names(out)) {
+      if (identical(kind_of[[k]], "refs")) out[[k]] <- unname(unlist(out[[k]]))
+    }
+    out
+  }
   new_uid <- function(res) {
     if (length(res$items) == 1L && !is.null(res$items[[1L]]$uid)) return(res$items[[1L]]$uid)
     res$uid %||% res$UID
@@ -344,47 +370,57 @@ send_write <- function(entity, auth, payload, existing, parent_path = NULL) {
 
   if (is.null(existing)) {
     if (identical(entity$write_method, "restapi")) {
-      body <- c(list(`@type` = entity$portal_type), plain, refs)
+      body <- c(list(`@type` = entity$portal_type), plain, body_ref_values())
       if (is.null(body$description)) body$description <- ""
       # restapi rejects populated grid rows at create but accepts empty grids;
       # send them empty (satisfies required fields), then fill via JSON update.
       for (k in grid_keys) body[[k]] <- list()
+      # Multi-valued reference fields need an empty collection present at create
+      # even when the user leaves them blank (SENAITE marks some as required).
+      for (f in entity$fields) {
+        if (identical(f$kind, "refs") && !isTRUE(f$via_form) && is.null(body[[f$write]])) {
+          body[[f$write]] <- list()
+        }
+      }
       res <- senaite_request("POST", paste0(auth$base_url, "/", entity$folder),
                              auth, body = body, encoding = "json")
       uid <- res$UID %||% res$uid
-      if (!is.null(uid)) set_grids(uid)
+      if (!is.null(uid)) { set_grids(uid); set_form_refs(uid) }
       return(uid)
     }
     if (identical(entity$write_method, "form")) {
-      # AT types with a delegated create adapter (AnalysisService, Calculation):
-      # form create with plain fields + references; grids follow as JSON.
+      # AT types with a delegated create adapter (AnalysisService): form create
+      # with plain fields + references; grids follow as JSON.
       body <- c(list(portal_type = entity$portal_type, parent_path = parent),
-                plain, refs)
+                plain, body_refs)
       res <- senaite_post_json("create", auth, body, encoding = "form")
       uid <- new_uid(res)
-      if (!is.null(uid)) set_grids(uid)
+      if (!is.null(uid)) { set_grids(uid); set_form_refs(uid) }
       return(uid)
     }
-    # jsonapi: AT references save in the JSON body; DX references are dropped,
-    # so they are (re)set by a form follow-up. Grids save in the JSON body.
+    # jsonapi: AT references save in the JSON body; DX references are dropped and
+    # reset by form. Grids save in the JSON body.
     body <- c(list(portal_type = entity$portal_type, parent_path = parent),
-              plain, grids, refs)
+              plain, grids, body_refs)
     res <- senaite_post_json("create", auth, body, encoding = "json")
     uid <- new_uid(res)
-    if (!is.null(uid)) set_refs(uid)
+    if (!is.null(uid)) { set_body_refs(uid); set_form_refs(uid) }
     return(uid)
   }
 
   uid <- existing$uid
   if (identical(entity$write_method, "restapi")) {
     url <- existing$url %||% paste0(auth$base_url, "/", entity$folder, "/", existing$id)
-    senaite_request("PATCH", url, auth, body = payload, encoding = "json")
+    body <- c(plain, body_ref_values())
+    if (length(body)) senaite_request("PATCH", url, auth, body = body, encoding = "json")
+    set_grids(uid); set_form_refs(uid)
     return(uid)
   }
-  if (length(plain) || length(grids)) {
-    senaite_post_json(paste0("update/", uid), auth, c(plain, grids), encoding = "json")
+  if (length(plain) || length(grids) || length(body_refs)) {
+    senaite_post_json(paste0("update/", uid), auth,
+                      c(plain, grids, body_refs), encoding = "json")
   }
-  set_refs(uid)
+  set_body_refs(uid); set_form_refs(uid)
   uid
 }
 
@@ -392,6 +428,7 @@ send_write <- function(entity, auth, payload, existing, parent_path = NULL) {
 write_entity <- function(entity, values, profile, if_exists = "update",
                          dry_run = TRUE) {
   auth <- senaite_credentials(profile)
+  senaite_require_addon(entity$type, profile)
   existing <- find_existing(entity, values, profile)
   # A row that only updates fields (e.g. LabContactDepartments) may omit the
   # natural key; it then matches nothing and is treated as a partial update.
@@ -461,6 +498,8 @@ write_entity <- function(entity, values, profile, if_exists = "update",
         "Update of '", entity$type, "' ", uid, " did not save: ",
         paste(bad, collapse = ", ")), body = list(uid = uid))
     }
+    # Refresh the cached collection so later rows see the saved values.
+    write_cache_clear()
     return(list(action = "update", uid = uid, dry_run = FALSE))
   }
 

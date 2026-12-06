@@ -175,3 +175,30 @@ test_that("senaite_update requires an existing object", {
                               list(title = "X", department_id = "MIC", manager = "mgr@example.org"),
                               dry_run = TRUE), "No existing")
 })
+
+test_that("an update refreshes the cached collection", {
+  srv <- fake_write_server(contacts = list(mgr_contact))
+  local_fake_senaite(get = srv$get, rest = srv$rest, post = srv$post)
+  vals <- list(title = "Micro", department_id = "MIC",
+               manager = "mgr@example.org")
+  expect_identical(senaite_create("department", vals, dry_run = FALSE)$action,
+                   "create")
+  vals$description <- "first"
+  expect_identical(senaite_create("department", vals, dry_run = FALSE)$action,
+                   "update")
+  # A stale cache would look at the pre-update record and update again.
+  expect_identical(senaite_create("department", vals, dry_run = FALSE)$action,
+                   "unchanged")
+})
+
+test_that("a restapi multi-valued reference is sent as a flat list", {
+  log <- local_fake_senaite(rest = function(method, url, body, encoding) NULL)
+  entity <- senaite_entity("antibiotic")
+  send_write(entity, fake_auth(),
+             list(extrapolated_antibiotics = list(ZZXTR = "u1")),
+             existing = list(uid = "u1",
+                             url = "https://lims.example.org/senaite/bika_setup/antibiotics/a1"),
+             parent_path = "/senaite/bika_setup")
+  expect_identical(log$rest[[1]]$method, "PATCH")
+  expect_identical(log$rest[[1]]$body$extrapolated_antibiotics, "u1")
+})

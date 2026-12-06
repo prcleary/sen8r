@@ -109,31 +109,38 @@ cells as text so phone numbers and postcodes keep leading zeros.
 ## Setting up a blank instance from scratch
 
 This is the end-to-end path sen8r is building toward. Steps marked **manual**
-cannot be done through the API. The workbook-driven import (steps 3–5) arrives
-in Phase 3; today you can connect, read, and create individual objects as above.
+cannot be done through the API. The workbook import (steps 3–5) is implemented;
+the remaining end-to-end work is the Phase 6 build.
 
 1. **Install SENAITE and the add-ons — manual.** Set up the instance (buildout /
    installer) and install the add-ons you need: `senaite.patient`, `senaite.ast`,
    `senaite.abx`, `senaite.microorganism`, `senaite.diagnosis`. Create the Zope
    admin account. sen8r detects which add-ons are present with
-   `senaite_addons(profile)`.
+   `senaite_addons(profile)`; rows for an absent add-on are reported as
+   `blocked` and the rest of the import continues.
 2. **Connect.** `senaite_set_profile()` then `senaite_check_connection()`.
 3. **Fill the workbook.** `senaite_write_template()` produces an Excel template
-   with one sheet per metadata type, in creation order. Fill it in (the bundled
-   example workbook describes a fictional laboratory). *(Phase 3.)*
+   with a `Settings` sheet, one sheet per metadata type in creation order, and
+   the child-table sheets (`ResultOptions`, `SpecRanges`, `TemplateServices`,
+   `TemplatePartitions`, `Breakpoints`). Fill in the sheets your lab needs;
+   reference columns take a readable value (e.g. a manager's email, an
+   antibiotic abbreviation) and are resolved to UIDs on import.
 4. **Check and dry-run.** `senaite_check_workbook()` validates offline;
    `senaite_import_workbook(dry_run = TRUE)` shows what would be created or
-   changed. *(Phase 3.)*
-5. **Import.** `senaite_import_workbook(dry_run = FALSE)` creates/updates objects
-   in dependency order, verifying each by reading it back. Re-running resumes
-   where it stopped. Lab users are created with `senaite_create_lab_user()` and
-   initial passwords shown once. *(Phase 3.)*
-6. **Manual settings.** Some site settings, dynamic analysis specs (file
-   upload) and report templates are not writable through the API; set these in
-   the web interface. Applying an AST panel to a sample uses a browser view
-   (automated in Phase 7).
+   changed.
+5. **Import.** `senaite_import_workbook(dry_run = FALSE)` applies the `Settings`
+   sheet first, then creates/updates objects in dependency order, verifying each
+   by reading it back. Child-table rows are attached to their parent by natural
+   key. Re-running is idempotent: unchanged rows report `unchanged`. Lab users
+   are created with `senaite_create_lab_user()` and initial passwords shown once.
+6. **Manual steps.** A few things are not writable through the API: Laboratory
+   and Client address records and the Laboratory Supervisor; Calculations
+   (a SENAITE `setFormula` bug); populated SampleTemplate partition references;
+   report templates; dynamic analysis specs (file upload). Set these in the web
+   interface. Applying an AST panel to a sample uses a browser view (automated
+   in Phase 7).
 7. **Verify.** `senaite_export_setup()` writes the instance's setup back to the
-   workbook format so you can compare or back it up. *(Phase 3.)*
+   workbook format so you can compare or back it up.
 
 The metadata creation order (laboratory → contacts → users → departments →
 clients → sample types → services → AMR types → profiles/templates) is handled

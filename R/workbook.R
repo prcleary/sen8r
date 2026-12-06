@@ -9,6 +9,7 @@
 # (senaite_create_lab_user). `drop`/`only` restrict the entity's fields.
 workbook_sheets <- function() {
   list(
+    list(sheet = "Settings", entity = NA_character_, mode = "settings"),
     list(sheet = "Laboratory", entity = "laboratory", mode = "write"),
     list(sheet = "LabContacts", entity = "labcontact", mode = "write",
          drop = "departments"),
@@ -48,7 +49,13 @@ workbook_sheets <- function() {
     list(sheet = "Symptoms", entity = "symptom", mode = "write"),
     list(sheet = "InterpretationTemplates", entity = "interpretationtemplate", mode = "write"),
     list(sheet = "WorksheetTemplates", entity = "worksheettemplate", mode = "write"),
-    list(sheet = "ReferenceDefinitions", entity = "referencedefinition", mode = "write")
+    list(sheet = "ReferenceDefinitions", entity = "referencedefinition", mode = "write"),
+    list(sheet = "AntibioticClasses", entity = "antibioticclass", mode = "write"),
+    list(sheet = "Antibiotics", entity = "antibiotic", mode = "write"),
+    list(sheet = "MicroorganismCategories", entity = "microorganismcategory", mode = "write"),
+    list(sheet = "Microorganisms", entity = "microorganism", mode = "write"),
+    list(sheet = "BreakpointsTables", entity = "breakpointstable", mode = "write"),
+    list(sheet = "ASTPanels", entity = "astpanel", mode = "write")
   )
 }
 
@@ -97,10 +104,13 @@ sheet_columns <- function(spec) {
   if (identical(spec$mode, "user")) {
     return(c("username", "fullname", "email", "groups", "contact"))
   }
+  if (identical(spec$mode, "settings")) return(c("setting", "value"))
   entity <- senaite_entity(spec$entity)
   fields <- entity$fields
   if (!is.null(spec$only)) fields <- Filter(function(f) f$column %in% spec$only, fields)
   if (!is.null(spec$drop)) fields <- Filter(function(f) !f$column %in% spec$drop, fields)
+  # Child-table fields have their own sheet, keyed by the parent natural key.
+  fields <- Filter(function(f) !f$kind %in% c("child", "refgrid"), fields)
   cols <- character()
   for (f in fields) {
     if (identical(f$kind, "address")) cols <- c(cols, address_part_names(f$column))
@@ -112,10 +122,12 @@ sheet_columns <- function(spec) {
 # Required columns for a sheet (for marking and checking).
 sheet_required <- function(spec) {
   if (identical(spec$mode, "user")) return(c("username", "fullname", "email"))
+  if (identical(spec$mode, "settings")) return("setting")
   entity <- senaite_entity(spec$entity)
   fields <- entity$fields
   if (!is.null(spec$only)) fields <- Filter(function(f) f$column %in% spec$only, fields)
   if (!is.null(spec$drop)) fields <- Filter(function(f) !f$column %in% spec$drop, fields)
+  fields <- Filter(function(f) !f$kind %in% c("child", "refgrid"), fields)
   req <- character()
   for (f in fields) {
     if (!f$required) next
@@ -133,7 +145,7 @@ build_template_wb <- function() {
     Topic = c("Purpose", "Order", "Required", "Blanks", "References", "Text"),
     Detail = c(
       "Fill one sheet per metadata type, then import with senaite_import_workbook().",
-      "Sheets are imported in creation order: Laboratory, LabContacts, LabUsers, Departments, LabContactDepartments.",
+      "Sheets are imported in creation order: Settings, Laboratory, LabContacts, LabUsers, Departments, LabContactDepartments.",
       "Required columns are marked with * in the header and a comment.",
       "A blank cell leaves an existing value unchanged on update.",
       "Reference columns hold a readable value (e.g. a manager's email), resolved to a UID on import.",
@@ -154,6 +166,12 @@ build_template_wb <- function() {
         wb$add_comment(spec$sheet, dim = paste0(openxlsx2::int2col(j), "1"),
                        comment = "Required")
       }
+    }
+    if (identical(spec$mode, "settings")) {
+      # Pre-fill the curated setting names so the sheet is self-documenting.
+      wb$add_data(spec$sheet, data.frame(setting = names(senaite_settings_map()),
+                                         value = "", stringsAsFactors = FALSE),
+                  start_row = 2, col_names = FALSE)
     }
   }
 
@@ -244,7 +262,26 @@ senaite_check_workbook <- function(wb) {
       }
     }
     # Duplicate natural keys within the sheet.
-    if (!identical(spec$mode, "user")) {
+    if (identical(spec$mode, "settings")) {
+      known <- senaite_settings_map()
+      for (i in seq_len(nrow(df))) {
+        s <- df$setting[i]
+        if (blank(s)) next
+        if (!(s %in% names(known))) {
+          add(sn, df$.row[i], "setting", "Unknown setting")
+          next
+        }
+        v <- df$value[i]
+        if (blank(v)) next
+        ok <- tryCatch({
+          convert_value(list(kind = known[[s]]$kind, column = s), v)
+          TRUE
+        }, error = function(e) FALSE)
+        if (!ok) add(sn, df$.row[i], "value",
+                     paste0("Must be ", if (identical(known[[s]]$kind, "integer")) "an" else "a",
+                            " ", known[[s]]$kind, " value"))
+      }
+    } else if (!identical(spec$mode, "user")) {
       entity <- senaite_entity(spec$entity)
       key <- entity$key
       if (!is.na(key) && key %in% names(df)) {
@@ -345,7 +382,7 @@ senaite_import_workbook <- function(wb, sheets = NULL,
   if (dry_run) {
     clear_ref_fallback()
     for (spec in specs) {
-      if (identical(spec$mode, "user")) next
+      if (spec$mode %in% c("user", "settings")) next
       entity <- senaite_entity(spec$entity)
       df <- wb[[spec$sheet]]
       if (is.null(df) || !nrow(df)) next
@@ -379,10 +416,24 @@ senaite_import_workbook <- function(wb, sheets = NULL,
     sn <- spec$sheet
     df <- wb[[sn]]
     if (is.null(df) || !nrow(df)) next
+    # An absent add-on blocks its rows but does not stop the rest of the import.
+    if (!spec$mode %in% c("user", "settings")) {
+      entry <- senaite_registry_entry(spec$entity)
+      if (!is.null(entry) && !is.na(entry$addon) &&
+          !senaite_has_addon(entry$addon, profile)) {
+        for (i in seq_len(nrow(df))) {
+          rows[[length(rows) + 1L]] <- data.frame(sheet = sn, row = df$.row[i],
+            action = "blocked", uid = NA_character_,
+            message = paste0("Add-on '", entry$addon, "' is not installed."),
+            stringsAsFactors = FALSE)
+        }
+        next
+      }
+    }
     for (i in seq_len(nrow(df))) {
       row <- df[i, , drop = FALSE]
       values <- as.list(row[setdiff(names(row), ".row")])
-      if (!identical(spec$mode, "user")) {
+      if (!spec$mode %in% c("user", "settings")) {
         values <- attach_children(senaite_entity(spec$entity), values, wb)
       }
       res <- tryCatch({
@@ -392,6 +443,9 @@ senaite_import_workbook <- function(wb, sheets = NULL,
                                        groups = groups, contact = values$contact,
                                        profile = profile, dry_run = dry_run)
           list(action = if (dry_run) "plan" else "created", uid = u$username)
+        } else if (identical(spec$mode, "settings")) {
+          senaite_apply_setting(values$setting, values$value, profile = profile,
+                                dry_run = dry_run)
         } else {
           senaite_create(spec$entity, values, profile = profile,
                          dry_run = dry_run, if_exists = if_exists)
@@ -439,6 +493,7 @@ records_to_sheet <- function(records, spec, profile) {
   for (i in seq_along(records)) {
     r <- records[[i]]
     for (f in fields) {
+      if (f$kind %in% c("child", "refgrid")) next
       if (identical(f$kind, "address")) {
         addr <- r[[f$read]]
         if (is.list(addr)) {
@@ -477,7 +532,9 @@ records_to_sheet <- function(records, spec, profile) {
 senaite_export_setup <- function(path, profile = senaite_default_profile()) {
   wb <- openxlsx2::wb_workbook()
   for (spec in workbook_sheets()) {
-    if (identical(spec$mode, "user")) next
+    # Users cannot be exported (passwords); settings are left for the template
+    # so an export can be re-imported without overwriting site settings.
+    if (spec$mode %in% c("user", "settings")) next
     entity <- senaite_entity(spec$entity)
     records <- senaite_get(entity$type, complete = TRUE, profile = profile, verbose = FALSE)
     df <- records_to_sheet(records, spec, profile)
@@ -501,9 +558,22 @@ senaite_export_setup <- function(path, profile = senaite_default_profile()) {
         row[[cs$key]] <- key_val
         for (cf in f$child_fields) {
           v <- k[[cf$write]]
-          row[[cf$column]] <- if (is.null(v)) "" else if (is.list(v))
-            paste(vapply(v, function(x) if (is.list(x)) (x$uid %||% "") else as.character(x),
-                         character(1)), collapse = ";") else as.character(v)
+          if (is.null(v)) {
+            row[[cf$column]] <- ""
+          } else if (identical(cf$kind, "ref")) {
+            uid <- if (is.list(v)) v$uid else v
+            row[[cf$column]] <- if (is.null(uid)) "" else
+              uid_to_readable(uid, cf$to, cf$match, profile)
+          } else if (identical(cf$kind, "refs")) {
+            uids <- if (is.list(v))
+              vapply(v, function(x) if (is.list(x)) x$uid else x, character(1)) else v
+            vals <- vapply(uids, function(u) uid_to_readable(u, cf$to, cf$match, profile),
+                           character(1))
+            row[[cf$column]] <- paste(vals[!is.na(vals)], collapse = ";")
+          } else {
+            row[[cf$column]] <- if (is.list(v))
+              paste(unlist(v), collapse = ";") else as.character(v)
+          }
         }
         rows[[length(rows) + 1L]] <- as.data.frame(as.list(row), stringsAsFactors = FALSE)
       }

@@ -18,9 +18,9 @@ Each phase is finished completely (code, tests, documentation and NEWS) before t
 | 1. Write-path spikes | Complete | All six spikes run on the test instance; results in the developer article. See [Phase 1 results](#phase-1-results). |
 | 2. Foundation | Complete | httr2 request layer, profiles, readers, registry + getters, transform, reports, add-on discovery. See [Phase 2 results](#phase-2-results). Write-engine exports/folder paths finalised in Phase 3. |
 | 3. Write engine and workbook | Complete | Registry field specs, create-or-update engine, lab users, openxlsx2 workbook (template/check/import/export). See [Phase 3 results](#phase-3-results). |
-| 4. Core metadata | Complete | Clients/contacts, containers, sample types/points, suppliers, methods, instruments, categories, services, specs, profiles, templates, simple lists, diagnosis types. Child-table support. See [Phase 4 results](#phase-4-results). Settings sheet deferred; Calculation is UI-only. |
-| 5. Microbiology and AMR metadata | Not started; next | |
-| 6. End-to-end build | Not started | |
+| 4. Core metadata | Complete | Clients/contacts, containers, sample types/points, suppliers, methods, instruments, categories, services, specs, profiles, templates, simple lists, diagnosis types. Child-table support. See [Phase 4 results](#phase-4-results). Calculation is UI-only. |
+| 5. Microbiology and AMR metadata | Complete | Antibiotic classes/antibiotics, microorganism categories/microorganisms, breakpoints tables, AST panels, add-on gating, and the Settings sheet. See [Phase 5 results](#phase-5-results). |
+| 6. End-to-end build | Not started; next | |
 | 7. Test data | Not started | |
 | 8. Extraction and the daily refresh | Not started | |
 | 9. AMR outputs | Not started | |
@@ -134,27 +134,63 @@ and the senaite.diagnosis types (EtiologicAgents, Diseases, Symptoms).
   its grid-setting is the least reliable core type; Laboratory/Client address
   record fields and the Laboratory Supervisor are UI-only.
 
-**Deferred within Phase 4:** the optional **Settings sheet** (site settings via
-restapi `PATCH` on `bika_setup`/`setup` and `PATCH @registry`) — the read/write
-paths are proven in the spikes; the sheet itself is a small follow-up.
+**Deferred from Phase 4:** the optional **Settings sheet** was delivered in
+Phase 5.
+
+### Phase 5 results
+
+Phase 5 (microbiology and AMR metadata) is complete for the package. New
+registry entries and workbook sheets: AntibioticClasses, Antibiotics,
+MicroorganismCategories, Microorganisms, BreakpointsTables (with the
+**Breakpoints** child sheet) and ASTPanels, plus the optional **Settings** sheet.
+
+- **Settings sheet** (delivered here): curated site settings applied first via
+  restapi `PATCH` to `bika_setup`, `setup` and `@registry`. A blank value leaves
+  a setting unchanged; the engine reads the current value first, so a re-run
+  reports `unchanged`.
+- **Verified live through the workbook** (first run `create`, second
+  `unchanged` for every row): antibiotic class → antibiotic → microorganism
+  category → microorganism → breakpoints table with child rows → AST panel,
+  plus the Settings sheet. An antibiotic's `extrapolated_antibiotics` update was
+  also verified.
+- **Engine:** add-on gating (import rows are `blocked` with a message when the
+  add-on is absent; direct calls raise `sen8r_addon_missing`); empty collections
+  for blank multi-valued restapi references; flat UID lists for restapi
+  multi-reference updates (a named list fails with `unhashable type: 'dict'`);
+  the record cache is refreshed after updates; ASTPanel choice lists use a form
+  `:list` follow-up; Float decimals are restored inside nested child rows.
+- **Workbook:** the template pre-fills the curated setting names; Settings is
+  imported before metadata and is not exported (so an export can be re-imported
+  without changing site settings). Child-table fields are omitted from the
+  parent sheet (their sheet is the only place for them), and the export writes
+  child references as readable values (abbreviation, category title), so an
+  export can be re-imported. Dry-run actions distinguish `create` from `update`
+  for new rows.
+
+**Example-lab content, not package work:** the culture/Gram/resistance services,
+`senaite_ast_identification` in microbiology profiles/templates, `glass_specimen`
+on sample types, and department links belong in the Phase 6 example workbook.
+`glass_specimen` is not present in this instance's SampleType schema, so adding
+it is a manual schema step. Applying an AST panel to a sample is a browser step
+(Phase 7).
 
 ### Picking up the work
 
 **Where things stand (6 December 2026)**
 
 - All work is on the `dev` branch, which has not been merged into `main`; the README installs from `dev`. Merging is part of the Phase 10 release.
-- Phases 0–4 are complete (Phase 4's Settings sheet is a small deferred follow-up). The spike scripts are in `dev/spikes/`; findings are in the developer article. The test instance holds `zz-sen8r-test-*` and `zz-p4-*` objects; roll it back to its template before the Phase 6 end-to-end build.
+- Phases 0–5 are complete. The spike scripts are in `dev/spikes/`; findings are in the developer article. The test instance holds `zz-sen8r-test-*`, `zz-p4-*` and `zz-p5-*` objects (including a few duplicate AnalysisProfiles from debugging); roll it back to its template before the Phase 6 end-to-end build.
 - `dev/populate-example-lab.R` populates a plausible GLASS/CLSI example set. It is a **dev/example tool, not package logic**: the package stays **agnostic to the metadata** (the registry + workbook drive everything, [section 5.2](#52-the-type-registry)).
-- **README deliverable:** the from-scratch walkthrough is drafted; it is finalised in Phase 10.
-- **Phase 5 (Microbiology and AMR metadata) is next.** Antibiotic classes/antibiotics (WHONET codes), microorganism categories/microorganisms, breakpoints tables, AST panels, microbiology services/templates, and department links — all through the same registry + workbook engine. The Phase 1 spikes already proved the add-on write paths.
+- **README deliverable:** the from-scratch walkthrough now reflects Phases 3–5 and the manual steps; it is finalised in Phase 10.
+- **Phase 6 (End-to-end build) is next.** Roll back to the snapshot, write `dev/e2e-build.R` (import the full example workbook, check counts/references, re-run expecting no changes, export and compare), and record what stays manual.
 - **Testing:** for now use the existing test instance. A **fresh SENAITE instance on a new URL (same credentials)** will be provided for end-to-end testing; add a profile for it when ready.
 - One question is still open: the name of the admission date field (Q6). It is needed only in Phases 8 and 9.
 
-**Before starting Phase 5**
+**Before starting Phase 6**
 
-1. Add registry entries for the add-on types (antibioticclass, antibiotic, microorganismcategory, microorganism, breakpointstable, astpanel), using the Phase 1 write paths (restapi for the false-uniqueness types; form `:list` for ASTPanel multi-value fields).
-2. Breakpoints tables need the species vocabulary populated (microorganisms) and full rows with `disk_content`; the `microorganism` column takes a category UID.
-3. Optionally add the deferred Settings sheet (restapi `PATCH` on `bika_setup`/`setup`, `PATCH @registry`).
+1. Snapshot the test instance in Proxmox after the base checklist and add-ons; roll back before each full run (the API cannot delete objects).
+2. Build the example workbook from the `dev/populate-example-lab.R` metadata, including the Phase 5 microbiology/AMR section and the Settings sheet.
+3. Write `dev/e2e-build.R`: import, verify counts and references, re-run (must change nothing), export and compare.
 4. Run `devtools::test()` after each change; the offline suite must stay green. Live tests run only when `SEN8R_TEST_PROFILE` names a profile.
 
 **How each phase is finished**

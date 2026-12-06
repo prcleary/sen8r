@@ -21,6 +21,25 @@ sen8r_user_agent <- function() {
 # Perform one request. `url` is a complete API URL (see construct_senaite_url).
 # Returns the parsed JSON body (simplifyVector = FALSE), or NULL for an empty
 # successful POST. HTTP problems raise classed conditions.
+# Keys whose value is a whole-number double, anywhere in a (possibly nested)
+# body. Used to restore a decimal so SENAITE Float fields accept the value.
+whole_double_keys <- function(x) {
+  keys <- character()
+  if (is.list(x) && !is.null(names(x))) {
+    for (k in names(x)) {
+      v <- x[[k]]
+      if (is.double(v) && length(v) == 1L && !is.na(v) && v == floor(v)) {
+        keys <- c(keys, k)
+      } else if (is.list(v)) {
+        keys <- c(keys, whole_double_keys(v))
+      }
+    }
+  } else if (is.list(x)) {
+    for (v in x) keys <- c(keys, whole_double_keys(v))
+  }
+  unique(keys)
+}
+
 senaite_request <- function(method, url, auth, body = NULL,
                             encoding = c("json", "form"), max_tries = 3L) {
   encoding <- match.arg(encoding)
@@ -39,12 +58,9 @@ senaite_request <- function(method, url, auth, body = NULL,
   if (!is.null(body)) {
     if (encoding == "json") {
       # jsonlite emits a whole double (e.g. 5.0) as 5, which Python reads as an
-      # int; SENAITE Float fields reject an int. Add a decimal back for
-      # top-level double values that are whole numbers.
-      dbl_keys <- if (is.list(body) && !is.null(names(body))) {
-        names(body)[vapply(body, function(v)
-          is.double(v) && length(v) == 1L && !is.na(v) && v == floor(v), logical(1))]
-      } else character()
+      # int; SENAITE Float fields reject an int. Add a decimal back for double
+      # values that are whole numbers, including nested child-grid rows.
+      dbl_keys <- whole_double_keys(body)
       payload <- as.character(jsonlite::toJSON(body, auto_unbox = TRUE,
         null = "null", na = "null", digits = NA))
       for (k in dbl_keys) {

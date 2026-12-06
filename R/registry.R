@@ -130,11 +130,11 @@ senaite_registry_entry <- function(type) {
 field <- function(column, write, read = NULL, kind = "text", required = FALSE,
                   updatable = TRUE, to = NULL, match = NULL, help = "",
                   transient = FALSE, child_sheet = NULL, child_key = NULL,
-                  child_fields = NULL) {
+                  child_fields = NULL, via_form = FALSE) {
   list(column = column, write = write, read = read %||% write, kind = kind,
        required = required, updatable = updatable, to = to, match = match,
        help = help, transient = transient, child_sheet = child_sheet,
-       child_key = child_key, child_fields = child_fields)
+       child_key = child_key, child_fields = child_fields, via_form = via_form)
 }
 
 # Write metadata + field specs per entity, keyed by type. `folder` is relative
@@ -564,6 +564,99 @@ senaite_write_specs <- function() {
       fields = list(
         field("title", "title", kind = "text", required = TRUE),
         field("description", "description", kind = "text")
+      )
+    ),
+    antibioticclass = list(
+      sheet = "AntibioticClasses", folder = "bika_setup/antibiotic_classes",
+      framework = "DX", key = "title", depends_on = character(),
+      write_method = "restapi", singleton = FALSE, addon = "senaite.abx",
+      fields = list(
+        field("title", "title", kind = "text", required = TRUE),
+        field("description", "description", kind = "text")
+      )
+    ),
+    antibiotic = list(
+      sheet = "Antibiotics", folder = "bika_setup/antibiotics", framework = "DX",
+      key = "title", depends_on = "antibioticclass", write_method = "restapi",
+      singleton = FALSE, addon = "senaite.abx",
+      fields = list(
+        field("title", "title", kind = "text", required = TRUE),
+        field("abbreviation", "abbreviation", kind = "text", required = TRUE,
+              help = "WHONET code recommended, e.g. AMP, GEN, CIP"),
+        field("antibiotic_class", "antibiotic_class", kind = "ref",
+              to = "antibioticclass", match = "title"),
+        field("extrapolated_antibiotics", "extrapolated_antibiotics", kind = "refs",
+              to = "antibiotic", match = "abbreviation",
+              help = "Antibiotic abbreviations, separated by ';'"),
+        field("description", "description", kind = "text")
+      )
+    ),
+    microorganismcategory = list(
+      sheet = "MicroorganismCategories", folder = "bika_setup/microorganism_categories",
+      framework = "DX", key = "title", depends_on = character(),
+      write_method = "restapi", singleton = FALSE, addon = "senaite.microorganism",
+      fields = list(
+        field("title", "title", kind = "text", required = TRUE),
+        field("description", "description", kind = "text")
+      )
+    ),
+    microorganism = list(
+      sheet = "Microorganisms", folder = "bika_setup/microorganisms", framework = "DX",
+      key = "title", depends_on = "microorganismcategory", write_method = "restapi",
+      singleton = FALSE, addon = "senaite.microorganism",
+      fields = list(
+        field("title", "title", kind = "text", required = TRUE),
+        field("category", "category", kind = "ref", to = "microorganismcategory",
+              match = "title"),
+        field("gram_stain", "gram_stain", kind = "choice", help = "gram+ or gram-"),
+        field("shape", "shape", kind = "choice", help = "coccus, rod, ..."),
+        field("glass", "glass", kind = "boolean"),
+        field("multi_resistant", "multi_resistant", kind = "boolean"),
+        field("mro_phenotype", "mro_phenotype", kind = "text"),
+        field("description", "description", kind = "text")
+      )
+    ),
+    breakpointstable = list(
+      sheet = "BreakpointsTables", folder = "bika_setup/astbreakpoints", framework = "DX",
+      key = "title", depends_on = c("antibiotic", "microorganismcategory"),
+      write_method = "restapi", singleton = FALSE, addon = "senaite.ast",
+      fields = list(
+        field("title", "title", kind = "text", required = TRUE),
+        field("description", "description", kind = "text"),
+        field("breakpoints", "breakpoints", kind = "child",
+              child_sheet = "Breakpoints", child_key = "table",
+              child_fields = list(
+                field("antibiotic", "antibiotic", kind = "ref", to = "antibiotic",
+                      match = "abbreviation", required = TRUE),
+                field("microorganism", "microorganism", kind = "ref",
+                      to = "microorganismcategory", match = "title", required = TRUE),
+                field("mic_s", "mic_s", kind = "number"),
+                field("mic_r", "mic_r", kind = "number"),
+                field("disk_content", "disk_content", kind = "integer"),
+                field("diameter_s", "diameter_s", kind = "integer"),
+                field("diameter_r", "diameter_r", kind = "integer")))
+      )
+    ),
+    astpanel = list(
+      sheet = "ASTPanels", folder = "bika_setup/astpanels", framework = "DX",
+      key = "title", depends_on = c("antibiotic", "microorganism", "breakpointstable"),
+      write_method = "restapi", singleton = FALSE, addon = "senaite.ast",
+      fields = list(
+        field("title", "title", kind = "text", required = TRUE),
+        field("method", "method", kind = "choice", required = TRUE,
+              help = "diffusion_disk or mic"),
+        field("antibiotics", "antibiotics", kind = "refs", to = "antibiotic",
+              match = "abbreviation", via_form = TRUE,
+              help = "Antibiotic abbreviations, separated by ';'"),
+        field("microorganisms", "microorganisms", kind = "refs", to = "microorganism",
+              match = "title", via_form = TRUE,
+              help = "Microorganism titles, separated by ';'"),
+        field("breakpoints_table", "breakpoints_table", kind = "ref",
+              to = "breakpointstable", match = "title"),
+        field("disk_content", "disk_content", kind = "boolean"),
+        field("zone_size", "zone_size", kind = "boolean"),
+        field("mic_value", "mic_value", kind = "boolean"),
+        field("selective_reporting", "selective_reporting", kind = "boolean")
       )
     )
   )

@@ -40,8 +40,15 @@ function starts with `senaite_`. See `PLAN.md` for the development plan.
 
 * `senaite_create_department()` and `senaite_create_lab_contact()` create one
   object each and read it back to verify it was saved as sent.
-* `create_from_rows()` creates one object per spreadsheet row, validating every
-  row before writing, never retrying, and stopping at the first failure.
+* `senaite_create()` / `senaite_update()` create or update any registry type by
+  natural key, resolve readable references to UIDs, verify every field by
+  read-back, and plan with `dry_run`. Repeated runs report `unchanged`.
+* `senaite_write_template()`, `senaite_read_workbook()`,
+  `senaite_check_workbook()`, `senaite_import_workbook()` and
+  `senaite_export_setup()` provide the workbook round trip: ordered, resumable
+  and idempotent imports, offline validation, add-on gating and child-table
+  sheets (ResultOptions, SpecRanges, TemplateServices, TemplatePartitions,
+  Breakpoints).
 * `senaite_download_reports()` downloads report files using the profile; it only
   accepts URLs under the profile's base URL and does not overwrite silently.
 
@@ -93,5 +100,11 @@ function starts with `senaite_`. See `PLAN.md` for the development plan.
   instruments, analysis categories/services/specs/profiles, sample templates,
   the simple lists and the senaite.diagnosis types, with child-table support
   (ResultOptions, SpecRanges, TemplatePartitions, TemplateServices). Calculation
-  is UI-only (a SENAITE `setFormula` API bug); the optional Settings sheet is a
-  small deferred follow-up. Findings are in the developer article.
+  is UI-only (a SENAITE `setFormula` API bug). Findings are in the developer
+  article.
+* Phase 5 (microbiology and AMR metadata) is complete: antibiotic classes and
+  antibiotics (WHONET abbreviations, extrapolated links), microorganism
+  categories and microorganisms, breakpoints tables with a Breakpoints child
+  sheet, AST panels, add-on gating, and the Settings sheet (site settings via
+  restapi `PATCH` on `bika_setup`/`setup`/`@registry`). Verified live through
+  the workbook: first import creates, re-run reports every row unchanged.
