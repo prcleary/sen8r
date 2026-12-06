@@ -74,6 +74,8 @@ senaite_create_lab_user <- function(username, fullname, email,
     senaite_post_json(paste0("update/", contact_uid), auth,
                       list(Username = username), encoding = "json")
   }
+  # The contact's cached record now has a stale Username.
+  write_cache_clear()
 
   list(username = username, password = password, groups = groups,
        contact_uid = contact_uid, dry_run = FALSE)

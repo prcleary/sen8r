@@ -52,6 +52,13 @@ function starts with `senaite_`. See `PLAN.md` for the development plan.
 * `senaite_download_reports()` downloads report files using the profile; it only
   accepts URLs under the profile's base URL and does not overwrite silently.
 
+## Bug fixes
+
+* Creating a lab contact or department now clears the per-session reference
+  cache, and `resolve_ref()` retries once against a fresh collection (and
+  accepts an existing UID). A lab user's contact could otherwise not be found
+  straight after the contact was created.
+
 ## Renames (clean break, no deprecation shims)
 
 * `senaite_setup()` → `senaite_set_profile()`

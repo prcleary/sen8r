@@ -103,9 +103,21 @@ resolve_ref <- function(value, field, profile) {
     stop("Match column '", field$match, "' not found on '", field$to, "'.", call. = FALSE)
   }
   read_key <- match_field$read
-  records <- c(cached_records(field$to, profile),
-               .write_ref_fallback[[field$to]] %||% list())
-  hits <- Filter(function(r) same_text(r[[read_key]] %||% "", value), records)
+  value <- trimws(as.character(value))
+  lookup <- function() {
+    c(cached_records(field$to, profile),
+      .write_ref_fallback[[field$to]] %||% list())
+  }
+  # A value that is already a UID is accepted as-is (e.g. a manager UID).
+  by_uid <- Filter(function(r) identical(as.character(r$uid %||% ""), value), lookup())
+  if (length(by_uid) == 1L) return(by_uid[[1L]]$uid)
+  hits <- Filter(function(r) same_text(r[[read_key]] %||% "", value), lookup())
+  if (!length(hits)) {
+    # A stale per-session cache (or an object created moments ago) can hide a
+    # record that exists: retry once against a fresh collection.
+    write_cache_clear()
+    hits <- Filter(function(r) same_text(r[[read_key]] %||% "", value), lookup())
+  }
   # Identical records (e.g. the same planned object seen twice) are not ambiguous.
   uids <- unique(vapply(hits, function(r) r$uid %||% NA_character_, character(1)))
   hits <- hits[match(uids, vapply(hits, function(r) r$uid %||% NA_character_, character(1)))]

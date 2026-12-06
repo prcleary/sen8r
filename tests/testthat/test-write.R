@@ -218,3 +218,31 @@ test_that("NA address parts are treated as blank", {
   # A blank workbook cell arrives as NA; it must not become a null address part.
   expect_identical(r$action, "unchanged")
 })
+
+test_that("resolve_ref retries once when the cached collection is stale", {
+  calls <- 0L
+  local_fake_senaite(get = function(path, query) {
+    calls <<- calls + 1L
+    if (path == "department") {
+      return(collection_response(if (calls == 1L) list() else list(
+        list(uid = "d1", title = "Microbiology"))))
+    }
+    collection_response(list())
+  })
+  # The first read caches an empty collection.
+  expect_length(cached_records("department", "default"), 0L)
+  uid <- resolve_ref("Microbiology",
+                     field("department", "department", kind = "ref",
+                           to = "department", match = "title"), "default")
+  expect_identical(uid, "d1")
+})
+
+test_that("resolve_ref accepts an existing UID directly", {
+  local_fake_senaite(get = function(path, query) {
+    collection_response(list(list(uid = "d1", title = "Microbiology")))
+  })
+  uid <- resolve_ref("d1",
+                     field("manager", "manager", kind = "ref",
+                           to = "department", match = "title"), "default")
+  expect_identical(uid, "d1")
+})

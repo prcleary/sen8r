@@ -77,5 +77,6 @@ senaite_create_department <- function(title, department_id, manager_uid,
          "could not be verified. Do not repost.", call. = FALSE)
   }
 
+  write_cache_clear()
   created
 }

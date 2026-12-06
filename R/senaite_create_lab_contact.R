@@ -141,5 +141,8 @@ senaite_create_lab_contact <- function(firstname, surname, profile = "default",
          paste(mismatches, collapse = ", "),
          ". Inspect the saved record. Do not repost.", call. = FALSE)
   }
+  # Later lookups (e.g. a user's contact) must see this contact, not a
+  # collection cached before it existed.
+  write_cache_clear()
   created
 }

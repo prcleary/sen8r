@@ -333,6 +333,13 @@ Phase 10 (documentation and release) is complete for the package.
   available.
 - **Remaining release steps (user):** merge `dev` into `main`, tag the release,
   and let the pkgdown workflow publish the site.
+- **Follow-up from testing on the fresh instance:** the legacy lab-contact and
+  department creators did not clear the per-session reference cache, so a
+  lab-user contact lookup could miss a contact created moments earlier.
+  `resolve_ref()` now retries once against a fresh collection and accepts a
+  UID; the creators clear the cache. Deleting content through the API (a
+  patient, a lab contact) answers 401 for `admin`, so test objects are removed
+  in the UI or by rolling back the instance.
 - **Complete export:** `senaite_export_setup(path, complete = TRUE)` exports
   every metadata sheet with all available fields, the current Settings values,
   the lab user accounts (without passwords - the import generates new ones and

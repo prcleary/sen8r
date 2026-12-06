@@ -98,3 +98,28 @@ test_that("inputs are checked before any request", {
   )
   expect_length(log$post, 0)
 })
+
+test_that("creating a lab contact clears the reference cache", {
+  state <- new.env(parent = emptyenv())
+  state$contacts <- list()
+  post <- function(path, body, encoding) {
+    saved <- body[setdiff(names(body), c("portal_type", "parent_path"))]
+    saved$uid <- contact_uid
+    state$contacts <- list(saved)
+    list(count = 1L, items = list(list(uid = contact_uid)))
+  }
+  get <- function(path, query) {
+    if (path == "labcontact") return(collection_response(state$contacts))
+    if (path == contact_uid) return(state$contacts[[1L]])
+    collection_response(list())
+  }
+  local_fake_senaite(get = get, post = post)
+  # Cache an empty lab-contact collection first.
+  expect_length(cached_records("labcontact", "default"), 0L)
+  senaite_create_lab_contact("Ada", "Lovelace", email_address = "ada@example.org")
+  uid <- resolve_ref("ada@example.org",
+                     field("contact", "Username", kind = "ref",
+                           to = "labcontact", match = "email_address"),
+                     "default")
+  expect_identical(uid, contact_uid)
+})
