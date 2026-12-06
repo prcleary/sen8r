@@ -25,7 +25,23 @@ workbook_sheets <- function() {
     list(sheet = "SampleTypes", entity = "sampletype", mode = "write"),
     list(sheet = "SamplePoints", entity = "samplepoint", mode = "write"),
     list(sheet = "Manufacturers", entity = "manufacturer", mode = "write"),
-    list(sheet = "Suppliers", entity = "supplier", mode = "write")
+    list(sheet = "Suppliers", entity = "supplier", mode = "write"),
+    list(sheet = "Methods", entity = "method", mode = "write"),
+    list(sheet = "InstrumentTypes", entity = "instrumenttype", mode = "write"),
+    list(sheet = "InstrumentLocations", entity = "instrumentlocation", mode = "write"),
+    list(sheet = "AnalysisCategories", entity = "analysiscategory", mode = "write"),
+    list(sheet = "Calculations", entity = "calculation", mode = "write"),
+    list(sheet = "SubGroups", entity = "subgroup", mode = "write"),
+    list(sheet = "SampleConditions", entity = "samplecondition", mode = "write"),
+    list(sheet = "SamplingDeviations", entity = "samplingdeviation", mode = "write"),
+    list(sheet = "AttachmentTypes", entity = "attachmenttype", mode = "write"),
+    list(sheet = "BatchLabels", entity = "batchlabel", mode = "write"),
+    list(sheet = "Labels", entity = "label", mode = "write"),
+    list(sheet = "StorageLocations", entity = "storagelocation", mode = "write"),
+    list(sheet = "LabProducts", entity = "labproduct", mode = "write"),
+    list(sheet = "EtiologicAgents", entity = "etiologicagent", mode = "write"),
+    list(sheet = "Diseases", entity = "disease", mode = "write"),
+    list(sheet = "Symptoms", entity = "symptom", mode = "write")
   )
 }
 

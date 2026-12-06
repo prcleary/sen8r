@@ -38,8 +38,20 @@ senaite_request <- function(method, url, auth, body = NULL,
 
   if (!is.null(body)) {
     if (encoding == "json") {
-      req <- httr2::req_body_json(req, body, auto_unbox = TRUE,
-                                  null = "null", na = "null", digits = NA)
+      # jsonlite emits a whole double (e.g. 5.0) as 5, which Python reads as an
+      # int; SENAITE Float fields reject an int. Add a decimal back for
+      # top-level double values that are whole numbers.
+      dbl_keys <- if (is.list(body) && !is.null(names(body))) {
+        names(body)[vapply(body, function(v)
+          is.double(v) && length(v) == 1L && !is.na(v) && v == floor(v), logical(1))]
+      } else character()
+      payload <- as.character(jsonlite::toJSON(body, auto_unbox = TRUE,
+        null = "null", na = "null", digits = NA))
+      for (k in dbl_keys) {
+        pattern <- paste0('("', gsub("([.\\\\])", "\\\\\\\\\\1", k), '":)([0-9]+)(?=[,}])')
+        payload <- gsub(pattern, "\\1\\2.0", payload, perl = TRUE)
+      }
+      req <- httr2::req_body_raw(req, payload, type = "application/json")
     } else {
       req <- httr2::req_body_form(req, !!!body)
     }

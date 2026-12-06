@@ -249,20 +249,21 @@ send_write <- function(entity, auth, payload, existing, parent_path = NULL) {
   }
 
   if (is.null(existing)) {
-    refs <- payload[intersect(ref_keys, names(payload))]
-    plain <- payload[setdiff(names(payload), ref_keys)]
-
-    uid <- if (identical(entity$write_method, "restapi")) {
-      if (is.null(plain$description)) plain$description <- ""
-      body <- c(list(`@type` = entity$portal_type), plain)
+    # restapi saves references sent in the body, so send the whole payload at
+    # once (a required reference must be present at create). jsonapi silently
+    # drops references from JSON, so it sends the plain fields and follows up.
+    if (identical(entity$write_method, "restapi")) {
+      if (is.null(payload$description)) payload$description <- ""
+      body <- c(list(`@type` = entity$portal_type), payload)
       res <- senaite_request("POST", paste0(auth$base_url, "/", entity$folder),
                              auth, body = body, encoding = "json")
-      res$UID %||% res$uid
-    } else {
-      body <- c(list(portal_type = entity$portal_type, parent_path = parent), plain)
-      res <- senaite_post_json("create", auth, body, encoding = "json")
-      if (length(res$items) == 1L) res$items[[1L]]$uid else NULL
+      return(res$UID %||% res$uid)
     }
+    refs <- payload[intersect(ref_keys, names(payload))]
+    plain <- payload[setdiff(names(payload), ref_keys)]
+    body <- c(list(portal_type = entity$portal_type, parent_path = parent), plain)
+    res <- senaite_post_json("create", auth, body, encoding = "json")
+    uid <- if (length(res$items) == 1L) res$items[[1L]]$uid else NULL
     if (!is.null(uid) && length(refs)) set_refs(uid, refs)
     return(uid)
   }

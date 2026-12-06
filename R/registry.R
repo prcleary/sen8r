@@ -308,6 +308,129 @@ senaite_write_specs <- function() {
         field("title", "title", kind = "text", required = TRUE)
         # description does not persist through the API for this type.
       )
+    ),
+    method = list(
+      sheet = "Methods", folder = "methods", framework = "AT",
+      key = "title", depends_on = character(), write_method = "jsonapi",
+      singleton = FALSE,
+      fields = list(
+        field("title", "title", kind = "text", required = TRUE),
+        field("description", "description", kind = "text")
+      )
+    ),
+    instrumenttype = list(
+      sheet = "InstrumentTypes", folder = "setup/instrumenttypes", framework = "DX",
+      key = "title", depends_on = character(), write_method = "restapi",
+      singleton = FALSE,
+      fields = list(field("title", "title", kind = "text", required = TRUE),
+                    field("description", "description", kind = "text"))
+    ),
+    instrumentlocation = list(
+      sheet = "InstrumentLocations", folder = "setup/instrumentlocations",
+      framework = "DX", key = "title", depends_on = character(),
+      write_method = "restapi", singleton = FALSE,
+      fields = list(field("title", "title", kind = "text", required = TRUE),
+                    field("description", "description", kind = "text"))
+    ),
+    analysiscategory = list(
+      sheet = "AnalysisCategories", folder = "setup/analysiscategories",
+      framework = "DX", key = "title", depends_on = "department",
+      write_method = "restapi", singleton = FALSE,
+      fields = list(
+        field("title", "title", kind = "text", required = TRUE),
+        field("department", "department", kind = "ref", to = "department",
+              match = "title", required = TRUE),
+        field("description", "description", kind = "text"),
+        field("sort_key", "sort_key", kind = "number")
+      )
+    ),
+    calculation = list(
+      sheet = "Calculations", folder = "bika_setup/bika_calculations",
+      framework = "AT", key = "title", depends_on = "analysisservice",
+      write_method = "jsonapi", singleton = FALSE,
+      fields = list(field("title", "title", kind = "text", required = TRUE),
+                    field("description", "description", kind = "text"))
+    ),
+    subgroup = list(
+      sheet = "SubGroups", folder = "setup/subgroups", framework = "DX",
+      key = "title", depends_on = character(), write_method = "restapi",
+      singleton = FALSE,
+      fields = list(field("title", "title", kind = "text", required = TRUE),
+                    field("sort_key", "sort_key", kind = "number"),
+                    field("description", "description", kind = "text"))
+    ),
+    samplecondition = list(
+      sheet = "SampleConditions", folder = "setup/sampleconditions",
+      framework = "DX", key = "title", depends_on = character(),
+      write_method = "restapi", singleton = FALSE,
+      fields = list(field("title", "title", kind = "text", required = TRUE),
+                    field("description", "description", kind = "text"))
+    ),
+    samplingdeviation = list(
+      sheet = "SamplingDeviations", folder = "setup/samplingdeviations",
+      framework = "DX", key = "title", depends_on = character(),
+      write_method = "restapi", singleton = FALSE,
+      fields = list(field("title", "title", kind = "text", required = TRUE),
+                    field("description", "description", kind = "text"))
+    ),
+    attachmenttype = list(
+      sheet = "AttachmentTypes", folder = "setup/attachmenttypes",
+      framework = "DX", key = "title", depends_on = character(),
+      write_method = "restapi", singleton = FALSE,
+      fields = list(field("title", "title", kind = "text", required = TRUE),
+                    field("description", "description", kind = "text"))
+    ),
+    batchlabel = list(
+      sheet = "BatchLabels", folder = "setup/batchlabels", framework = "DX",
+      key = "title", depends_on = character(), write_method = "restapi",
+      singleton = FALSE,
+      fields = list(field("title", "title", kind = "text", required = TRUE))
+    ),
+    label = list(
+      sheet = "Labels", folder = "setup/labels", framework = "DX",
+      key = "title", depends_on = character(), write_method = "restapi",
+      singleton = FALSE,
+      fields = list(field("title", "title", kind = "text", required = TRUE),
+                    field("description", "description", kind = "text"))
+    ),
+    storagelocation = list(
+      sheet = "StorageLocations", folder = "setup/storagelocations",
+      framework = "DX", key = "title", depends_on = character(),
+      write_method = "restapi", singleton = FALSE,
+      fields = list(field("title", "title", kind = "text", required = TRUE),
+                    field("description", "description", kind = "text"))
+    ),
+    labproduct = list(
+      sheet = "LabProducts", folder = "setup/labproducts", framework = "DX",
+      key = "title", depends_on = character(), write_method = "restapi",
+      singleton = FALSE,
+      fields = list(field("title", "title", kind = "text", required = TRUE),
+                    field("labproduct_price", "labproduct_price", kind = "text"))
+    ),
+    etiologicagent = list(
+      sheet = "EtiologicAgents", folder = "bika_setup/etiologic_agents",
+      framework = "DX", key = "title", depends_on = character(),
+      write_method = "restapi", singleton = FALSE, addon = "senaite.diagnosis",
+      fields = list(field("title", "title", kind = "text", required = TRUE),
+                    field("description", "description", kind = "text"))
+    ),
+    disease = list(
+      sheet = "Diseases", folder = "bika_setup/diseases", framework = "DX",
+      key = "code", depends_on = character(), write_method = "restapi",
+      singleton = FALSE, addon = "senaite.diagnosis",
+      fields = list(field("code", "code", kind = "text", required = TRUE,
+                          updatable = FALSE, help = "Unique disease code (natural key)"),
+                    field("title", "title", kind = "text", required = TRUE),
+                    field("description", "description", kind = "text"))
+    ),
+    symptom = list(
+      sheet = "Symptoms", folder = "bika_setup/symptoms", framework = "DX",
+      key = "code", depends_on = character(), write_method = "restapi",
+      singleton = FALSE, addon = "senaite.diagnosis",
+      fields = list(field("code", "code", kind = "text", required = TRUE,
+                          updatable = FALSE, help = "Unique symptom code (natural key)"),
+                    field("title", "title", kind = "text", required = TRUE),
+                    field("description", "description", kind = "text"))
     )
   )
 }
@@ -330,7 +453,9 @@ senaite_creation_order <- function() {
   remaining <- names(specs)
   while (length(remaining)) {
     ready <- remaining[vapply(remaining, function(t) {
-      all(specs[[t]]$depends_on %in% ordered)
+      deps <- specs[[t]]$depends_on
+      deps <- deps[deps %in% names(specs)]   # ignore not-yet-registered deps
+      all(deps %in% ordered)
     }, logical(1))]
     if (!length(ready)) {
       stop("Dependency cycle among: ", paste(remaining, collapse = ", "),

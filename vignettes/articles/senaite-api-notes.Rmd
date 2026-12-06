@@ -206,6 +206,18 @@ Every authenticated user (the default `Member` role, even in no group) can read 
 - **AnalysisService `ResultOptions`:** a single `:records` row works; multiple rows are unreliable (`Result Value must be unique`). The example lab uses String results for culture services.
 - **Antibiotic defaults:** the senaite.abx defaults use non-WHONET abbreviations (Penicillin=`P`, Ampicillin=`Am`) and no class; the script updates them to WHONET codes (PEN, AMP…) and assigns classes via restapi `PATCH`, and fixes the `Imienem`→`Imipenem` typo.
 
+## Writing metadata through the API
+
+The setup workbook (`senaite_import_workbook()`) writes metadata through the engine in `R/write.R`. Verified behaviour and limits (probed against the test instance):
+
+- **References are the hard part.** jsonapi JSON silently drops Dexterity references. The reliable route is a jsonapi **form** update with `:list` for multi-valued fields (`field:list=uid`) and the plain field key for single values. The engine creates the plain fields first, then sets references in a follow-up form update. restapi `POST` saves single references sent in the body, so a required reference is included at create.
+- **DX Float fields reject whole-number JSON.** `jsonlite::toJSON(5)` emits `5`, which Python reads as an int. The request layer adds a decimal (`5.0`) for top-level double values that are whole numbers.
+- **AT record fields cannot be written:** `PhysicalAddress`/`PostalAddress` on the Laboratory and Client give HTTP 500, and the Laboratory `Supervisor` (a user reference) does not save. Set these in the web UI. LabContact addresses, by contrast, do save as nested JSON.
+- **Nested entities:** a client contact is created inside its client (`parent_path` from the client's path); the `Client` field is not stored on the contact (it is implied by the parent folder), so it is marked transient.
+- **Multi-valued references:** AT `Departments` on a LabContact saves through form `:list`. SamplePoint `sample_types` (a DX UIDReferenceField) did not persist in testing.
+- **Idempotency:** re-running an import reports every row `unchanged`, because each row is matched by its natural key and compared field by field.
+- **Type-specific quirks:** Supplier `description` does not persist; SampleType `sample_matrix` is unreliable; the Laboratory singleton updates through restapi `PATCH`.
+
 ## Testing sen8r
 
 ### Offline tests

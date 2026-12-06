@@ -56,8 +56,9 @@ test_that("senaite_post_json() sends JSON and returns the parsed reply", {
 
   out <- senaite_post_json("create", fake_auth(), payload)
   expect_identical(sent$url, "https://lims.example.org/senaite/@@API/senaite/v1/create")
-  expect_identical(sent$body$type, "json")
-  expect_identical(sent$body$data, payload)
+  expect_true(sent$body$type %in% c("raw", "string"))
+  sent_text <- if (is.raw(sent$body$data)) rawToChar(sent$body$data) else sent$body$data
+  expect_identical(jsonlite::fromJSON(sent_text, simplifyVector = FALSE), payload)
   expect_identical(out$items[[1]]$uid, "u1")
 })
 
@@ -72,6 +73,19 @@ test_that("senaite_post_json() can send a URL-encoded form", {
   senaite_post_json("create", fake_auth(), payload, encoding = "form")
   expect_identical(sent$body$type, "form")
   expect_identical(lapply(sent$body$data, unclass), payload)
+})
+
+test_that("whole doubles keep a decimal in the JSON body", {
+  sent <- NULL
+  httr2::local_mocked_responses(function(req) {
+    sent <<- req
+    httr2::response_json(body = list(ok = TRUE))
+  })
+  senaite_post_json("create", fake_auth(),
+                    list(sort_key = 5, title = "x", ratio = 2.5))
+  body <- if (is.raw(sent$body$data)) rawToChar(sent$body$data) else sent$body$data
+  expect_match(body, '"sort_key":5\\.0')
+  expect_match(body, '"ratio":2\\.5')
 })
 
 test_that("senaite_post_json() reports SENAITE's error text", {
