@@ -100,7 +100,9 @@ attach_children <- function(entity, values, wb) {
 }
 
 # Workbook columns for a sheet, expanding address fields into their parts.
-sheet_columns <- function(spec) {
+# `complete` ignores the sheet's `drop` list (an export that backs up the
+# instance keeps every field).
+sheet_columns <- function(spec, complete = FALSE) {
   if (identical(spec$mode, "user")) {
     return(c("username", "fullname", "email", "groups", "contact"))
   }
@@ -108,7 +110,9 @@ sheet_columns <- function(spec) {
   entity <- senaite_entity(spec$entity)
   fields <- entity$fields
   if (!is.null(spec$only)) fields <- Filter(function(f) f$column %in% spec$only, fields)
-  if (!is.null(spec$drop)) fields <- Filter(function(f) !f$column %in% spec$drop, fields)
+  if (!is.null(spec$drop) && !complete) {
+    fields <- Filter(function(f) !f$column %in% spec$drop, fields)
+  }
   # Child-table fields have their own sheet, keyed by the parent natural key.
   fields <- Filter(function(f) !f$kind %in% c("child", "refgrid"), fields)
   cols <- character()
@@ -359,7 +363,8 @@ senaite_check_workbook <- function(wb) {
 #' @param profile Connection profile.
 #' @param run_log Optional CSV path to write a per-row run log with UIDs.
 #' @returns A data.table with one row per input row: sheet, row, action, uid,
-#'   message.
+#'   message. Generated lab-user passwords are attached as the `passwords`
+#'   attribute (named by username) and are never written to the run log.
 #' @export
 senaite_import_workbook <- function(wb, sheets = NULL,
                                     if_exists = c("update", "skip", "error"),
@@ -412,6 +417,7 @@ senaite_import_workbook <- function(wb, sheets = NULL,
   }
 
   rows <- list()
+  passwords <- character()
   for (spec in specs) {
     sn <- spec$sheet
     df <- wb[[sn]]
@@ -439,9 +445,13 @@ senaite_import_workbook <- function(wb, sheets = NULL,
       res <- tryCatch({
         if (identical(spec$mode, "user")) {
           groups <- trimws(strsplit(values$groups %||% "LabClerks", ";", fixed = TRUE)[[1L]])
+          contact <- if (nzchar(trimws(values$contact %||% ""))) values$contact else NULL
           u <- senaite_create_lab_user(values$username, values$fullname, values$email,
-                                       groups = groups, contact = values$contact,
+                                       groups = groups, contact = contact,
                                        profile = profile, dry_run = dry_run)
+          if (!dry_run && is.list(u) && !is.null(u$password)) {
+            passwords[[u$username]] <- u$password
+          }
           list(action = if (dry_run) "plan" else "created", uid = u$username)
         } else if (identical(spec$mode, "settings")) {
           senaite_apply_setting(values$setting, values$value, profile = profile,
@@ -468,6 +478,9 @@ senaite_import_workbook <- function(wb, sheets = NULL,
     data.table::data.table(sheet = character(), row = integer(), action = character(),
                            uid = character(), message = character())
   if (!is.null(run_log)) utils::write.csv(report, run_log, row.names = FALSE)
+  # Generated passwords are returned once, separately from the report, so they
+  # never reach the run log.
+  attr(report, "passwords") <- passwords
   report
 }
 
@@ -484,12 +497,14 @@ uid_to_readable <- function(uid, to, match, profile) {
 }
 
 # Map instance records onto a sheet's columns (read keys -> workbook columns).
-records_to_sheet <- function(records, spec, profile) {
+records_to_sheet <- function(records, spec, profile, complete = FALSE) {
   entity <- senaite_entity(spec$entity)
   fields <- entity$fields
   if (!is.null(spec$only)) fields <- Filter(function(f) f$column %in% spec$only, fields)
-  if (!is.null(spec$drop)) fields <- Filter(function(f) !f$column %in% spec$drop, fields)
-  cols <- sheet_columns(spec)
+  if (!is.null(spec$drop) && !complete) {
+    fields <- Filter(function(f) !f$column %in% spec$drop, fields)
+  }
+  cols <- sheet_columns(spec, complete = complete)
   out <- data.frame(matrix("", nrow = length(records), ncol = length(cols)),
                     stringsAsFactors = FALSE)
   names(out) <- cols
@@ -534,22 +549,39 @@ records_to_sheet <- function(records, spec, profile) {
 #' Export an instance's setup to the workbook format
 #'
 #' Reads the instance's metadata into the same workbook format, so a
-#' configuration can be backed up or copied between instances. Lab users are not
-#' exported (their passwords cannot be read back).
+#' configuration can be backed up or copied between instances. By default it
+#' exports the metadata sheets only (lab users are not exported, and Settings is
+#' left out so the export can be re-imported without changing site settings).
+#' With `complete = TRUE` it exports everything available for migrating to a
+#' new instance: every field (including ones a sheet normally drops), the
+#' current Settings values, the lab user accounts (without passwords - the
+#' import generates new ones), and a `_meta` sheet with provenance.
 #'
 #' @param path File path to write the .xlsx workbook to.
 #' @param profile Connection profile.
+#' @param complete If `TRUE`, export all available metadata for a new instance
+#'   (see Details).
 #' @returns Invisibly, the path.
 #' @export
-senaite_export_setup <- function(path, profile = senaite_default_profile()) {
+senaite_export_setup <- function(path, profile = senaite_default_profile(),
+                                 complete = FALSE) {
   wb <- openxlsx2::wb_workbook()
   for (spec in workbook_sheets()) {
-    # Users cannot be exported (passwords); settings are left for the template
-    # so an export can be re-imported without overwriting site settings.
-    if (spec$mode %in% c("user", "settings")) next
+    if (identical(spec$mode, "settings")) {
+      if (!isTRUE(complete)) next
+      wb$add_worksheet(spec$sheet)
+      wb$add_data(spec$sheet, export_settings_sheet(profile))
+      next
+    }
+    if (identical(spec$mode, "user")) {
+      if (!isTRUE(complete)) next
+      wb$add_worksheet(spec$sheet)
+      wb$add_data(spec$sheet, export_users_sheet(profile))
+      next
+    }
     entity <- senaite_entity(spec$entity)
     records <- senaite_get(entity$type, complete = TRUE, profile = profile, verbose = FALSE)
-    df <- records_to_sheet(records, spec, profile)
+    df <- records_to_sheet(records, spec, profile, complete = complete)
     wb$add_worksheet(spec$sheet)
     wb$add_data(spec$sheet, df)
   }
@@ -600,6 +632,88 @@ senaite_export_setup <- function(path, profile = senaite_default_profile()) {
     wb$add_worksheet(cs$sheet)
     wb$add_data(cs$sheet, df)
   }
+  auth <- senaite_credentials(profile)
+  wb$add_worksheet("_meta")
+  wb$add_data("_meta", data.frame(
+    key = c("template_version", "exported_at", "base_url", "sen8r_version"),
+    value = c("1", format(Sys.time(), "%Y-%m-%dT%H:%M:%SZ", tz = "UTC"),
+              auth$base_url, as.character(utils::packageVersion("sen8r"))),
+    stringsAsFactors = FALSE))
   openxlsx2::wb_save(wb, path)
   invisible(path)
+}
+
+# Settings sheet content for a complete export: the current value of every
+# curated setting, in the same text form the import reads.
+export_settings_sheet <- function(profile) {
+  map <- senaite_settings_map()
+  rows <- lapply(seq_along(map), function(i) {
+    name <- names(map)[i]
+    value <- tryCatch(senaite_setting_value(name, profile),
+                      error = function(e) NULL)
+    text <- if (is.null(value) || !length(value)) {
+      ""
+    } else if (identical(map[[name]]$kind, "boolean")) {
+      if (isTRUE(value)) "true" else "false"
+    } else {
+      as.character(value)[1L]
+    }
+    data.frame(setting = name, value = text, .row = i + 1L,
+               stringsAsFactors = FALSE)
+  })
+  do.call(rbind, rows)
+}
+
+# LabUsers sheet content for a complete export: every Plone account, its
+# groups (from each group's user collection) and its linked lab contact.
+# Passwords cannot be read back; the import generates new ones.
+export_users_sheet <- function(profile) {
+  auth <- senaite_credentials(profile)
+  users <- tryCatch(senaite_request("GET", paste0(auth$base_url, "/@users"), auth),
+                    error = function(e) list())
+  groups <- tryCatch(senaite_request("GET", paste0(auth$base_url, "/@groups"), auth),
+                     error = function(e) list())
+  group_ids <- vapply(groups, function(g) as.character(g$id %||% g$groupname %||% ""),
+                      character(1))
+  # AuthenticatedUsers is virtual and added automatically.
+  group_ids <- setdiff(group_ids[nzchar(group_ids)], "AuthenticatedUsers")
+  membership <- list()
+  for (g in group_ids) {
+    one <- tryCatch(senaite_request("GET", paste0(auth$base_url, "/@groups/", g), auth),
+                    error = function(e) NULL)
+    for (u in vapply(one$users$items %||% list(), as.character, character(1))) {
+      membership[[u]] <- c(membership[[u]], g)
+    }
+  }
+  contacts <- tryCatch(senaite_get("labcontact", complete = TRUE,
+                                   profile = profile, verbose = FALSE),
+                       error = function(e) list())
+  contact_email <- function(username) {
+    for (contact in contacts) {
+      if (identical(as.character(contact$Username %||% ""), username)) {
+        return(as.character(contact$EmailAddress %||% ""))
+      }
+    }
+    ""
+  }
+  rows <- lapply(users, function(u) {
+    username <- as.character(u$username %||% u$id %||% "")
+    if (!nzchar(username)) return(NULL)
+    data.frame(username = username,
+               fullname = as.character(u$fullname %||% ""),
+               email = as.character(u$email %||% ""),
+               groups = paste(membership[[username]] %||% character(), collapse = ";"),
+               contact = contact_email(username),
+               stringsAsFactors = FALSE)
+  })
+  rows <- Filter(Negate(is.null), rows)
+  if (!length(rows)) {
+    return(data.frame(username = character(), fullname = character(),
+                      email = character(), groups = character(),
+                      contact = character(), .row = integer(),
+                      stringsAsFactors = FALSE))
+  }
+  df <- do.call(rbind, rows)
+  df$.row <- seq_len(nrow(df)) + 1L
+  df
 }

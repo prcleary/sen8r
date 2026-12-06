@@ -7,3 +7,5 @@
 ^\.github$
 ^dev$
 ^vignettes/articles$
+^docs$
+^_pkgdown\.yml$

@@ -28,7 +28,8 @@ senaite_import_workbook(
 }
 \value{
 A data.table with one row per input row: sheet, row, action, uid,
-message.
+message. Generated lab-user passwords are attached as the \code{passwords}
+attribute (named by username) and are never written to the run log.
 }
 \description{
 Plans every row (dry run) or creates/updates objects in creation order,

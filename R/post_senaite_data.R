@@ -13,7 +13,7 @@
 #'   successful response. HTTP errors raise an error.
 #'
 #' @seealso [senaite_set_profile()], [senaite_get()]
-#' @export
+#' @keywords internal
 post_senaite_data <- function(body, profile = "default", encoding = c("json", "form")) {
   keys <- names(body)
 

@@ -145,3 +145,18 @@ test_that("an empty AST collection yields an empty, named table", {
   expect_identical(nrow(iso), 0L)
   expect_true("laboratory" %in% names(iso))
 })
+
+test_that("the admission field is matched case-insensitively", {
+  # The GLASS field's spelling is not settled: DateOfHospitalisation.
+  fake_ast_site(extra_get = function(path, query) {
+    if (path != "analysisrequest") return(NULL)
+    s <- fake_sample()
+    s$dateofhospitalisation <- "2025-12-01T00:00:00+00:00"
+    collection_response(list(s))
+  })
+  iso <- senaite_extract_isolates(admission_field = "DateOfHospitalisation",
+                                  origin = TRUE)
+  expect_s3_class(iso$admission_date, "POSIXct")
+  expect_identical(format(iso$admission_date, "%Y-%m-%d", tz = "UTC"), "2025-12-01")
+  expect_identical(iso$origin, "hospital")
+})

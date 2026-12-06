@@ -4,18 +4,30 @@
 \alias{senaite_export_setup}
 \title{Export an instance's setup to the workbook format}
 \usage{
-senaite_export_setup(path, profile = senaite_default_profile())
+senaite_export_setup(
+  path,
+  profile = senaite_default_profile(),
+  complete = FALSE
+)
 }
 \arguments{
 \item{path}{File path to write the .xlsx workbook to.}
 
 \item{profile}{Connection profile.}
+
+\item{complete}{If \code{TRUE}, export all available metadata for a new instance
+(see Details).}
 }
 \value{
 Invisibly, the path.
 }
 \description{
 Reads the instance's metadata into the same workbook format, so a
-configuration can be backed up or copied between instances. Lab users are not
-exported (their passwords cannot be read back).
+configuration can be backed up or copied between instances. By default it
+exports the metadata sheets only (lab users are not exported, and Settings is
+left out so the export can be re-imported without changing site settings).
+With \code{complete = TRUE} it exports everything available for migrating to a
+new instance: every field (including ones a sheet normally drops), the
+current Settings values, the lab user accounts (without passwords - the
+import generates new ones), and a \verb{_meta} sheet with provenance.
 }

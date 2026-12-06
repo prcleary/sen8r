@@ -26,3 +26,4 @@ connection settings for the selected profile.
 \seealso{
 \code{\link[=senaite_set_profile]{senaite_set_profile()}}, \code{\link[=senaite_get]{senaite_get()}}
 }
+\keyword{internal}

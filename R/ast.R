@@ -163,6 +163,13 @@ senaite_extract_ast <- function(profile = senaite_default_profile(),
                         "primary_antibiotic_uid"))
 }
 
+# The actual column name matching `name` case-insensitively (the admission
+# date field's spelling is not settled yet: DateOfHospitalisation).
+match_field_name <- function(names, name) {
+  hit <- match(tolower(name), tolower(names))
+  if (is.na(hit)) NULL else names[hit]
+}
+
 # Column name for one antibiotic in the isolate line list.
 isolate_antibiotic_code <- function(abbreviation, mapping) {
   if (is.null(mapping) || !nrow(mapping)) return(abbreviation)
@@ -182,7 +189,8 @@ isolate_antibiotic_code <- function(abbreviation, mapping) {
 #'
 #' @param profile Connection profile.
 #' @param admission_field Optional name of a sample field holding the admission
-#'   date (e.g. a senaite.starter field). When given, its value is exported as
+#'   date (the planned senaite.starter field is `DateOfHospitalisation`). The
+#'   name is matched case-insensitively. When given, its value is exported as
 #'   `admission_date`.
 #' @param mapping Optional data.frame with `abbreviation` and `code` columns
 #'   (e.g. WHONET codes) to name the antibiotic columns; a `disk_content`
@@ -230,19 +238,21 @@ senaite_extract_isolates <- function(profile = senaite_default_profile(),
 
   samples <- senaite_extract_samples(profile = profile, page_size = page_size)
   if (!is.null(admission_field)) {
-    if (!admission_field %in% names(samples)) {
+    col <- match_field_name(names(samples), admission_field)
+    if (is.null(col)) {
       full <- senaite_get("analysisrequest", complete = TRUE, profile = profile,
                           verbose = FALSE)
       adm <- vapply(full, function(s) {
-        v <- s[[admission_field]]
+        name <- match_field_name(names(s), admission_field)
+        v <- if (is.null(name)) NULL else s[[name]]
         if (is.null(v) || !length(v)) NA_character_ else as.character(v)[1L]
       }, character(1))
       lookup <- data.table::data.table(
         sample_uid = vapply(full, function(s) as.character(s$uid %||% ""), character(1)),
         admission_date = adm)
       samples <- merge(samples, lookup, by = "sample_uid", all.x = TRUE, sort = FALSE)
-    } else {
-      data.table::setnames(samples, admission_field, "admission_date")
+    } else if (!identical(col, "admission_date")) {
+      data.table::setnames(samples, col, "admission_date")
     }
   }
   iso <- merge(iso, samples[, intersect(c("sample_uid", "sample_point_title",

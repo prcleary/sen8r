@@ -40,3 +40,4 @@ created <- create_senaite_object(
 )
 }
 }
+\keyword{internal}

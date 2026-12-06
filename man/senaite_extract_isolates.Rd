@@ -18,7 +18,8 @@ senaite_extract_isolates(
 \item{profile}{Connection profile.}
 
 \item{admission_field}{Optional name of a sample field holding the admission
-date (e.g. a senaite.starter field). When given, its value is exported as
+date (the planned senaite.starter field is \code{DateOfHospitalisation}). The
+name is matched case-insensitively. When given, its value is exported as
 \code{admission_date}.}
 
 \item{mapping}{Optional data.frame with \code{abbreviation} and \code{code} columns

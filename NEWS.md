@@ -1,4 +1,4 @@
-# sen8r 0.0.0.9000 (development version)
+# sen8r 0.1.0
 
 sen8r is in early development and is tested with SENAITE 2.6. Every exported
 function starts with `senaite_`. See `PLAN.md` for the development plan.
@@ -142,3 +142,15 @@ function starts with `senaite_`. See `PLAN.md` for the development plan.
   flags), and `senaite_extract_isolates()` pivots it into a WHONET/BacLink line
   list with optional WHONET code mapping, a configurable admission date field,
   a GLASS hospital/community origin and optional MRN pseudonymisation.
+* Phase 10 (documentation and release) is complete for the package: README
+  walkthrough finalised, `_pkgdown.yml` reference grouped by family, a pkgdown
+  GitHub Actions workflow, version 0.1.0, and the legacy creators
+  `create_senaite_object()`/`post_senaite_data()` made internal. Merging `dev`
+  into `main` and tagging the release are the remaining user steps.
+* `senaite_export_setup(complete = TRUE)` exports an instance for migration:
+  every sheet with all available fields, the current Settings values, the lab
+  user accounts (the import generates new passwords and returns them on the
+  report's `passwords` attribute) and a `_meta` sheet with provenance.
+* The admission date field for the isolate line list is `DateOfHospitalisation`
+  (Q6, spelling to be confirmed); `senaite_extract_isolates()` matches it
+  case-insensitively.

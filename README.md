@@ -110,7 +110,7 @@ ast <- senaite_extract_ast(profile = "lab")
 
 isolates <- senaite_extract_isolates(
   profile = "lab",
-  admission_field = "AdmissionDate",   # the senaite.starter field, when it exists
+  admission_field = "DateOfHospitalisation",  # the senaite.starter field
   mapping = whonet_codes,              # optional abbreviation -> WHONET code
   origin = TRUE                       # GLASS hospital/community
 )
@@ -174,7 +174,10 @@ the remaining end-to-end work is the Phase 6 build.
    interface. Applying an AST panel to a sample uses a browser view (automated
    in Phase 7).
 7. **Verify.** `senaite_export_setup()` writes the instance's setup back to the
-   workbook format so you can compare or back it up.
+   workbook format so you can compare or back it up. Use
+   `senaite_export_setup(path, complete = TRUE)` to export all available
+   metadata for moving to a new instance: every field, the current Settings
+   values and the lab user accounts (the import generates new passwords).
 
 The metadata creation order (laboratory → contacts → users → departments →
 clients → sample types → services → AMR types → profiles/templates) is handled
@@ -212,6 +215,13 @@ generated <- senaite_generate_test_data(n = 10, seed = 1, profile = "sandbox")
 ```
 
 Applying an AST panel to a sample is still a browser step.
+
+## Documentation
+
+The package website is <https://prcleary.github.io/sen8r/>. Longer notes are in
+the articles, including the developer notes
+(`vignettes/articles/senaite-api-notes.Rmd`) and the refresh scheduling guide
+(`vignettes/articles/scheduling-refresh.Rmd`).
 
 ## Getting help
 

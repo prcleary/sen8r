@@ -1,0 +1,69 @@
+url: https://prcleary.github.io/sen8r/
+
+template:
+  bootstrap: 5
+
+development:
+  mode: auto
+
+reference:
+- title: Connection profiles
+  desc: Save and manage instance connections.
+  contents:
+  - senaite_set_profile
+  - senaite_list_profiles
+  - senaite_remove_profile
+  - senaite_check_connection
+- title: Reading data
+  desc: Query the API and catalog, and discover the instance.
+  contents:
+  - senaite_get
+  - senaite_get_record
+  - senaite_search
+  - senaite_catalogs
+  - senaite_catalog_indexes
+  - senaite_version
+  - senaite_addons
+  - senaite_has_addon
+  - starts_with("senaite_get_")
+- title: Extracting and refreshing
+  desc: Analysis-ready tables and the daily refresh.
+  contents:
+  - senaite_extract_samples
+  - senaite_extract_results
+  - senaite_extract_patients
+  - senaite_flatten
+  - senaite_decode_results
+  - senaite_refresh
+- title: AMR outputs
+  desc: Antibiograms and the isolate line list.
+  contents:
+  - senaite_extract_ast
+  - senaite_extract_isolates
+- title: Creating and updating
+  contents:
+  - senaite_create
+  - senaite_update
+  - senaite_create_department
+  - senaite_create_lab_contact
+  - senaite_create_lab_user
+- title: Workbook setup
+  desc: Template, validation, import and export.
+  contents:
+  - senaite_write_template
+  - senaite_read_workbook
+  - senaite_check_workbook
+  - senaite_import_workbook
+  - senaite_export_setup
+- title: Test data
+  desc: Disposable patients, samples, workflow and results.
+  contents:
+  - senaite_create_patient
+  - senaite_create_sample
+  - senaite_do_transition
+  - senaite_set_results
+  - senaite_generate_test_data
+- title: Utilities
+  contents:
+  - senaite_lookup
+  - senaite_download_reports

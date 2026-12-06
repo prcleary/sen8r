@@ -16,7 +16,7 @@
 #'   profile = "default"
 #' )
 #' }
-#' @export
+#' @keywords internal
 create_senaite_object <- function(portal_type, parent_path, fields = list(),
                                   profile = "default") {
   body <- senaite_create_body(

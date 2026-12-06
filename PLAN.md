@@ -6,7 +6,7 @@ Redrafted 1 December 2026 to reflect your decisions on the first draft. It is ba
 - read-only probing of the SENAITE 2.6.0 test instance (nothing was created or changed);
 - the SENAITE, plone.restapi, WHO GLASS and WHONET sources in [Appendix B](#appendix-b-sources).
 
-Your answers to the open questions are recorded in [section 12](#12-open-questions). One is still open: the name of the admission date field (Q6).
+Your answers to the open questions are recorded in [section 12](#12-open-questions). All are answered; the admission date field is `DateOfHospitalisation` (Q6), matched case-insensitively until its spelling is fixed.
 
 ## Progress
 
@@ -24,7 +24,7 @@ Each phase is finished completely (code, tests, documentation and NEWS) before t
 | 7. Test data | Complete | Patients, samples, workflow transitions, results and a seeded generator, all refusing non-test profiles. See [Phase 7 results](#phase-7-results). |
 | 8. Extraction and the daily refresh | Complete | Catalog-metadata extraction, the joined results table, the refresh with atomic Parquet/CSV writes, `since` windows and a scheduling article. See [Phase 8 results](#phase-8-results). |
 | 9. AMR outputs | Complete | `senaite_extract_ast()` (sample x organism x antibiotic) and `senaite_extract_isolates()` (WHONET/BacLink line list, optional mapping, origin and pseudonymisation). See [Phase 9 results](#phase-9-results). |
-| 10. Documentation and release | Not started | |
+| 10. Documentation and release | Complete | README walkthrough finalised, pkgdown site config + workflow, version 0.1.0. Merging `dev` into `main` and tagging are the remaining user steps. See [Phase 10 results](#phase-10-results). |
 
 ### Phase 0 results
 
@@ -310,22 +310,51 @@ experimental).
   WHONET install, and the admission field name is still open (Q6). Both are
   part of the full testing on the fresh instance.
 
+### Phase 10 results
+
+Phase 10 (documentation and release) is complete for the package.
+
+- **Documentation pass:** the README now carries the finalised from-scratch
+  walkthrough (with every manual step marked), the extraction/refresh,
+  AMR-output and test-data sections, and links to the articles. The developer
+  article records the API findings of every phase; the scheduling article is
+  `vignettes/articles/scheduling-refresh.Rmd`.
+- **pkgdown:** `_pkgdown.yml` groups the reference by family (profiles,
+  reading, extracting, AMR outputs, creating/updating, workbook, test data,
+  utilities), and `.github/workflows/pkgdown.yaml` builds and deploys the site
+  to GitHub Pages on a release or a push to `main`.
+- **Public API:** the two legacy creators (`create_senaite_object()`,
+  `post_senaite_data()`) are internal now, as the rename plan intended; 104
+  exports remain, all starting with `senaite_`.
+- **Version:** 0.1.0 (`DESCRIPTION`, `NEWS.md`).
+- **Checks:** `R CMD check` passes (`Status: OK`) and the full offline suite is
+  green. Coverage, spelling and URL checks need covr, spelling and urlchecker,
+  which are not installed in the sandbox; they run where those packages are
+  available.
+- **Remaining release steps (user):** merge `dev` into `main`, tag the release,
+  and let the pkgdown workflow publish the site.
+- **Complete export:** `senaite_export_setup(path, complete = TRUE)` exports
+  every metadata sheet with all available fields, the current Settings values,
+  the lab user accounts (without passwords - the import generates new ones and
+  returns them as the report's `passwords` attribute) and a `_meta` sheet with
+  provenance. The default export keeps the old, round-trip-safe behaviour.
+
 ### Picking up the work
 
 **Where things stand (6 December 2026)**
 
 - All work is on the `dev` branch, which has not been merged into `main`; the README installs from `dev`. Merging is part of the Phase 10 release.
-- Phases 0–9 are complete. The spike scripts are in `dev/spikes/`; findings are in the developer article. The test instance holds `zz-sen8r-test-*`, `zz-p4-*`, `zz-p5-*`, the example-lab objects and the generated test patients/samples; roll it back to its template before a from-scratch acceptance run.
+- Phases 0–10 are complete. The spike scripts are in `dev/spikes/`; findings are in the developer article. The test instance holds `zz-sen8r-test-*`, `zz-p4-*`, `zz-p5-*`, the example-lab objects and the generated test patients/samples; roll it back to its template before a from-scratch acceptance run.
 - `dev/populate-example-lab.R` populates a plausible GLASS/CLSI example set directly through the API. It is a **dev/example tool, not package logic**: the package stays **agnostic to the metadata** (the registry + workbook drive everything, [section 5.2](#52-the-type-registry)).
-- **README deliverable:** the from-scratch walkthrough now reflects Phases 3–9 and the manual steps; it is finalised in Phase 10.
-- **Phase 10 (Documentation and release) is next.** Finish the README walkthrough, the developer article and the pkgdown reference, then the release checks (`R CMD check`, NEWS, version, `dev` -> `main`).
+- **README deliverable:** the from-scratch walkthrough is final (Phases 3–10 and the manual steps).
+- **Release is the remaining step (user):** merge `dev` into `main`, tag 0.1.0, and let the pkgdown workflow publish the site. Optionally publish on r-universe for Windows binaries.
 - **Testing:** the example workbook and `dev/e2e-build.R` are the setup acceptance run (`dev/e2e-walkthrough.md`); test data uses a profile marked `test_instance = TRUE` (the `p7test` profile on the dev machine). A **fresh SENAITE instance on a new URL (same credentials)** will be provided; add a profile for it and run the walkthrough there.
-- One question is still open: the name of the admission date field (Q6). It is an argument of `senaite_extract_isolates()` until it is settled.
+- The admission date field is `DateOfHospitalisation` (Q6, spelling to be confirmed); `senaite_extract_isolates()` takes it as `admission_field` and matches the name case-insensitively.
 
-**Before starting Phase 10**
+**Full testing on the fresh instance (after the phases)**
 
 1. Run the full walkthrough on the fresh instance (setup workbook, test data, extraction) and validate a line list in WHONET/BacLink.
-2. Settle the open question (Q6, the admission date field) or keep it documented as an argument.
+2. Confirm the exact spelling of the admission date field (`DateOfHospitalisation`, Q6); the extraction matches it case-insensitively.
 3. Run `devtools::test()` and `R CMD check`; the offline suite must stay green. Live tests run only when `SEN8R_TEST_PROFILE` names a profile.
 
 **How each phase is finished**
@@ -404,7 +433,7 @@ The existing foundations stay:
 | D11 | Getters | About 45 curated `senaite_get_<plural>()` functions, plus `senaite_get(type)` |
 | D12 | AMR codes | WHONET and GLASS codes held in workbook columns that are not uploaded |
 | D13 | Refresh | Daily full refresh of results by default |
-| D14 | Isolate line list | `senaite_extract_isolates()`. The admission date field (to be added to senaite.starter) is passed as an argument, because its name is not decided yet (Q6). |
+| D14 | Isolate line list | `senaite_extract_isolates()`. The admission date field (to be added to senaite.starter) is `DateOfHospitalisation`, passed as `admission_field` and matched case-insensitively (Q6). |
 | D15 | CRAN | Not a goal: install from GitHub; `R CMD check` still runs in CI |
 | D16 | Excel | openxlsx2 for reading and writing workbooks (avoids readxl and tibble) |
 | D17 | Setup export | `senaite_export_setup()` (Q11) |
@@ -1068,7 +1097,7 @@ See [section 10](#10-amr-outputs).
 **Isolate line list.** `senaite_extract_isolates()` returns one row per isolate. This is the layout WHONET's BacLink imports; BacLink has had a SENAITE import structure since v22.11.8. The columns are:
 
 - **Patient:** laboratory, patient ID (optionally pseudonymised with a keyed hash), sex, and date of birth or age.
-- **Admission and location:** admission date from senaite.starter, and location (client or sample point). The admission field's name is an argument, so the function works before the field exists (Q6).
+- **Admission and location:** admission date from senaite.starter (`DateOfHospitalisation`), and location (client or sample point). The field name is an argument matched case-insensitively, so the function also works before the field exists (Q6).
 - **Specimen:** number, date and type.
 - **Organism.**
 - **Antibiotics:** for each antibiotic, S/I/R, plus MIC and zone diameter when recorded.
@@ -1143,7 +1172,7 @@ Registry consistency means: specs are well formed, dependencies have no cycles, 
 
 ## 12. Open questions
 
-Every question has been answered except Q6.
+Every question has been answered.
 
 | # | Question | Your answer |
 |---|---|---|
@@ -1152,7 +1181,7 @@ Every question has been answered except Q6.
 | Q3 | How should initial passwords for new lab users be set? | Generate a strong random password for each user, shown once in the import result |
 | Q4 | Should sen8r also support senaite.diagnosis (Disease, Etiologic agent, Symptom)? | Yes, as optional sheets |
 | Q5 | Which SENAITE versions must be supported? | 2.6 now, with the registry ready for 2.7 |
-| Q6 | What will the admission date field be called, and is there an inpatient/outpatient or ward field? | **Open.** Not decided yet; the field name will be a function argument. Also add the field to `senaite_catalog_sample` as a metadata column. |
+| Q6 | What will the admission date field be called, and is there an inpatient/outpatient or ward field? | **`DateOfHospitalisation`** (case to be confirmed; the extraction matches it case-insensitively). Also add the field to `senaite_catalog_sample` as a metadata column. An inpatient/outpatient or ward field is not decided; the line list uses the sample point as the location. |
 | Q7 | Where should the daily refresh write its output? | Parquet files (written with nanoparquet) |
 | Q8 | Roughly how many samples per year will the largest lab register? | 10,000 to 100,000 |
 | Q9 | Should the example workbook describe a fictional lab or an anonymised real one? | Fictional |
