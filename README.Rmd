@@ -84,6 +84,22 @@ department <- senaite_lookup("department", profile = "lab")
 department(c("Microbiology", "Haematology"), from = "title", to = "uid")
 ```
 
+## Extracting data and the daily refresh
+
+`senaite_extract_samples()`, `senaite_extract_results()` and
+`senaite_extract_patients()` return typed data.tables with stable snake_case
+columns that join on UID. `senaite_refresh()` runs the daily full refresh and
+writes one file per table, each with an `extracted_at` timestamp:
+
+```{r}
+senaite_refresh(dir = "senaite-data", profile = "lab")
+```
+
+Files are Parquet when the nanoparquet package is installed (CSV otherwise) and
+are written under a temporary name, then renamed, so a failed run never leaves
+a half-written file. See the scheduling article for running it from Windows Task
+Scheduler, cron or a systemd timer.
+
 ## Creating setup data
 
 Create functions read each new object back and stop with an error if it was not

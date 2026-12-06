@@ -127,3 +127,12 @@ function starts with `senaite_`. See `PLAN.md` for the development plan.
   adapter; workflow transitions through plone.restapi `@workflow`; a
   multi-valued result is set with a form `Result:list`; and an AST panel still
   has to be applied in the browser.
+* Phase 8 (extraction and the daily refresh) is complete:
+  `senaite_extract_samples()`, `senaite_extract_results()` and
+  `senaite_extract_patients()` return analysis-ready data.tables with stable
+  snake_case columns that join on UID, decoded results, and the sample/patient
+  fields; `senaite_refresh()` writes one file per table with an `extracted_at`
+  timestamp, atomically (Parquet through nanoparquet, CSV otherwise), and logs
+  counts and timings. `since` windows use the `modified` index for samples and
+  the result-capture date for analyses. The scheduling article covers Windows
+  Task Scheduler, cron and systemd.

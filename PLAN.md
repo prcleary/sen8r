@@ -22,7 +22,7 @@ Each phase is finished completely (code, tests, documentation and NEWS) before t
 | 5. Microbiology and AMR metadata | Complete | Antibiotic classes/antibiotics, microorganism categories/microorganisms, breakpoints tables, AST panels, add-on gating, and the Settings sheet. See [Phase 5 results](#phase-5-results). |
 | 6. End-to-end build | Complete | Example workbook + `dev/e2e-build.R`: import, idempotent re-run, export comparison. See [Phase 6 results](#phase-6-results). |
 | 7. Test data | Complete | Patients, samples, workflow transitions, results and a seeded generator, all refusing non-test profiles. See [Phase 7 results](#phase-7-results). |
-| 8. Extraction and the daily refresh | Not started | |
+| 8. Extraction and the daily refresh | Complete | Catalog-metadata extraction, the joined results table, the refresh with atomic Parquet/CSV writes, `since` windows and a scheduling article. See [Phase 8 results](#phase-8-results). |
 | 9. AMR outputs | Not started | |
 | 10. Documentation and release | Not started | |
 
@@ -243,22 +243,59 @@ not marked `test_instance = TRUE`.
   requests) and was not executed here. Small synthetic extracts in
   `inst/extdata/` are part of Phase 8's extraction work.
 
+### Phase 8 results
+
+Phase 8 (extraction and the daily refresh) is complete for the package.
+`R/extract.R` adds `senaite_extract_samples()`, `senaite_extract_results()`,
+`senaite_extract_patients()` and `senaite_refresh()`; the scheduling article is
+`vignettes/articles/scheduling-refresh.Rmd` and small synthetic extracts are in
+`inst/extdata/example-extract-*.csv`.
+
+- **Extraction:** catalog metadata is read by default and renamed to stable
+  snake_case columns; unknown/custom metadata columns are kept after them; array
+  values become JSON text so a table stays Parquet-friendly; API dates become
+  POSIXct in UTC. Results are one row per analysis, joined to sample fields by
+  sample UID and to patient fields by MRN, with coded results decoded from each
+  analysis's result options (plain text and bare numbers are left alone).
+- **Full records only where needed:** patients (a small table), or when the
+  caller asks for `complete = TRUE`.
+- **Incremental option:** `since` on samples uses the `modified` index; on
+  results it uses the documented
+  `getResultCaptureDate.query:record:date` + `range:record=min` form. Both were
+  verified live. It stays optional because entering a result does not change
+  the sample's `modified` (Phase 7).
+- **Refresh:** one file per table with an `extracted_at` column, written under
+  a temporary name and renamed; rows and seconds are logged and returned as a
+  summary. Parquet through nanoparquet when installed, CSV otherwise -
+  nanoparquet is a compiled package that could not be installed in this
+  sandbox, so the Parquet path is covered by a skipped test that runs where it
+  is installed.
+- **Benchmark** (test instance, metadata mode): one request of 30 samples takes
+  0.076 s (page 100) or 0.059 s (page 1000); 48 analyses 0.081/0.087 s; 12 full
+  patients 0.207 s. Extrapolated to the largest expected instance (500,000
+  samples, several million analyses), a page size of 1000 - the refresh's
+  default - keeps a full refresh to a few thousand requests, well inside the
+  one-hour target; at page 100 the analyses alone would approach that target.
+  This is an estimate from a small instance, to confirm on a production-sized
+  one. Sequential requests stay the default: the measured gain from larger
+  pages is already small, and parallelism would burden the server.
+
 ### Picking up the work
 
 **Where things stand (6 December 2026)**
 
 - All work is on the `dev` branch, which has not been merged into `main`; the README installs from `dev`. Merging is part of the Phase 10 release.
-- Phases 0–7 are complete. The spike scripts are in `dev/spikes/`; findings are in the developer article. The test instance holds `zz-sen8r-test-*`, `zz-p4-*`, `zz-p5-*`, the example-lab objects and the generated test patients/samples; roll it back to its template before a from-scratch acceptance run.
+- Phases 0–8 are complete. The spike scripts are in `dev/spikes/`; findings are in the developer article. The test instance holds `zz-sen8r-test-*`, `zz-p4-*`, `zz-p5-*`, the example-lab objects and the generated test patients/samples; roll it back to its template before a from-scratch acceptance run.
 - `dev/populate-example-lab.R` populates a plausible GLASS/CLSI example set directly through the API. It is a **dev/example tool, not package logic**: the package stays **agnostic to the metadata** (the registry + workbook drive everything, [section 5.2](#52-the-type-registry)).
-- **README deliverable:** the from-scratch walkthrough now reflects Phases 3–7 and the manual steps; it is finalised in Phase 10.
-- **Phase 8 (Extraction and the daily refresh) is next.** Add `R/extract.R` and `R/ast.R`: analysis-ready data.tables for samples, results, patients and AST results, the daily full refresh writing Parquet with nanoparquet, and the isolate line list. The admission date field (Q6) is passed as an argument until its name is settled.
+- **README deliverable:** the from-scratch walkthrough now reflects Phases 3–8 and the manual steps; it is finalised in Phase 10.
+- **Phase 9 (AMR outputs) is next.** Add `R/ast.R`: `senaite_extract_ast()` (one row per sample, organism and antibiotic) and `senaite_extract_isolates()` (a WHONET/BacLink line list including the admission date field, Q6). Validate a line list built from the generated test data in WHONET with BacLink.
 - **Testing:** the example workbook and `dev/e2e-build.R` are the setup acceptance run (`dev/e2e-walkthrough.md`); test data uses a profile marked `test_instance = TRUE` (the `p7test` profile on the dev machine). A **fresh SENAITE instance on a new URL (same credentials)** will be provided; add a profile for it and run the walkthrough there.
-- One question is still open: the name of the admission date field (Q6). It is needed only in Phases 8 and 9.
+- One question is still open: the name of the admission date field (Q6). It is needed only in Phase 9.
 
-**Before starting Phase 8**
+**Before starting Phase 9**
 
-1. Build a volume set for the benchmark: `senaite_generate_test_data(n = ..., seed = 1)` on a rolled-back test instance (10,000 samples is a long run).
-2. Read section 9 of the plan and the catalog metadata notes in the developer article.
+1. Read section 10 of the plan and the AST notes in the developer article.
+2. Generate a few microbiology samples with `senaite_generate_test_data()` on the test instance (`p7test` profile) for the AST extraction.
 3. Run `devtools::test()` after each change; the offline suite must stay green. Live tests run only when `SEN8R_TEST_PROFILE` names a profile.
 
 **How each phase is finished**
