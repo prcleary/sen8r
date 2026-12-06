@@ -130,11 +130,12 @@ senaite_registry_entry <- function(type) {
 field <- function(column, write, read = NULL, kind = "text", required = FALSE,
                   updatable = TRUE, to = NULL, match = NULL, help = "",
                   transient = FALSE, child_sheet = NULL, child_key = NULL,
-                  child_fields = NULL, via_form = FALSE) {
+                  child_fields = NULL, via_form = FALSE, via_json = FALSE) {
   list(column = column, write = write, read = read %||% write, kind = kind,
        required = required, updatable = updatable, to = to, match = match,
        help = help, transient = transient, child_sheet = child_sheet,
-       child_key = child_key, child_fields = child_fields, via_form = via_form)
+       child_key = child_key, child_fields = child_fields, via_form = via_form,
+       via_json = via_json)
 }
 
 # Write metadata + field specs per entity, keyed by type. `folder` is relative
@@ -247,12 +248,15 @@ senaite_write_specs <- function() {
     ),
     samplecontainer = list(
       sheet = "Containers", folder = "setup/samplecontainers", framework = "DX",
-      key = "title", depends_on = "containertype", write_method = "restapi",
-      singleton = FALSE,
+      key = "title", depends_on = c("containertype", "samplepreservation"),
+      write_method = "restapi", singleton = FALSE,
       fields = list(
         field("title", "title", kind = "text", required = TRUE),
         field("containertype", "containertype", kind = "ref",
               to = "containertype", match = "title"),
+        field("preservation", "preservation", kind = "ref",
+              to = "samplepreservation", match = "title",
+              help = "Required when the container is pre-preserved"),
         field("capacity", "capacity", kind = "text"),
         field("pre_preserved", "pre_preserved", kind = "boolean"),
         field("security_seal_intact", "security_seal_intact", kind = "boolean")
@@ -653,10 +657,11 @@ senaite_write_specs <- function() {
               help = "Microorganism titles, separated by ';'"),
         field("breakpoints_table", "breakpoints_table", kind = "ref",
               to = "breakpointstable", match = "title"),
-        field("disk_content", "disk_content", kind = "boolean"),
-        field("zone_size", "zone_size", kind = "boolean"),
-        field("mic_value", "mic_value", kind = "boolean"),
-        field("selective_reporting", "selective_reporting", kind = "boolean")
+        field("disk_content", "disk_content", kind = "boolean", via_json = TRUE),
+        field("zone_size", "zone_size", kind = "boolean", via_json = TRUE),
+        field("mic_value", "mic_value", kind = "boolean", via_json = TRUE),
+        field("selective_reporting", "selective_reporting", kind = "boolean",
+              via_json = TRUE)
       )
     )
   )

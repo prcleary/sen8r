@@ -135,7 +135,8 @@ the remaining end-to-end work is the Phase 6 build.
    are created with `senaite_create_lab_user()` and initial passwords shown once.
 6. **Manual steps.** A few things are not writable through the API: Laboratory
    and Client address records and the Laboratory Supervisor; Calculations
-   (a SENAITE `setFormula` bug); populated SampleTemplate partition references;
+   (a SENAITE `setFormula` bug); an analysis profile's analyses; an analysis
+   service's Department; populated SampleTemplate partition references;
    report templates; dynamic analysis specs (file upload). Set these in the web
    interface. Applying an AST panel to a sample uses a browser view (automated
    in Phase 7).
@@ -145,6 +146,14 @@ the remaining end-to-end work is the Phase 6 build.
 The metadata creation order (laboratory → contacts → users → departments →
 clients → sample types → services → AMR types → profiles/templates) is handled
 for you by the import; see the plan for the full order.
+
+### Testing a fresh instance end to end
+
+The complete acceptance run - snapshot, profile, offline check, dry run,
+import, idempotency re-run, export comparison - is scripted in
+`dev/e2e-build.R` and described step by step in
+[`dev/e2e-walkthrough.md`](dev/e2e-walkthrough.md). The example laboratory
+workbook is `inst/extdata/example-setup.xlsx`.
 
 ## Getting help
 

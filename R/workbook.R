@@ -376,11 +376,11 @@ senaite_import_workbook <- function(wb, sheets = NULL,
   specs <- workbook_sheets()
   if (!is.null(sheets)) specs <- Filter(function(s) s$sheet %in% sheets, specs)
 
-  # In a dry run nothing is written, so references to objects created earlier
-  # in the same workbook are resolved against their planned rows instead. This
-  # is populated for every sheet up front (the user step also resolves refs).
+  # Planned rows from an earlier run in this process must never leak into a
+  # live run; in a dry run nothing is written, so references to objects created
+  # earlier in the same workbook are resolved against their planned rows.
+  clear_ref_fallback()
   if (dry_run) {
-    clear_ref_fallback()
     for (spec in specs) {
       if (spec$mode %in% c("user", "settings")) next
       entity <- senaite_entity(spec$entity)
@@ -447,8 +447,9 @@ senaite_import_workbook <- function(wb, sheets = NULL,
           senaite_apply_setting(values$setting, values$value, profile = profile,
                                 dry_run = dry_run)
         } else {
-          senaite_create(spec$entity, values, profile = profile,
-                         dry_run = dry_run, if_exists = if_exists)
+          write_entity(senaite_entity(spec$entity), values, profile,
+                       if_exists = if_exists, dry_run = dry_run,
+                       force_partial = !is.null(spec$only))
         }
       }, error = identity)
       if (inherits(res, "error")) {
@@ -476,7 +477,9 @@ uid_to_readable <- function(uid, to, match, profile) {
   match_field <- field_by_column(target, match)
   records <- cached_records(to, profile)
   hit <- Filter(function(r) identical(r$uid, uid), records)
-  if (!length(hit)) return(NA_character_)
+  # Not found (e.g. an object outside the cached collection): keep the UID so
+  # the value is not silently lost.
+  if (!length(hit)) return(as.character(uid))
   as.character(hit[[1L]][[match_field$read]] %||% NA_character_)
 }
 
@@ -504,12 +507,21 @@ records_to_sheet <- function(records, spec, profile) {
       } else if (identical(f$kind, "ref")) {
         got <- r[[f$read]]
         uid <- if (is.list(got)) got$uid else got
+        # A nested entity's parent is implied by its folder, not stored on the
+        # record: export it from parent_uid so the export can be re-imported.
+        if (is.null(uid) && isTRUE(f$transient) && !is.null(r$parent_uid)) {
+          uid <- r$parent_uid
+        }
         out[i, f$column] <- if (is.null(uid)) "" else uid_to_readable(uid, f$to, f$match, profile)
       } else if (identical(f$kind, "refs")) {
         got <- r[[f$read]]
         uids <- if (is.list(got)) vapply(got, function(x) if (is.list(x)) x$uid else x, character(1)) else got
         vals <- vapply(uids, function(u) uid_to_readable(u, f$to, f$match, profile), character(1))
         out[i, f$column] <- paste(vals[!is.na(vals)], collapse = ";")
+      } else if (identical(f$kind, "boolean")) {
+        # A FALSE boolean is stored as absent, so read it as an explicit FALSE.
+        v <- r[[f$read]]
+        out[i, f$column] <- if (is.null(v)) "FALSE" else as.character(isTRUE(v))
       } else {
         v <- r[[f$read]]
         out[i, f$column] <- if (is.null(v)) "" else as.character(v)
@@ -552,7 +564,12 @@ senaite_export_setup <- function(path, profile = senaite_default_profile()) {
       kids <- r[[f$read]]
       if (!is.list(kids) || !length(kids)) next
       key_val <- r[[key_field$read]]
-      key_val <- if (is.list(key_val)) (key_val$uid %||% "") else as.character(key_val %||% "")
+      key_uid <- if (is.list(key_val)) key_val$uid else key_val
+      key_val <- if (identical(key_field$kind, "ref") && !is.null(key_uid)) {
+        uid_to_readable(key_uid, key_field$to, key_field$match, profile)
+      } else {
+        as.character(key_uid %||% "")
+      }
       for (k in kids) {
         row <- setNames(rep("", length(cs$columns)), cs$columns)
         row[[cs$key]] <- key_val

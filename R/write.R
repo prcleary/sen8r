@@ -124,9 +124,10 @@ address_parts <- function(prefix, values) {
   out <- list()
   for (p in parts) {
     v <- values[[paste(prefix, p, sep = "_")]]
-    if (!is.null(v) && nzchar(trimws(as.character(v)))) {
-      out[[p]] <- trimws(as.character(v))
-    }
+    if (is.null(v)) next
+    v <- trimws(as.character(v))
+    # A blank workbook cell can arrive as NA; it is not a value.
+    if (length(v) && !is.na(v[1L]) && nzchar(v[1L])) out[[p]] <- v[1L]
   }
   out
 }
@@ -309,18 +310,28 @@ send_write <- function(entity, auth, payload, existing, parent_path = NULL) {
                       vapply(entity$fields, function(f) f$write, character(1)))
   via_form_of <- setNames(vapply(entity$fields, function(f) isTRUE(f$via_form), logical(1)),
                           vapply(entity$fields, function(f) f$write, character(1)))
+  via_json_of <- setNames(vapply(entity$fields, function(f) isTRUE(f$via_json), logical(1)),
+                          vapply(entity$fields, function(f) f$write, character(1)))
   keys_in <- function(kinds) intersect(names(payload),
     names(kind_of)[kind_of %in% kinds])
   ref_keys <- keys_in(c("ref", "refs"))
   grid_keys <- keys_in(c("child", "refgrid"))
+  record_keys <- keys_in(c("address"))
+  json_keys <- names(payload)[via_json_of[names(payload)]]
+  json_values <- payload[json_keys]
   # References flagged via_form (e.g. ASTPanel choice lists) always use a form
-  # :list follow-up; restapi rejects them in the body when multi-valued.
+  # :list follow-up; restapi rejects them in the body when multi-valued. On AT
+  # types every reference is also re-sent by form after the write, because a
+  # JSON update drops references; the JSON body still carries them at create,
+  # where they do save.
   form_ref_keys <- ref_keys[via_form_of[ref_keys]]
-  body_ref_keys <- setdiff(ref_keys, form_ref_keys)
-  plain_keys <- setdiff(names(payload), c(ref_keys, grid_keys))
+  if (identical(entity$framework, "AT")) form_ref_keys <- ref_keys
+  body_ref_keys <- setdiff(ref_keys, ref_keys[via_form_of[ref_keys]])
+  plain_keys <- setdiff(names(payload), c(ref_keys, grid_keys, record_keys, json_keys))
   form_refs <- payload[form_ref_keys]
   body_refs <- payload[body_ref_keys]
   grids <- payload[grid_keys]
+  records <- payload[record_keys]
   plain <- payload[plain_keys]
 
   set_form_refs <- function(uid) {
@@ -354,6 +365,25 @@ send_write <- function(entity, auth, payload, existing, parent_path = NULL) {
     if (!length(grids)) return(invisible(NULL))
     senaite_post_json(paste0("update/", uid), auth, grids, encoding = "json")
   }
+  # AT record fields (addresses) are dropped by a JSON update; a form
+  # `Field.subfield:record` update saves them.
+  set_records <- function(uid) {
+    if (!length(records)) return(invisible(NULL))
+    form <- list()
+    for (k in names(records)) {
+      for (p in names(records[[k]])) {
+        form[[length(form) + 1L]] <- records[[k]][[p]]
+        names(form)[length(form)] <- paste0(k, ".", p, ":record")
+      }
+    }
+    senaite_post_json(paste0("update/", uid), auth, form, encoding = "form")
+  }
+  # Some DX boolean fields ignore a FALSE sent through restapi (the ASTPanel
+  # flags); a jsonapi JSON update saves them.
+  set_json_values <- function(uid) {
+    if (!length(json_values)) return(invisible(NULL))
+    senaite_post_json(paste0("update/", uid), auth, json_values, encoding = "json")
+  }
   # restapi expects a multi-valued reference as a plain list of UID strings;
   # a named list becomes a JSON object ("unhashable type: 'dict'").
   body_ref_values <- function() {
@@ -385,7 +415,7 @@ send_write <- function(entity, auth, payload, existing, parent_path = NULL) {
       res <- senaite_request("POST", paste0(auth$base_url, "/", entity$folder),
                              auth, body = body, encoding = "json")
       uid <- res$UID %||% res$uid
-      if (!is.null(uid)) { set_grids(uid); set_form_refs(uid) }
+      if (!is.null(uid)) { set_grids(uid); set_form_refs(uid); set_records(uid); set_json_values(uid) }
       return(uid)
     }
     if (identical(entity$write_method, "form")) {
@@ -395,7 +425,7 @@ send_write <- function(entity, auth, payload, existing, parent_path = NULL) {
                 plain, body_refs)
       res <- senaite_post_json("create", auth, body, encoding = "form")
       uid <- new_uid(res)
-      if (!is.null(uid)) { set_grids(uid); set_form_refs(uid) }
+      if (!is.null(uid)) { set_grids(uid); set_form_refs(uid); set_records(uid); set_json_values(uid) }
       return(uid)
     }
     # jsonapi: AT references save in the JSON body; DX references are dropped and
@@ -404,7 +434,7 @@ send_write <- function(entity, auth, payload, existing, parent_path = NULL) {
               plain, grids, body_refs)
     res <- senaite_post_json("create", auth, body, encoding = "json")
     uid <- new_uid(res)
-    if (!is.null(uid)) { set_body_refs(uid); set_form_refs(uid) }
+    if (!is.null(uid)) { set_body_refs(uid); set_form_refs(uid); set_records(uid); set_json_values(uid) }
     return(uid)
   }
 
@@ -413,20 +443,20 @@ send_write <- function(entity, auth, payload, existing, parent_path = NULL) {
     url <- existing$url %||% paste0(auth$base_url, "/", entity$folder, "/", existing$id)
     body <- c(plain, body_ref_values())
     if (length(body)) senaite_request("PATCH", url, auth, body = body, encoding = "json")
-    set_grids(uid); set_form_refs(uid)
+    set_grids(uid); set_form_refs(uid); set_records(uid); set_json_values(uid)
     return(uid)
   }
   if (length(plain) || length(grids) || length(body_refs)) {
     senaite_post_json(paste0("update/", uid), auth,
                       c(plain, grids, body_refs), encoding = "json")
   }
-  set_body_refs(uid); set_form_refs(uid)
+  set_body_refs(uid); set_form_refs(uid); set_records(uid); set_json_values(uid)
   uid
 }
 
 # The create-or-update engine for one row.
 write_entity <- function(entity, values, profile, if_exists = "update",
-                         dry_run = TRUE) {
+                         dry_run = TRUE, force_partial = FALSE) {
   auth <- senaite_credentials(profile)
   senaite_require_addon(entity$type, profile)
   existing <- find_existing(entity, values, profile)
@@ -447,8 +477,17 @@ write_entity <- function(entity, values, profile, if_exists = "update",
   }, values))
   required_cols <- vapply(Filter(function(f) isTRUE(f$required), entity$fields),
                           function(f) f$column, character(1))
-  partial <- !is.null(existing) || is.na(entity$key) ||
+  partial <- force_partial || !is.null(existing) || is.na(entity$key) ||
     (key_blank && !any(required_cols %in% provided))
+  # In a dry run a partial row whose object is only planned earlier in the
+  # same workbook (e.g. a contact created above) counts as existing, so the
+  # plan matches what the live run will do.
+  if (dry_run && is.null(existing) && force_partial && !is.na(entity$key)) {
+    key_field <- field_by_column(entity, entity$key)
+    planned <- Filter(function(r) same_text(r[[key_field$read]] %||% "", key_value),
+                      .write_ref_fallback[[entity$type]] %||% list())
+    if (length(planned)) existing <- planned[[1L]]
+  }
   if (is.null(existing) && partial && !isTRUE(entity$singleton)) {
     stop("No existing '", entity$type, "' matches; supply its natural key ('",
          entity$key, "') to update it.", call. = FALSE)

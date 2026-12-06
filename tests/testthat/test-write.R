@@ -202,3 +202,19 @@ test_that("a restapi multi-valued reference is sent as a flat list", {
   expect_identical(log$rest[[1]]$method, "PATCH")
   expect_identical(log$rest[[1]]$body$extrapolated_antibiotics, "u1")
 })
+test_that("NA address parts are treated as blank", {
+  local_fake_senaite(get = function(path, query) {
+    if (path == "labcontact") {
+      return(collection_response(list(list(
+        uid = "c1", EmailAddress = "a@example.org", Firstname = "A",
+        Surname = "B", PhysicalAddress = list(address = "1 Road")))))
+    }
+    collection_response(list())
+  })
+  r <- senaite_create("labcontact", list(
+    firstname = "A", surname = "B", email_address = "a@example.org",
+    physical_address = "1 Road", physical_city = NA_character_,
+    postal_address = NA_character_), dry_run = TRUE)
+  # A blank workbook cell arrives as NA; it must not become a null address part.
+  expect_identical(r$action, "unchanged")
+})

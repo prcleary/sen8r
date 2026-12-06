@@ -1,0 +1,328 @@
+# The example laboratory: a plausible, GLASS/CLSI-ready metadata set as a
+# workbook (a named list of data.frames, one per sheet).
+#
+# This is dev/example content, not package logic: it exercises the registry and
+# the workbook engine with realistic values. dev/e2e-build.R imports it, checks
+# it, re-runs it and compares an export against it.
+#
+# Rows are built with every template column present (empty cells are blank), so
+# the workbook is a drop-in for senaite_read_workbook() output.
+
+# One sheet: a list of named rows, expanded to the sheet's full column set.
+example_sheet <- function(columns, rows = list()) {
+  df <- data.frame(matrix("", nrow = length(rows), ncol = length(columns)),
+                   stringsAsFactors = FALSE, check.names = FALSE)
+  names(df) <- columns
+  for (i in seq_along(rows)) {
+    for (k in names(rows[[i]])) {
+      if (!(k %in% columns)) stop("Unknown column '", k, "' in example sheet.", call. = FALSE)
+      df[i, k] <- as.character(rows[[i]][[k]])
+    }
+  }
+  df$.row <- seq_len(nrow(df)) + 1L
+  df
+}
+
+# Fill a sheet from the current template's columns for `sheet`.
+example_fill <- function(sheet, rows = list(), wb = NULL) {
+  spec <- Filter(function(s) identical(s$sheet, sheet), workbook_sheets())[[1]]
+  example_sheet(sheet_columns(spec), rows)
+}
+
+# Fill a child-table sheet (ResultOptions, Breakpoints, ...).
+example_child <- function(sheet, rows = list()) {
+  cs <- Filter(function(c) identical(c$sheet, sheet), child_sheet_specs())[[1]]
+  example_sheet(cs$columns, rows)
+}
+
+# The example laboratory workbook.
+example_lab_workbook <- function() {
+  list(
+    Settings = example_fill("Settings", list(
+      list(setting = "self_verification", value = "true"),
+      list(setting = "auto_log_off", value = "99"),
+      list(setting = "show_lab_name_in_login", value = "true"),
+      list(setting = "patient_gender_visible", value = "true"),
+      list(setting = "patient_require_mrn", value = "true"),
+      list(setting = "patient_future_birthdate", value = "false")
+    )),
+    Laboratory = example_fill("Laboratory", list(
+      list(name = "Example Laboratory", email_address = "lab@example.org",
+           phone = "+44 20 7946 0000", lab_url = "https://lims.example.org")
+    )),
+    LabContacts = example_fill("LabContacts", list(
+      list(firstname = "Alice", surname = "Microbe",
+           email_address = "alice.microbe@example.org",
+           job_title = "Microbiology manager",
+           physical_address = "1 Example Road", physical_city = "London",
+           physical_zip = "SW1A 1AA", physical_country = "United Kingdom"),
+      list(firstname = "Bob", surname = "Chemist",
+           email_address = "bob.chemist@example.org",
+           job_title = "Chemistry manager"),
+      list(firstname = "Carol", surname = "Analyst",
+           email_address = "carol.analyst@example.org",
+           job_title = "Laboratory analyst")
+    )),
+    LabUsers = example_fill("LabUsers"),
+    Departments = example_fill("Departments", list(
+      list(title = "Microbiology", department_id = "MICRO",
+           manager = "alice.microbe@example.org",
+           description = "Microbiology department"),
+      list(title = "Chemistry", department_id = "CHEM",
+           manager = "bob.chemist@example.org",
+           description = "Chemistry department")
+    )),
+    LabContactDepartments = example_fill("LabContactDepartments", list(
+      list(email_address = "alice.microbe@example.org", departments = "Microbiology"),
+      list(email_address = "bob.chemist@example.org", departments = "Chemistry"),
+      list(email_address = "carol.analyst@example.org", departments = "Microbiology;Chemistry")
+    )),
+    Clients = example_fill("Clients", list(
+      list(title = "Example Hospital", client_id = "EXH", name = "Example Hospital",
+           email_address = "hospital@example.org", phone = "+44 20 7946 1000"),
+      list(title = "Example Clinic", client_id = "EXC", name = "Example Clinic",
+           email_address = "clinic@example.org", phone = "+44 20 7946 2000")
+    )),
+    ClientContacts = example_fill("ClientContacts", list(
+      list(client = "EXH", firstname = "Jane", surname = "Doe",
+           email_address = "jane.doe@example.org", job_title = "Laboratory liaison",
+           business_phone = "+44 20 7946 1001"),
+      list(client = "EXC", firstname = "John", surname = "Smith",
+           email_address = "john.smith@example.org", job_title = "Clinic manager")
+    )),
+    ContainerTypes = example_fill("ContainerTypes", list(
+      list(title = "Vacutainer", description = "Closed blood tube"),
+      list(title = "Urine cup", description = "Sterile urine cup"),
+      list(title = "Blood culture bottle", description = "Aerobic/anaerobic bottle")
+    )),
+    Preservations = example_fill("Preservations", list(
+      list(title = "EDTA", category = "field", description = "Haematology anticoagulant"),
+      list(title = "Boric acid", category = "lab", description = "Urine preservation"),
+      list(title = "None", category = "field", description = "No preservative")
+    )),
+    Containers = example_fill("Containers", list(
+      list(title = "EDTA 4 mL", containertype = "Vacutainer", preservation = "EDTA",
+           capacity = "4 ml", pre_preserved = "TRUE", security_seal_intact = "TRUE"),
+      list(title = "Urine 50 mL", containertype = "Urine cup", preservation = "None",
+           capacity = "50 ml", pre_preserved = "FALSE", security_seal_intact = "TRUE")
+    )),
+    SampleMatrices = example_fill("SampleMatrices", list(
+      list(title = "Whole blood", description = "EDTA whole blood"),
+      list(title = "Urine", description = "Midstream urine"),
+      list(title = "Sputum", description = "Expectorated sputum")
+    )),
+    SampleTypes = example_fill("SampleTypes", list(
+      list(title = "Stool", prefix = "STL", min_volume = "5 ml", hazardous = "FALSE"),
+      list(title = "Wound swab", prefix = "WND", min_volume = "1 ml", hazardous = "FALSE")
+    )),
+    SamplePoints = example_fill("SamplePoints", list(
+      list(title = "Emergency department", composite = "FALSE"),
+      list(title = "Ward A", composite = "TRUE")
+    )),
+    Manufacturers = example_fill("Manufacturers", list(
+      list(title = "Oxoid", description = "Culture media"),
+      list(title = "bioMerieux", description = "AST instruments")
+    )),
+    Suppliers = example_fill("Suppliers", list(
+      list(title = "Example Supplies Ltd")
+    )),
+    Methods = example_fill("Methods", list(
+      list(title = "Disk diffusion (CLSI)", description = "Kirby-Bauer, CLSI M02"),
+      list(title = "MIC broth dilution", description = "CLSI M07")
+    )),
+    InstrumentTypes = example_fill("InstrumentTypes", list(
+      list(title = "Automated AST reader", description = "Reads disk zones")
+    )),
+    InstrumentLocations = example_fill("InstrumentLocations", list(
+      list(title = "Microbiology bench", description = "Main lab bench")
+    )),
+    AnalysisCategories = example_fill("AnalysisCategories", list(
+      list(title = "Microbiology", department = "Microbiology",
+           description = "Microbiology tests", sort_key = "10"),
+      list(title = "Chemistry", department = "Chemistry",
+           description = "Chemistry tests", sort_key = "20"),
+      list(title = "Antibiotic Sensitivity Testing (AST)", department = "Microbiology",
+           description = "AST tests", sort_key = "30")
+    )),
+    AnalysisServices = example_fill("AnalysisServices", list(
+      list(title = "Blood culture", keyword = "blood_culture",
+           category = "Microbiology", department = "Microbiology",
+           point_of_capture = "lab", result_type = "String"),
+      list(title = "Gram stain", keyword = "gram_stain",
+           category = "Microbiology", department = "Microbiology",
+           point_of_capture = "lab", result_type = "String"),
+      list(title = "Colony count", keyword = "colony_count",
+           category = "Microbiology", department = "Microbiology",
+           point_of_capture = "lab", result_type = "Numeric"),
+      # The AST category's department is set above; the Department field on
+      # this service is not writable by the API (see the developer article).
+      list(title = "Microorganism identification",
+           keyword = "senaite_ast_identification",
+           category = "Antibiotic Sensitivity Testing (AST)",
+           point_of_capture = "lab", result_type = "multiselect")
+    )),
+    AnalysisSpecs = example_fill("AnalysisSpecs", list(
+      list(sampletype = "Stool")
+    )),
+    AnalysisProfiles = example_fill("AnalysisProfiles", list(
+      # The profile's analyses grid cannot be set through the API: set it in
+      # the web UI after the import (see the developer article).
+      list(title = "Example Microbiology profile", profile_key = "EXMICRO",
+           description = "Microbiology profile for the example lab")
+    )),
+    SampleTemplates = example_fill("SampleTemplates", list(
+      list(title = "Example Stool template", description = "Stool culture template",
+           auto_partition = "FALSE")
+    )),
+    Instruments = example_fill("Instruments", list(
+      list(title = "Example AST reader", supplier = "Example Supplies Ltd",
+           instrumenttype = "Automated AST reader", manufacturer = "bioMerieux",
+           instrumentlocation = "Microbiology bench", method = "Disk diffusion (CLSI)")
+    )),
+    SubGroups = example_fill("SubGroups", list(
+      list(title = "Example subgroup", sort_key = "10", description = "A subgroup")
+    )),
+    SampleConditions = example_fill("SampleConditions", list(
+      list(title = "Haemolysed", description = "Haemolysed sample")
+    )),
+    SamplingDeviations = example_fill("SamplingDeviations", list(
+      list(title = "Wrong container", description = "Sample in the wrong container")
+    )),
+    AttachmentTypes = example_fill("AttachmentTypes", list(
+      list(title = "Request form", description = "Scanned request form")
+    )),
+    BatchLabels = example_fill("BatchLabels", list(
+      list(title = "Example batch label")
+    )),
+    Labels = example_fill("Labels", list(
+      list(title = "Example label", description = "A label")
+    )),
+    StorageLocations = example_fill("StorageLocations", list(
+      list(title = "Fridge 2-8 C", description = "Cold storage")
+    )),
+    LabProducts = example_fill("LabProducts", list(
+      list(title = "Example reagent", labproduct_price = "12.50")
+    )),
+    EtiologicAgents = example_fill("EtiologicAgents", list(
+      list(title = "Example agent", description = "An etiologic agent")
+    )),
+    Diseases = example_fill("Diseases", list(
+      list(code = "EXD1", title = "Example disease", description = "A disease")
+    )),
+    Symptoms = example_fill("Symptoms", list(
+      list(code = "EXS1", title = "Example symptom", description = "A symptom")
+    )),
+    InterpretationTemplates = example_fill("InterpretationTemplates", list(
+      list(title = "Example interpretation", description = "Interpretation",
+           text = "Interpretation text.")
+    )),
+    WorksheetTemplates = example_fill("WorksheetTemplates", list(
+      list(title = "Example worksheet", description = "A worksheet",
+           num_of_positions = "1")
+    )),
+    ReferenceDefinitions = example_fill("ReferenceDefinitions", list(
+      list(title = "Example reference", description = "A reference definition")
+    )),
+    AntibioticClasses = example_fill("AntibioticClasses", list(
+      list(title = "Penicillins"), list(title = "Cephalosporins"),
+      list(title = "Carbapenems"), list(title = "Aminoglycosides"),
+      list(title = "Fluoroquinolones"), list(title = "Glycopeptides")
+    )),
+    Antibiotics = example_fill("Antibiotics", list(
+      list(title = "Ampicillin", abbreviation = "AMP", antibiotic_class = "Penicillins"),
+      list(title = "Oxacillin", abbreviation = "OXA", antibiotic_class = "Penicillins"),
+      list(title = "Ceftriaxone", abbreviation = "CRO", antibiotic_class = "Cephalosporins"),
+      list(title = "Cefotaxime", abbreviation = "CTX", antibiotic_class = "Cephalosporins",
+           extrapolated_antibiotics = "CRO"),
+      list(title = "Meropenem", abbreviation = "MEM", antibiotic_class = "Carbapenems"),
+      list(title = "Imipenem", abbreviation = "IPM", antibiotic_class = "Carbapenems"),
+      list(title = "Gentamicin", abbreviation = "GEN", antibiotic_class = "Aminoglycosides"),
+      list(title = "Ciprofloxacin", abbreviation = "CIP", antibiotic_class = "Fluoroquinolones"),
+      list(title = "Vancomycin", abbreviation = "VAN", antibiotic_class = "Glycopeptides")
+    )),
+    MicroorganismCategories = example_fill("MicroorganismCategories", list(
+      list(title = "Enterobacterales"), list(title = "Staphylococci"),
+      list(title = "Non-fermenters"), list(title = "Streptococci"),
+      list(title = "Enterococci")
+    )),
+    Microorganisms = example_fill("Microorganisms", list(
+      list(title = "Escherichia coli", category = "Enterobacterales",
+           gram_stain = "gram-", shape = "rod", glass = "TRUE",
+           multi_resistant = "FALSE", mro_phenotype = ""),
+      list(title = "Klebsiella pneumoniae", category = "Enterobacterales",
+           gram_stain = "gram-", shape = "rod", glass = "TRUE",
+           multi_resistant = "FALSE"),
+      list(title = "Staphylococcus aureus", category = "Staphylococci",
+           gram_stain = "gram+", shape = "coccus.staphylococci", glass = "TRUE",
+           multi_resistant = "FALSE"),
+      list(title = "Pseudomonas aeruginosa", category = "Non-fermenters",
+           gram_stain = "gram-", shape = "rod", glass = "TRUE",
+           multi_resistant = "FALSE"),
+      list(title = "Streptococcus pneumoniae", category = "Streptococci",
+           gram_stain = "gram+", shape = "coccus.diplococci", glass = "TRUE",
+           multi_resistant = "FALSE")
+    )),
+    BreakpointsTables = example_fill("BreakpointsTables", list(
+      list(title = "Example CLSI Enterobacterales", description = "CLSI M100"),
+      list(title = "Example CLSI Staphylococci", description = "CLSI M100")
+    )),
+    ASTPanels = example_fill("ASTPanels", list(
+      list(title = "Example Enterobacterales panel", method = "diffusion_disk",
+           antibiotics = "AMP;GEN;MEM;CIP",
+           microorganisms = "Escherichia coli;Klebsiella pneumoniae",
+           breakpoints_table = "Example CLSI Enterobacterales",
+           disk_content = "TRUE", zone_size = "TRUE", mic_value = "FALSE",
+           selective_reporting = "FALSE")
+    )),
+    ResultOptions = example_child("ResultOptions", list(
+      list(service = "blood_culture", result_value = "positive", result_text = "Positive growth"),
+      list(service = "blood_culture", result_value = "negative", result_text = "No growth"),
+      list(service = "gram_stain", result_value = "positive", result_text = "Gram positive"),
+      list(service = "gram_stain", result_value = "negative", result_text = "Gram negative")
+    )),
+    SpecRanges = example_child("SpecRanges", list(
+      list(sampletype = "Stool", keyword = "colony_count", min = "0", max = "100")
+    )),
+    TemplateServices = example_child("TemplateServices", list(
+      list(template = "Example Stool template", service = "blood_culture",
+           part_id = "1", hidden = "FALSE")
+    )),
+    TemplatePartitions = example_child("TemplatePartitions", list(
+      list(template = "Example Stool template", part_id = "1")
+    )),
+    Breakpoints = example_child("Breakpoints", list(
+      list(table = "Example CLSI Enterobacterales", antibiotic = "AMP",
+           microorganism = "Enterobacterales", mic_s = "8", mic_r = "32",
+           disk_content = "10", diameter_s = "17", diameter_r = "13"),
+      list(table = "Example CLSI Enterobacterales", antibiotic = "GEN",
+           microorganism = "Enterobacterales", mic_s = "4", mic_r = "16",
+           disk_content = "10", diameter_s = "15", diameter_r = "12"),
+      list(table = "Example CLSI Enterobacterales", antibiotic = "MEM",
+           microorganism = "Enterobacterales", mic_s = "1", mic_r = "4",
+           disk_content = "10", diameter_s = "23", diameter_r = "19"),
+      list(table = "Example CLSI Enterobacterales", antibiotic = "CIP",
+           microorganism = "Enterobacterales", mic_s = "0.25", mic_r = "1",
+           disk_content = "5", diameter_s = "26", diameter_r = "19"),
+      list(table = "Example CLSI Staphylococci", antibiotic = "OXA",
+           microorganism = "Staphylococci", mic_s = "2", mic_r = "4",
+           disk_content = "1", diameter_s = "13", diameter_r = "10"),
+      list(table = "Example CLSI Staphylococci", antibiotic = "VAN",
+           microorganism = "Staphylococci", mic_s = "2", mic_r = "16",
+           disk_content = "30", diameter_s = "0", diameter_r = "0")
+    ))
+  )
+}
+
+# Save a workbook (named list of data.frames) to an .xlsx file.
+write_workbook_list <- function(wb, path) {
+  out <- openxlsx2::wb_workbook()
+  for (sn in names(wb)) {
+    df <- wb[[sn]]
+    out$add_worksheet(sn)
+    df <- df[, setdiff(names(df), ".row"), drop = FALSE]
+    if (ncol(df) && nrow(df)) out$add_data(sn, df)
+    else if (ncol(df)) out$add_data(sn, df[0, , drop = FALSE])
+  }
+  openxlsx2::wb_save(out, path)
+  invisible(path)
+}
