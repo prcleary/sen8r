@@ -3,25 +3,40 @@
 # (Route A, proven in the Phase 1 spikes). The initial password is generated,
 # returned once, and never written to a log.
 
+# Resolve a contact given by email or UID: lab contacts first, then client
+# contacts. Returns list(uid, type).
+resolve_contact <- function(value, profile) {
+  for (type in c("labcontact", "contact")) {
+    f <- field("contact", "Username", kind = "ref", to = type,
+               match = "email_address")
+    uid <- tryCatch(resolve_ref(value, f, profile), error = function(e) {
+      if (grepl("^No ", conditionMessage(e))) NULL else stop(e)
+    })
+    if (!is.null(uid)) return(list(uid = uid, type = type))
+  }
+  stop("No lab or client contact matches '", value, "' (by email or UID).",
+       call. = FALSE)
+}
+
 # A strong random password (letters, digits, symbols).
 generate_password <- function(n = 16L) {
   chars <- c(letters, LETTERS, 0:9, strsplit("!@#$%^&*-_=+", "")[[1L]])
   paste0(sample(chars, n, replace = TRUE), collapse = "")
 }
 
-#' Create a lab user account and link it to a lab contact
+#' Create a lab user account and link it to a contact
 #'
 #' Creates the account with `POST @users`, adds it to the given SENAITE groups
-#' with `PATCH @groups`, and (optionally) links a lab contact by setting its
-#' `Username`. A strong initial password is generated and returned once in the
-#' result; it is never logged.
+#' with `PATCH @groups`, and (optionally) links a lab or client contact by
+#' setting its `Username`. A strong initial password is generated and returned
+#' once in the result; it is never logged.
 #'
 #' @param username Login name for the new account.
 #' @param fullname Display name.
 #' @param email Email address.
 #' @param groups Character vector of SENAITE group ids (e.g. `"LabClerks"`).
-#' @param contact Optional lab-contact email to link (sets the contact's
-#'   `Username`).
+#' @param contact Optional lab-contact or client-contact email (or UID) to
+#'   link; the contact's `Username` is set to `username`.
 #' @param profile Connection profile.
 #' @param dry_run If `TRUE` (default), return the plan without creating.
 #' @returns A list with `username`, `password`, `groups` and `contact_uid`.
@@ -42,9 +57,8 @@ senaite_create_lab_user <- function(username, fullname, email,
 
   contact_uid <- NULL
   if (!is.null(contact)) {
-    contact_uid <- resolve_ref(contact, field("contact", "Username", kind = "ref",
-                                              to = "labcontact", match = "email_address"),
-                               profile)
+    hit <- resolve_contact(contact, profile)
+    contact_uid <- hit$uid
   }
   password <- generate_password()
   if (dry_run) {
@@ -69,10 +83,16 @@ senaite_create_lab_user <- function(username, fullname, email,
                     encoding = "json")
   }
 
-  # Link the lab contact by setting its Username.
+  # Link the contact by setting its Username, and verify it.
   if (!is.null(contact_uid)) {
     senaite_post_json(paste0("update/", contact_uid), auth,
                       list(Username = username), encoding = "json")
+    saved <- senaite_get_record(contact_uid, profile)
+    if (!identical(as.character(saved$Username %||% ""), username)) {
+      senaite_abort("sen8r_verify_error", paste0(
+        "Contact ", contact_uid, " was not linked to user '", username, "'."),
+        body = list(uid = contact_uid))
+    }
   }
   # The contact's cached record now has a stale Username.
   write_cache_clear()
