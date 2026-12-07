@@ -24,6 +24,9 @@ Suggests:
     testthat (>= 3.1.7),
     withr,
     nanoparquet,
-    digest
+    digest,
+    knitr,
+    rmarkdown
 Config/testthat/edition: 3
 Config/roxygen2/version: 8.1.1
+VignetteBuilder: knitr

@@ -1,0 +1,94 @@
+---
+title: "Day-to-day administration"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Day-to-day administration}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = FALSE)
+```
+
+Adding or updating metadata, managing users and passwords, and looking things up.
+
+## Profiles
+
+```{r}
+library(sen8r)
+senaite_set_profile("lab", base_url = "https://lims.example.org/senaite",
+                    username = "admin")
+senaite_list_profiles()
+senaite_check_connection(profile = "lab")
+senaite_remove_profile("old-lab")
+```
+
+The default profile resolves from option `sen8r.profile`, then `SEN8R_PROFILE`,
+then `"default"`. A plain-HTTP URL needs `allow_http = TRUE`; redirects are
+refused.
+
+## Create or update one object
+
+`senaite_create()` is driven by the type registry. It resolves readable
+references to UIDs, matches an existing object by its natural key, then creates
+or updates and reads the result back to verify. It never retries a POST.
+
+```{r}
+# Plan first (dry_run = TRUE is the default).
+senaite_create("department", list(title = "Microbiology", department_id = "MICRO",
+                                  manager = "alice@example.org"), profile = "lab")
+# Then write.
+senaite_create("department", list(title = "Microbiology", department_id = "MICRO",
+                                  manager = "alice@example.org"),
+               profile = "lab", dry_run = FALSE)
+```
+
+A blank value leaves an existing field unchanged; reference columns take a
+readable value; multi-valued references are `;`-separated. Re-running with the
+same values reports `unchanged`. `senaite_update()` is the same but requires the
+object to exist.
+
+The type name can be the endpoint, portal type or plural getter name
+(`"department"`, `"Department"`, `"departments"`), and a singular alias such as
+`"clientcontact"` also works.
+
+### Field reference
+
+```{r}
+senaite_types(writable_only = TRUE)   # writable types in creation order
+senaite_fields("analysisservice")     # every field of a type
+```
+
+These are generated from the registry, so they always match the code.
+
+## Users, groups and passwords
+
+```{r}
+u <- senaite_create_lab_user("jdoe", "Jane Doe", "jdoe@example.org",
+                             groups = "Analysts", contact = "jdoe@example.org",
+                             profile = "lab", dry_run = FALSE)
+u$password  # shown once for a new account
+```
+
+Roles come from group membership (`LabManagers`, `Analysts`, `LabClerks`,
+`Verifiers`, `Publishers`, `Clients`, ...). The contact can be a lab or client
+contact. For an existing account the password is left alone (`password = NA`)
+unless `reset_password = TRUE`, which sets a new one via `PATCH @users/<id>`.
+
+## Lookups
+
+```{r}
+dep <- senaite_lookup("department", profile = "lab")
+dep(c("Microbiology"), from = "title", to = "uid")
+```
+
+`senaite_lookup()` downloads an endpoint once and translates between fields.
+`senaite_search()` checks every filter index exists before querying, so a
+misspelled index cannot silently return everything.
+
+## Deactivating
+
+SENAITE setup objects are deactivated rather than deleted (the API cannot delete
+content as `admin`). Use the web interface, or a workflow transition where
+available.

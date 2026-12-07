@@ -1,0 +1,80 @@
+---
+title: "The SENAITE API: what we learned"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{The SENAITE API: what we learned}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = FALSE)
+```
+
+sen8r talks to two APIs on a SENAITE 2.6 instance:
+
+- **senaite.jsonapi** (`@@API/senaite/v1/...`) - SENAITE's own JSON API: `create`,
+  `update/<uid>`, type endpoints, catalogs.
+- **plone.restapi** (`@users`, `@groups`, `@workflow`, `@registry`, `@types`,
+  `@vocabularies`, and `POST`/`PATCH` on folders/objects).
+
+This vignette summarises the durable findings. The full, phase-by-phase developer
+notes (with request/response examples) are in
+`vignettes/articles/senaite-api-notes.Rmd`.
+
+## Write-coverage evidence (Phase 11)
+
+`dev/probe-write-coverage.R` re-runs every write route for each item previously
+called "manual" against a disposable instance. **A from-scratch import is largely
+automatable.** Most "manual" items were fields the registry did not cover, or
+duplicate data on an old test instance - not API limits.
+
+| Item | Route that works | Verdict |
+|---|---|---|
+| Service fields, `ResultOptions`, `Department` | jsonapi create/update on a sen8r-created service | Automatable |
+| Client address | jsonapi JSON or form `PhysicalAddress.<part>:record` | Automatable |
+| Laboratory name/address | restapi `PATCH` | Automatable |
+| Analysis profile analyses | jsonapi JSON update `services=[{uid,hidden}]` | Automatable |
+| Site settings | restapi `PATCH` on `bika_setup`/`setup`/`@registry` | Automatable |
+| Department of add-on-created AST services | none (401, Manager and LabManager) | Blocked |
+| Calculation formulas | jsonapi `setFormula` kwarg bug; restapi validator reads interims from `request.form` | Blocked |
+| Laboratory `Supervisor` | accepted but not saved | Unclear |
+| SampleType matrix / SamplePoint types / template partitions | DX reference dropped or 400 | Unclear |
+| Add-on install, report-template files, schema additions | server-side | Manual / deployment |
+
+## References are the hard part
+
+- jsonapi JSON silently drops Dexterity references; re-send them by **form**
+  (`field=<uid>` for one, repeated `field:list=<uid>` for many).
+- AT record fields (addresses) are dropped by a JSON update; a form
+  `Field.subfield:record` update saves them.
+- restapi multi-valued references must be an **unnamed** list of UID strings (a
+  named list becomes a JSON object and fails).
+- Some DX booleans ignore a restapi `FALSE`; a jsonapi JSON update stores them.
+
+## Other durable quirks
+
+- **DX Float fields reject whole-number JSON** (`5` is an int); sen8r adds the
+  decimal (`5.0`), including inside nested child rows.
+- **AnalysisService** must be created by form (a JSON create leaves an orphan).
+  Its `Keyword` is the natural key and is not updatable.
+- **AnalysisSpec** is named after its `SampleType`; match specs by sample type.
+- **Breakpoints** `microorganism` takes a microorganism **category** title.
+- **ASTPanel** choice lists (`antibiotics`, `microorganisms`) need a form `:list`
+  follow-up.
+- **Workflow** uses plone.restapi `@workflow` GET/POST; submitting all analyses
+  moves a sample to `to_be_verified` itself.
+- **A sample's `modified`** changes on analysis submit, not on result entry.
+- **Passwords** cannot be read back; `PATCH @users/<id>` sets a new one.
+- **Content cannot be deleted** through the API as `admin` (401); remove it in the
+  UI or roll back the instance.
+
+## Reproducing the evidence
+
+```sh
+KEYRING_PASSPHRASE=... Rscript dev/probe-write-coverage.R --profile fresh
+```
+
+It creates `zz-probe-*` objects on a disposable instance and writes
+`dev/spikes/results/write-coverage.csv`. Roll the instance back to its snapshot
+before an acceptance run.

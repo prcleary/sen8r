@@ -6,6 +6,27 @@ template:
 development:
   mode: auto
 
+navbar:
+  structure:
+    left:  [intro, guides, reference, articles, news]
+    right: [github]
+  components:
+    guides:
+      text: Guides
+      menu:
+      - text: Set up a new instance
+        href: articles/setup-from-scratch.html
+      - text: Day-to-day administration
+        href: articles/day-to-day.html
+      - text: Workbook import
+        href: articles/workbook-import.html
+      - text: Extracting data
+        href: articles/extracting-data.html
+      - text: Pipelines and scheduling
+        href: articles/pipelines.html
+      - text: The SENAITE API
+        href: articles/senaite-api.html
+
 reference:
 - title: Connection profiles
   desc: Save and manage instance connections.
@@ -14,6 +35,11 @@ reference:
   - senaite_list_profiles
   - senaite_remove_profile
   - senaite_check_connection
+- title: Type registry
+  desc: The types and fields sen8r can write, generated from the registry.
+  contents:
+  - senaite_types
+  - senaite_fields
 - title: Reading data
   desc: Query the API and catalog, and discover the instance.
   contents:

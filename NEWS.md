@@ -173,3 +173,20 @@ function starts with `senaite_`. See `PLAN.md` for the development plan.
 * The admission date field for the isolate line list is `DateOfHospitalisation`
   (Q6, spelling to be confirmed); `senaite_extract_isolates()` matches it
   case-insensitively.
+
+## Documentation
+
+* New `senaite_types()` and `senaite_fields()` expose the type registry as
+  data.tables (writable types in creation order; every field of a type,
+  including child-table fields and choices), so help pages and vignettes can
+  generate field tables from the code.
+* Six package vignettes: setting up a new instance from scratch, day-to-day
+  administration, workbook import, extracting data for analysis, pipelines and
+  scheduling, and the SENAITE API findings. Their code is not run during
+  `R CMD check` (`eval = FALSE`).
+* Examples added to ~30 exported help pages that had none; `senaite_create()` /
+  `senaite_update()` gain a details section and examples.
+* Phase 11 write-coverage evidence: a from-scratch import is largely
+  automatable; the narrow remaining gaps (add-on AST service edits, calculation
+  formulas, laboratory supervisor, some DX reference fields) are documented in
+  the API-notes vignette.

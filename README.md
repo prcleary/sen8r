@@ -218,10 +218,24 @@ Applying an AST panel to a sample is still a browser step.
 
 ## Documentation
 
-The package website is <https://prcleary.github.io/sen8r/>. Longer notes are in
-the articles, including the developer notes
-(`vignettes/articles/senaite-api-notes.Rmd`) and the refresh scheduling guide
-(`vignettes/articles/scheduling-refresh.Rmd`).
+The package website is <https://prcleary.github.io/sen8r/>. Six guides ship with
+the package (also available offline with `vignette(package = "sen8r")`):
+
+- **Setting up a new instance from scratch** - the blank-instance walkthrough,
+  with every manual step marked.
+- **Day-to-day administration** - creating/updating metadata, users, passwords,
+  profiles and lookups.
+- **Workbook import** (implementers) - template, check, dry run, import, re-run,
+  export and compare.
+- **Extracting data for analysis** - samples, results, patients, decoding, the
+  AST long table and the isolate line list.
+- **Pipelines** - the daily refresh, service accounts, headless keyrings and
+  scheduling (Windows Task Scheduler, cron, systemd).
+- **The SENAITE API: what we learned** - the write-coverage evidence and durable
+  API quirks.
+
+Deep, phase-by-phase developer notes are in
+`vignettes/articles/senaite-api-notes.Rmd`.
 
 ## Getting help
 

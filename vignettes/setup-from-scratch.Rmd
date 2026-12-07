@@ -1,0 +1,132 @@
+---
+title: "Setting up a new SENAITE instance from scratch"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Setting up a new SENAITE instance from scratch}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = FALSE)
+```
+
+This guide takes a **blank** SENAITE 2.6 instance to a working laboratory using
+sen8r. Steps the API cannot do are marked **manual**. The metadata itself lives
+in a workbook; sen8r is agnostic to it (the type registry + workbook drive
+everything).
+
+For the full field reference of every writable type, use `senaite_types()` and
+`senaite_fields(type)`; they are generated from the registry, so they never drift
+from the code.
+
+## 1. Prerequisites (manual)
+
+Install SENAITE and the add-ons you need, and create the Zope admin account.
+This is instance/buildout setup, not something the API does:
+
+- SENAITE 2.6 (core).
+- Add-ons: `senaite.patient`, `senaite.ast`, `senaite.abx`,
+  `senaite.microorganism`, `senaite.diagnosis` (as required).
+- A Zope `admin` account.
+
+Schema additions that are not part of an add-on (for example a `glass_specimen`
+field on sample types) are also server-side steps.
+
+## 2. Connect
+
+```{r}
+library(sen8r)
+senaite_set_profile(
+  profile = "lab",
+  base_url = "https://lims.example.org/senaite",
+  username = "admin"
+)
+senaite_check_connection(profile = "lab")  # version, account, URL
+senaite_addons(profile = "lab")            # which add-ons are installed
+```
+
+For a plain-HTTP instance on a local network add `allow_http = TRUE`; mark a
+disposable instance with `test_instance = TRUE`.
+
+## 3. Fill the workbook
+
+```{r}
+senaite_write_template("setup.xlsx")
+```
+
+The template has a `Settings` sheet, one sheet per metadata type in creation
+order, and the child-table sheets (`ResultOptions`, `SpecRanges`,
+`TemplateServices`, `TemplatePartitions`, `Breakpoints`). Fill the sheets your
+lab needs. Reference columns take a readable value (a manager's email, an
+antibiotic abbreviation) and are resolved to UIDs on import. A bundled example
+(a fictional laboratory) is at `system.file("extdata", "example-setup.xlsx",
+package = "sen8r")`.
+
+The creation order is handled for you: laboratory → contacts → users →
+departments → clients → sample types → services → AMR types → profiles/templates.
+See `senaite_types(writable_only = TRUE)`.
+
+## 4. Check and dry-run
+
+```{r}
+senaite_check_workbook("setup.xlsx")                    # offline; zero rows = ready
+senaite_import_workbook("setup.xlsx", dry_run = TRUE, profile = "lab")  # the plan
+```
+
+The offline check validates required values, unknown columns, duplicate natural
+keys and cross-sheet references without contacting the instance. The dry run
+shows what would be created or changed.
+
+## 5. Import
+
+```{r}
+senaite_import_workbook("setup.xlsx", dry_run = FALSE, profile = "lab")
+```
+
+Objects are created/updated in dependency order and each is read back to verify
+it was saved as sent. Re-running is safe: unchanged rows report `unchanged`, so a
+stopped import resumes where it left off.
+
+## 6. Lab users
+
+```{r}
+u <- senaite_create_lab_user(
+  username = "jdoe", fullname = "Jane Doe", email = "jdoe@example.org",
+  groups = "Analysts", contact = "jdoe@example.org",
+  profile = "lab", dry_run = FALSE
+)
+u$password  # generated once; store it now
+```
+
+A contact can be a lab contact or a client contact (both get a login). For an
+existing account the password is left alone unless `reset_password = TRUE`.
+
+## 7. Manual steps (the API cannot do these)
+
+Set these in the web interface:
+
+- Laboratory and Client **address records** are writable, but the Laboratory
+  **Supervisor** reference is not reliably saved.
+- **Calculations** (a SENAITE `setFormula` bug).
+- An **analysis profile's analyses** are writable by sen8r; the **Department** of
+  the add-on-created AST services is not (see the API-notes vignette).
+- Populated **sample-template partition references**, and the sample-type
+  matrix / sample-point sample-types references.
+- **Report templates** and **dynamic analysis specs** (file uploads).
+- Applying an **AST panel to a sample** uses a browser view.
+
+The write-coverage evidence for each of these is in the API-notes vignette.
+
+## 8. Verify
+
+```{r}
+senaite_export_setup("exported.xlsx", profile = "lab")
+```
+
+The export writes the instance's setup back to the workbook format so you can
+compare or back it up. `complete = TRUE` exports everything available for moving
+to a new instance (all fields, current Settings, lab user accounts).
+
+See also `vignette("workbook-import", package = "sen8r")` for the implementer's
+view, and `dev/e2e-walkthrough.md` for the scripted acceptance run.

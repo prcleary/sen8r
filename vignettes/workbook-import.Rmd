@@ -1,0 +1,82 @@
+---
+title: "Workbook import for implementers"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Workbook import for implementers}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = FALSE)
+```
+
+The workbook engine turns one Excel file into a configured instance. This guide
+is for people implementing or extending an import.
+
+## The pieces
+
+| Function | Purpose |
+|---|---|
+| `senaite_write_template(path)` | Write the blank template (sheets in creation order). |
+| `senaite_read_workbook(path)` | Read every sheet as text, keeping Excel row numbers. |
+| `senaite_check_workbook(wb)` | Offline validation; returns a data.table of issues. |
+| `senaite_import_workbook(wb, dry_run, ...)` | Plan or apply, in dependency order. |
+| `senaite_export_setup(path, complete)` | Read an instance back into the workbook format. |
+
+## Read and check
+
+```{r}
+wb <- senaite_read_workbook("setup.xlsx")
+issues <- senaite_check_workbook(wb)
+issues  # zero rows means ready
+```
+
+Blank cells are read as `""` and rows with no values are dropped, so an untouched
+template passes the check. The check validates required values, unknown columns,
+duplicate natural keys, cross-sheet references and child-table parent keys.
+
+## Plan, then apply
+
+```{r}
+plan <- senaite_import_workbook(wb, dry_run = TRUE, profile = "lab")
+table(plan$sheet, plan$action)
+
+res <- senaite_import_workbook(wb, dry_run = FALSE, profile = "lab",
+                               run_log = "import-log.csv")
+```
+
+Each row gets an action: `create`, `update`, `unchanged`, `blocked` (its add-on is
+absent) or `error`. A live run stops at the first failure; re-running resumes
+because already-written rows report `unchanged`. The run log records each row's
+UID. Generated lab-user passwords are returned on `attr(res, "passwords")`, never
+in the run log.
+
+Use `sheets = c("Departments", "AnalysisServices")` to import a subset, and
+`if_exists = "skip"` or `"error"` to change how existing natural keys are handled.
+
+## Child tables
+
+`ResultOptions`, `SpecRanges`, `TemplateServices`, `TemplatePartitions` and
+`Breakpoints` are separate sheets keyed by the parent's natural key. The engine
+attaches the rows to their parent and writes them as a list of dicts.
+
+## Export and compare
+
+```{r}
+senaite_export_setup("exported.xlsx", profile = "lab")
+```
+
+`complete = TRUE` exports all available fields, the current Settings values and
+the lab user accounts (without passwords), plus a `_meta` provenance sheet. The
+default export is round-trip-safe: re-importing it changes nothing.
+
+A scripted end-to-end run (import → re-run must be all `unchanged` → export and
+compare) is `dev/e2e-build.R`; the fresh-instance walkthrough is
+`dev/e2e-walkthrough.md`.
+
+## What stays manual
+
+See the write-coverage evidence in `vignette("senaite-api", package = "sen8r")`.
+In short: calculations, the laboratory supervisor, editing add-on-created AST
+services, some DX reference fields, report templates and dynamic specs.
