@@ -2,7 +2,7 @@
 % Please edit documentation in R/users.R
 \name{senaite_create_lab_user}
 \alias{senaite_create_lab_user}
-\title{Create a lab user account and link it to a lab contact}
+\title{Create a lab user account and link it to a contact}
 \usage{
 senaite_create_lab_user(
   username,
@@ -10,6 +10,7 @@ senaite_create_lab_user(
   email,
   groups = "LabClerks",
   contact = NULL,
+  reset_password = FALSE,
   profile = senaite_default_profile(),
   dry_run = TRUE
 )
@@ -23,19 +24,24 @@ senaite_create_lab_user(
 
 \item{groups}{Character vector of SENAITE group ids (e.g. \code{"LabClerks"}).}
 
-\item{contact}{Optional lab-contact email to link (sets the contact's
-\code{Username}).}
+\item{contact}{Optional lab-contact or client-contact email (or UID) to
+link; the contact's \code{Username} is set to \code{username}.}
+
+\item{reset_password}{If the account already exists, set its password to a
+newly generated one. By default an existing password is left alone and the
+returned \code{password} is \code{NA} (it cannot be read back).}
 
 \item{profile}{Connection profile.}
 
 \item{dry_run}{If \code{TRUE} (default), return the plan without creating.}
 }
 \value{
-A list with \code{username}, \code{password}, \code{groups} and \code{contact_uid}.
+A list with \code{username}, \code{password}, \code{groups}, \code{contact_uid} and
+\code{created} (\code{TRUE} for a new account, \code{FALSE} for an existing one).
 }
 \description{
 Creates the account with \code{POST @users}, adds it to the given SENAITE groups
-with \code{PATCH @groups}, and (optionally) links a lab contact by setting its
-\code{Username}. A strong initial password is generated and returned once in the
-result; it is never logged.
+with \code{PATCH @groups}, and (optionally) links a lab or client contact by
+setting its \code{Username}. A strong initial password is generated and returned
+once in the result; it is never logged.
 }

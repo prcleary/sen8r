@@ -449,7 +449,8 @@ senaite_import_workbook <- function(wb, sheets = NULL,
           u <- senaite_create_lab_user(values$username, values$fullname, values$email,
                                        groups = groups, contact = contact,
                                        profile = profile, dry_run = dry_run)
-          if (!dry_run && is.list(u) && !is.null(u$password)) {
+          if (!dry_run && is.list(u) && length(u$password) &&
+              !is.na(u$password)) {
             passwords[[u$username]] <- u$password
           }
           list(action = if (dry_run) "plan" else "created", uid = u$username)

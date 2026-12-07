@@ -38,11 +38,16 @@ generate_password <- function(n = 16L) {
 #' @param contact Optional lab-contact or client-contact email (or UID) to
 #'   link; the contact's `Username` is set to `username`.
 #' @param profile Connection profile.
+#' @param reset_password If the account already exists, set its password to a
+#'   newly generated one. By default an existing password is left alone and the
+#'   returned `password` is `NA` (it cannot be read back).
 #' @param dry_run If `TRUE` (default), return the plan without creating.
-#' @returns A list with `username`, `password`, `groups` and `contact_uid`.
+#' @returns A list with `username`, `password`, `groups`, `contact_uid` and
+#'   `created` (`TRUE` for a new account, `FALSE` for an existing one).
 #' @export
 senaite_create_lab_user <- function(username, fullname, email,
                                     groups = "LabClerks", contact = NULL,
+                                    reset_password = FALSE,
                                     profile = senaite_default_profile(),
                                     dry_run = TRUE) {
   for (arg in list(username = username, fullname = fullname, email = email)) {
@@ -61,19 +66,29 @@ senaite_create_lab_user <- function(username, fullname, email,
     contact_uid <- hit$uid
   }
   password <- generate_password()
+  existing <- tryCatch(senaite_request("GET", paste0(auth$base_url, "/@users/", username),
+                                      auth), sen8r_not_found = function(e) NULL, error = function(e) NULL)
   if (dry_run) {
-    return(list(username = username, password = password, groups = groups,
-                contact_uid = contact_uid, dry_run = TRUE))
+    return(list(username = username,
+                password = if (is.null(existing) || reset_password) password else NA_character_,
+                groups = groups, contact_uid = contact_uid,
+                created = is.null(existing), dry_run = TRUE))
   }
 
   # Idempotent: if the account exists, only (re)assign groups and the link.
-  existing <- tryCatch(senaite_request("GET", paste0(auth$base_url, "/@users/", username),
-                                      auth), sen8r_not_found = function(e) NULL, error = function(e) NULL)
   if (is.null(existing)) {
     senaite_request("POST", paste0(auth$base_url, "/@users"), auth,
                     body = list(username = username, fullname = fullname,
                                 email = email, password = password),
                     encoding = "json")
+  } else if (isTRUE(reset_password)) {
+    # PATCH @users/<id> sets the password (Users and Groups permission).
+    senaite_request("PATCH", paste0(auth$base_url, "/@users/", username), auth,
+                    body = list(password = password), encoding = "json")
+  } else {
+    # The existing password cannot be read back, and the generated one was
+    # not applied: do not return it as if it were valid.
+    password <- NA_character_
   }
 
   # Add to each group (grants the group's roles).
@@ -98,5 +113,5 @@ senaite_create_lab_user <- function(username, fullname, email,
   write_cache_clear()
 
   list(username = username, password = password, groups = groups,
-       contact_uid = contact_uid, dry_run = FALSE)
+       contact_uid = contact_uid, created = is.null(existing), dry_run = FALSE)
 }

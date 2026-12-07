@@ -29,3 +29,46 @@ test_that("an unknown contact is reported across both contact types", {
                                        dry_run = TRUE),
                "No lab or client contact matches")
 })
+
+test_that("an existing account's password is not returned as if it were set", {
+  log <- local_fake_senaite(
+    get = function(path, query) collection_response(list()),
+    rest = function(method, url, body, encoding) {
+      if (identical(method, "GET")) return(list(username = "paul"))
+      NULL
+    })
+  r <- senaite_create_lab_user("paul", "Paul", "p@example.org", dry_run = FALSE)
+  expect_false(r$created)
+  expect_true(is.na(r$password))
+  expect_false(any(vapply(log$rest, function(x)
+    identical(x$method, "PATCH") && !is.null(x$body$password), logical(1))))
+})
+
+test_that("reset_password sets a new password on an existing account", {
+  log <- local_fake_senaite(
+    get = function(path, query) collection_response(list()),
+    rest = function(method, url, body, encoding) {
+      if (identical(method, "GET")) return(list(username = "paul"))
+      NULL
+    })
+  r <- senaite_create_lab_user("paul", "Paul", "p@example.org",
+                               reset_password = TRUE, dry_run = FALSE)
+  expect_false(r$created)
+  expect_false(is.na(r$password))
+  patches <- Filter(function(x)
+    identical(x$method, "PATCH") && grepl("/@users/paul$", x$url), log$rest)
+  expect_length(patches, 1L)
+  expect_identical(patches[[1L]]$body$password, r$password)
+})
+
+test_that("a new account returns its generated password", {
+  local_fake_senaite(
+    get = function(path, query) collection_response(list()),
+    rest = function(method, url, body, encoding) {
+      if (identical(method, "GET")) senaite_abort("sen8r_not_found", "no user", 404L)
+      NULL
+    })
+  r <- senaite_create_lab_user("new", "New", "n@example.org", dry_run = FALSE)
+  expect_true(r$created)
+  expect_identical(nchar(r$password), 16L)
+})
