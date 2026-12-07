@@ -4,9 +4,9 @@
 \name{sen8r-package}
 \alias{sen8r}
 \alias{sen8r-package}
-\title{sen8r: Convenient R interface for interacting with the SENAITE LIMS API}
+\title{sen8r: Convenient R Interface for Interacting with the SENAITE LIMS API}
 \description{
-sen8r provides a clean, pipe-friendly and well-documented R interface for working with the SENAITE Laboratory Information Management System (LIMS) REST API. It simplifies authentication, querying, and data extraction so you can focus on analysis instead of HTTP requests.
+A clean, pipe-friendly and well-documented R interface for working with the SENAITE Laboratory Information Management System (LIMS) REST API. It simplifies authentication, querying, and data extraction so you can focus on analysis instead of HTTP requests.
 }
 \seealso{
 Useful links:

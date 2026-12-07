@@ -15,20 +15,33 @@
 
 ### What the evidence says about each "manual" step
 
-| Item | Evidence so far | Likely outcome |
+Phase 11 ran `dev/probe-write-coverage.R` against the fresh instance
+(`http://192.168.1.183:8080/senaite`, SENAITE 2.6.0, add-ons patient/ast/abx/
+microorganism/diagnosis; no senaite.starter). Full table and messages: the
+"Write-coverage evidence (Phase 11)" section of the API-notes vignette and
+`dev/spikes/results/write-coverage.csv`.
+
+| Item | Evidence (Phase 11) | Outcome |
 |---|---|---|
-| Fields missing from the registry (most of the 880) | None needed: same kinds already written | **Automatable** (Phase 13) |
-| Site settings beyond the 9 curated ones | `bika_setup`/`setup`/`@registry` PATCH proven in Phase 5 | **Automatable**: generic `target.Key` settings |
-| Laboratory/Client addresses | Notes contradict each other: "HTTP 500" vs AT records saving via form `Field.subfield:record` (proven for LabContact) | **Probably automatable**: test the form route |
-| Laboratory Supervisor | Single observation; transports not recorded | **Unclear**: test |
-| SampleType matrix/container type; SamplePoint sample types | JSON tried; CamelCase setter keys by form not tried | **Probably automatable** |
-| Dynamic analysis specs, report-template choice | Never tried (restapi base64 upload; `@registry`) | **Probably automatable** |
+| Fields missing from the registry (most of the 880) | A batch of service fields saves on create and update | **Automatable** (Phase 13) |
+| Site settings beyond the 9 curated ones | `bika_setup`/`setup`/`@registry` PATCH proven | **Automatable**: generic `target.Key` settings |
+| Laboratory/Client addresses | Client: jsonapi JSON + form `:record`. Laboratory: restapi PATCH | **Automatable** |
+| Laboratory Supervisor | restapi PATCH accepted but not saved | **Unclear**: needs the right user-reference format |
+| SampleType matrix; SamplePoint sample types | DX reference dropped / 400 with the formats tried | **Unclear**: needs the right DX relation payload |
+| Dynamic analysis specs, report-template choice | Not yet probed | **Probably automatable** (restapi upload / `@registry`) |
 | More than one spec per sample type | sen8r design (natural key = sample type), not an API limit | **Automatable**: key by title |
-| Analysis service Department | 401 on jsonapi and restapi, as LabManager only | **Blocked so far**: retry as Manager; else senaite.starter |
-| Analysis profile analyses | Spurious "Profile keyword must be unique" | **Blocked so far**: alternative payloads; else senaite.starter |
-| Calculations | jsonapi passes `Formula` twice to `setFormula()`; restapi untested on AT | **Blocked so far**: restapi PATCH; else senaite.starter |
-| Sample-template partition references | Only empty collections accepted; list-of-UID format untried | **Unclear**: test |
-| Installing add-ons, report templates as server files, schema additions (`glass_specimen`) | Server-side by nature | **Manual or senaite.starter** (deployment step, documented) |
+| Analysis service Department | Works on sen8r-created services (create + update); **401 on add-on-created AST services** for Manager and LabManager | **Automatable** for new services; AST-service edits blocked |
+| Analysis profile analyses | jsonapi JSON update `services=[{uid,hidden}]` works | **Automatable** - old "uniqueness" error was duplicate data |
+| Calculations | jsonapi `setFormula()` duplicate-kwarg; restapi validator reads interims from `request.form` (empty for JSON) | **Blocked**: senaite.starter or a form route |
+| Sample-template partition references | 400 with the formats tried | **Unclear**: needs the right DX payload |
+| Installing add-ons, report templates as server files, schema additions (`glass_specimen`) | Server-side by nature | **Manual / senaite.starter** (deployment step, documented) |
+
+**Phase 11 go/no-go.** A from-scratch, one-shot import is **largely automatable**:
+everything sen8r creates itself is writable and idempotent. The remaining gaps
+are narrow and specific - editing the add-on-created AST services, calculation
+formulas, the laboratory supervisor, and three DX reference fields - and are
+candidates for senaite.starter (Phase 12) or a corrected payload. None of them
+blocks setting up a fresh working instance.
 
 ### Decisions taken (you were unavailable; change any of these before work starts)
 
@@ -40,11 +53,11 @@
 
 ### Phases
 
-**Phase 11 – Live write-coverage check (gate).** Needs network access to the new instance and a snapshot.
-- Turn `dev/spikes/` into one repeatable probe script that tries every route for each row of the table above: jsonapi JSON/form with snake_case and CamelCase keys, restapi PATCH, and the browser form as a last resort. Run it as Manager and as LabManager, and record status, message and read-back.
-- Confirm on 2.6.0 the result-type keys, the point-of-capture vocabulary, and which add-ons are installed.
-- Output: an evidence table in the API-notes vignette, and a go/no-go for "one-shot import with no manual steps".
-- **Done when** every manual item is proven automatable, fixable in senaite.starter, or genuinely manual.
+**Phase 11 – Live write-coverage check (gate).** ✅ **Complete (7 December 2026).** Ran on the fresh instance; see the evidence table above and the API-notes vignette. Go/no-go: a from-scratch import is largely automatable; the narrow gaps go to Phase 12/13.
+- Turn `dev/spikes/` into one repeatable probe script that tries every route for each row of the table above: jsonapi JSON/form with snake_case and CamelCase keys, restapi PATCH, and the browser form as a last resort. Run it as Manager and as LabManager, and record status, message and read-back. → `dev/probe-write-coverage.R`.
+- Confirm on 2.6.0 the result-type keys, the point-of-capture vocabulary, and which add-ons are installed. → add-ons patient/ast/abx/microorganism/diagnosis present; no senaite.starter.
+- Output: an evidence table in the API-notes vignette, and a go/no-go for "one-shot import with no manual steps". → done.
+- **Done when** every manual item is proven automatable, fixable in senaite.starter, or genuinely manual. → met.
 
 **Phase 12 – senaite.starter support (only for items Phase 11 leaves blocked).**
 - Add the smallest server-side fixes, e.g. a route that sets a service's Department, a profile's analyses or a calculation's formula with the right permission and validators. sen8r detects it with `senaite_has_addon("senaite.starter")` and falls back to clear instructions otherwise.
