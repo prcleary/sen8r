@@ -27,22 +27,27 @@ microorganism/diagnosis; no senaite.starter). Full table and messages: the
 | Fields missing from the registry (most of the 880) | A batch of service fields saves on create and update | **Automatable** (Phase 13) |
 | Site settings beyond the 9 curated ones | `bika_setup`/`setup`/`@registry` PATCH proven | **Automatable**: generic `target.Key` settings |
 | Laboratory/Client addresses | Client: jsonapi JSON + form `:record`. Laboratory: restapi PATCH | **Automatable** |
-| Laboratory Supervisor | restapi PATCH accepted but not saved | **Unclear**: needs the right user-reference format |
-| SampleType matrix; SamplePoint sample types | DX reference dropped / 400 with the formats tried | **Unclear**: needs the right DX relation payload |
+| Laboratory Supervisor | restapi PATCH accepted but not saved | **Manual**: one field on one object (low volume) |
+| SampleType matrix | restapi POST with `process_time` as integer seconds saves it | **Automatable** |
+| SamplePoint sample types | dropped by restapi POST/PATCH and jsonapi form/JSON | **Manual**: optional filtering field (low volume) |
 | Dynamic analysis specs, report-template choice | Not yet probed | **Probably automatable** (restapi upload / `@registry`) |
 | More than one spec per sample type | sen8r design (natural key = sample type), not an API limit | **Automatable**: key by title |
-| Analysis service Department | Works on sen8r-created services (create + update); **401 on add-on-created AST services** for Manager and LabManager | **Automatable** for new services; AST-service edits blocked |
+| Analysis service Department | Works on sen8r-created services (create + update); **401 on add-on-created AST services** for Manager and LabManager | **Automatable** for new services; AST-service edits blocked (8 fixed, rarely edited) |
 | Analysis profile analyses | jsonapi JSON update `services=[{uid,hidden}]` works | **Automatable** - old "uniqueness" error was duplicate data |
-| Calculations | jsonapi `setFormula()` duplicate-kwarg; restapi validator reads interims from `request.form` (empty for JSON) | **Blocked**: senaite.starter or a form route |
-| Sample-template partition references | 400 with the formats tried | **Unclear**: needs the right DX payload |
+| Calculations | jsonapi `setFormula()` duplicate-kwarg; restapi validator reads interims from `request.form` (empty for JSON) | **Blocked**: advanced/optional feature; senaite.starter if needed |
+| Sample-template partition references | restapi create empty, then jsonapi JSON update saves them (spurious 400; recover by re-read) | **Automatable** |
 | Installing add-ons, report templates as server files, schema additions (`glass_specimen`) | Server-side by nature | **Manual / senaite.starter** (deployment step, documented) |
 
-**Phase 11 go/no-go.** A from-scratch, one-shot import is **largely automatable**:
-everything sen8r creates itself is writable and idempotent. The remaining gaps
-are narrow and specific - editing the add-on-created AST services, calculation
-formulas, the laboratory supervisor, and three DX reference fields - and are
-candidates for senaite.starter (Phase 12) or a corrected payload. None of them
-blocks setting up a fresh working instance.
+**Phase 11 go/no-go: a fully automated spreadsheet import is TENABLE.** Every
+high-volume operation is automatable - linking profiles to services, services to
+departments, service fields and result options, sample-type matrix, template
+partitions, addresses and settings. What remains manual is low-volume or
+optional: the laboratory supervisor (one field), sample-point sample-types (an
+optional filter), editing the eight add-on-created AST services (rarely needed),
+and calculations (an advanced feature the AMR workflow does not require). These
+are a short, clearly-marked checklist in the instructions, not a barrier to the
+spreadsheet approach. The focus stays on automation plus excellent documentation
+of the few manual steps.
 
 ### Decisions taken (you were unavailable; change any of these before work starts)
 

@@ -194,13 +194,43 @@ try_route("Calculation (interim formula)", "restapi POST", function() new_uid(re
   list(`@type` = "Calculation", title = paste0(calc_title, "-i"), Formula = "[a] + 1",
        InterimFields = list(list(keyword = "a", title = "a", value = "1"))))), function(uid) TRUE)
 
-# ---- DX reference fields (known hard) ----
+# ---- DX reference fields ----
 mat <- ensure("samplematrix", "setup/samplematrices", "SampleMatrix", pname("matrix"))
 st_title <- pname("sampletype")
-try_route("SampleType matrix", "jsonapi JSON create", function() new_uid(json_create(list(
-  portal_type = "SampleType", parent_path = paste0(site, "/setup/sampletypes"),
-  title = st_title, prefix = paste0("ZP", stamp), min_volume = "5 ml", sample_matrix = mat$uid))),
+# sample_matrix persists via restapi POST when process_time is an integer (seconds).
+try_route("SampleType matrix", "restapi POST", function() new_uid(rest_post("setup/sampletypes",
+  list(`@type` = "SampleType", title = st_title, prefix = paste0("ZP", stamp),
+       min_volume = "5 ml", process_time = 300, sample_matrix = mat$uid))),
   function(uid) { got <- read_field(uid, "sample_matrix"); list(ok = !is.null(got) && length(got) > 0, detail = paste("matrix:", paste(unlist(got), collapse = ","))) })
+
+# SamplePoint sample_types (multi-valued DX ref with a relationship) does not
+# persist via restapi POST/PATCH or jsonapi form/JSON. Optional filtering field.
+st_recs <- senaite_get("sampletype", complete = TRUE, profile = profile, verbose = FALSE)
+st_recs <- Filter(function(x) grepl("^zz-probe", x$title %||% ""), st_recs)
+if (length(st_recs)) {
+  st_uids <- vapply(head(st_recs, 2), function(x) x$uid, character(1))
+  sp <- ensure("samplepoint", "setup/samplepoints", "SamplePoint", pname("point"))
+  try_route("SamplePoint sample_types", "restapi PATCH", function() rest_patch(sp$url, list(sample_types = as.list(st_uids))),
+    function(res) { got <- read_field(sp$uid, "sample_types"); list(ok = length(got %||% list()) > 0, detail = paste("saved:", length(got %||% list()))) })
+
+  # SampleTemplate partitions: create empty via restapi, then jsonapi JSON update.
+  # A spurious 400 may follow, but the rows save (recover by re-reading).
+  ct <- ensure("containertype", "setup/containertypes", "ContainerType", pname("ctype"))
+  sc <- ensure("samplecontainer", "setup/samplecontainers", "SampleContainer", pname("container"),
+               list(containertype = ct$uid, capacity = "10 ml", pre_preserved = FALSE))
+  svcs2 <- senaite_get("analysisservice", complete = TRUE, profile = profile, verbose = FALSE)
+  suid <- Filter(function(x) grepl("^zzprobe", x$Keyword %||% ""), svcs2)[[1]]$uid
+  tmpl <- ensure("sampletemplate", "setup/sampletemplates", "SampleTemplate", pname("template"),
+                 list(auto_partition = FALSE, partitions = list(), services = list()))
+  try_route("Template partitions", "jsonapi JSON update", function() {
+    tryCatch(json_update(tmpl$uid, list(partitions = list(list(part_id = "part-1",
+      sampletype = st_uids[1], container = sc$uid)),
+      services = list(list(uid = suid, part_id = "part-1", hidden = FALSE)))),
+      error = function(e) NULL)  # spurious 400; verify by read-back
+    tmpl$uid
+  }, function(uid) { got <- senaite_get_record(uid, profile = profile)
+    list(ok = length(got$partitions %||% list()) > 0, detail = paste("partitions:", length(got$partitions %||% list()))) })
+}
 
 # ---- results ----
 dir.create(file.path("dev", "spikes", "results"), showWarnings = FALSE, recursive = TRUE)

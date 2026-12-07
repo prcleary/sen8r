@@ -35,12 +35,23 @@ duplicate data on an old test instance - not API limits.
 | Client address | jsonapi JSON or form `PhysicalAddress.<part>:record` | Automatable |
 | Laboratory name/address | restapi `PATCH` | Automatable |
 | Analysis profile analyses | jsonapi JSON update `services=[{uid,hidden}]` | Automatable |
+| SampleType `sample_matrix` | restapi `POST` with `process_time` as integer seconds | Automatable |
+| SampleTemplate partitions + services | restapi create empty, then jsonapi JSON update (spurious 400; rows save) | Automatable |
 | Site settings | restapi `PATCH` on `bika_setup`/`setup`/`@registry` | Automatable |
-| Department of add-on-created AST services | none (401, Manager and LabManager) | Blocked |
-| Calculation formulas | jsonapi `setFormula` kwarg bug; restapi validator reads interims from `request.form` | Blocked |
-| Laboratory `Supervisor` | accepted but not saved | Unclear |
-| SampleType matrix / SamplePoint types / template partitions | DX reference dropped or 400 | Unclear |
+| Department of add-on-created AST services | none (401, Manager and LabManager) | Blocked (8 fixed services, rarely edited) |
+| Calculation formulas | jsonapi `setFormula` kwarg bug; restapi validator reads interims from `request.form` | Blocked (advanced/optional) |
+| Laboratory `Supervisor` | accepted but not saved | Manual (one field) |
+| SamplePoint `sample_types` | dropped by restapi POST/PATCH and jsonapi form/JSON | Manual (optional filter) |
 | Add-on install, report-template files, schema additions | server-side | Manual / deployment |
+
+**Verdict: a fully automated spreadsheet import is tenable.** Every high-volume
+operation - linking profiles to services, services to departments, service
+fields and result options, template partitions, addresses and settings - is
+automatable. What remains manual is low-volume or optional: the laboratory
+supervisor (one field), sample-point sample-types (an optional filter), editing
+the eight add-on-created AST services (rarely needed), and calculations (an
+advanced feature the AMR workflow does not require). These are a short,
+clearly-marked checklist, not a barrier to the spreadsheet approach.
 
 ## References are the hard part
 

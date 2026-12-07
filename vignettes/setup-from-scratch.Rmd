@@ -104,19 +104,21 @@ existing account the password is left alone unless `reset_password = TRUE`.
 
 ## 7. Manual steps (the API cannot do these)
 
-Set these in the web interface:
+Set these in the web interface (all low-volume or optional):
 
-- Laboratory and Client **address records** are writable, but the Laboratory
-  **Supervisor** reference is not reliably saved.
-- **Calculations** (a SENAITE `setFormula` bug).
-- An **analysis profile's analyses** are writable by sen8r; the **Department** of
-  the add-on-created AST services is not (see the API-notes vignette).
-- Populated **sample-template partition references**, and the sample-type
-  matrix / sample-point sample-types references.
+- The Laboratory **Supervisor** reference (one field).
+- **Sample-point sample-types** (an optional filter; a point without it still works).
+- **Calculations** (a SENAITE `setFormula` bug; an advanced feature the AMR
+  workflow does not require).
+- Editing the **Department of the add-on-created AST services** (rarely needed;
+  services sen8r creates are fully writable).
 - **Report templates** and **dynamic analysis specs** (file uploads).
 - Applying an **AST panel to a sample** uses a browser view.
 
-The write-coverage evidence for each of these is in the API-notes vignette.
+Everything else - including linking profiles to services, services to
+departments, service fields and result options, sample-type matrix, template
+partitions, addresses and settings - is automatable. The write-coverage evidence
+for each item is in `vignette("senaite-api", package = "sen8r")`.
 
 ## 8. Verify
 
