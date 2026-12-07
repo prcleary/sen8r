@@ -130,6 +130,23 @@ test_that("the export maps records back to readable workbook values", {
   expect_identical(wb$SpecRanges$sampletype, "Stool")
 })
 
+test_that("the check rejects a result type outside SENAITE's list", {
+  wb <- list(AnalysisServices = data.frame(
+    title = c("A", "B"), keyword = c("a", "b"), category = c("C", "C"),
+    result_type = c("String", "Free text"), .row = 2:3,
+    stringsAsFactors = FALSE))
+  issues <- senaite_check_workbook(wb)
+  bad <- issues[issues$column == "result_type", ]
+  expect_identical(bad$row, 3L)
+  expect_match(bad$issue, "Must be one of: numeric, string")
+})
+
+test_that("a result type is normalised to SENAITE's lowercase key", {
+  f <- field_by_column(senaite_entity("analysisservice"), "result_type")
+  expect_identical(convert_value(f, " Select "), "select")
+  expect_error(convert_value(f, "Free text"), "must be one of")
+})
+
 test_that("the shipped example workbook passes the offline check", {
   path <- system.file("extdata", "example-setup.xlsx", package = "sen8r")
   skip_if(!nzchar(path), "example workbook not installed")
@@ -191,6 +208,51 @@ test_that("a complete export includes settings, users and dropped fields", {
   # A sheet's dropped field is included in a complete export.
   expect_true("departments" %in% names(wb$LabContacts))
   expect_identical(wb$LabContacts$departments, "Microbiology")
+})
+
+test_that("an untouched template reads back empty and plans no changes", {
+  path <- withr::local_tempfile(fileext = ".xlsx")
+  senaite_write_template(path)
+  wb <- senaite_read_workbook(path)
+  # The template's empty first row is not data; blank settings are "".
+  expect_identical(nrow(wb$AnalysisServices), 0L)
+  expect_true(nrow(wb$Settings) > 0L && all(wb$Settings$value == ""))
+  expect_identical(nrow(senaite_check_workbook(wb)), 0L)
+  res <- senaite_import_workbook(wb, sheets = "Settings", dry_run = TRUE)
+  expect_true(all(res$action == "unchanged"))
+})
+
+test_that("rows with no values are dropped but keep later row numbers", {
+  path <- withr::local_tempfile(fileext = ".xlsx")
+  wb <- openxlsx2::wb_workbook()
+  wb$add_worksheet("Settings")
+  wb$add_data("Settings", data.frame(
+    setting = c("self_verification", "", "auto_log_off"),
+    value = c("true", "", ""), stringsAsFactors = FALSE))
+  openxlsx2::wb_save(wb, path)
+
+  df <- senaite_read_workbook(path)$Settings
+  expect_identical(df$setting, c("self_verification", "auto_log_off"))
+  expect_identical(df$value, c("true", ""))
+  expect_identical(df$.row, c(2L, 4L))
+})
+
+test_that("a blank LabUsers group defaults to LabClerks", {
+  log <- local_fake_senaite(
+    rest = function(method, url, body, encoding) {
+      if (identical(method, "GET") && grepl("/@users/", url)) {
+        senaite_abort("sen8r_not_found", "no user", 404L)
+      }
+      NULL
+    })
+  wb <- list(LabUsers = data.frame(
+    username = "newuser", fullname = "New User", email = "new@example.org",
+    groups = NA_character_, contact = NA_character_, .row = 2L,
+    stringsAsFactors = FALSE))
+  res <- senaite_import_workbook(wb, sheets = "LabUsers", dry_run = FALSE)
+  expect_identical(res$action, "created")
+  urls <- vapply(log$rest, function(r) r$url, character(1))
+  expect_true(any(grepl("/@groups/LabClerks$", urls)))
 })
 
 test_that("a workbook import returns generated user passwords once", {

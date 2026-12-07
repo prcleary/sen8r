@@ -41,7 +41,7 @@ senaite_apply_setting <- function(name, value, profile = senaite_default_profile
   map <- senaite_settings_map()
   spec <- map[[name]]
   if (is.null(spec)) stop("Unknown setting '", name, "'.", call. = FALSE)
-  if (is.null(value) || !nzchar(trimws(as.character(value)))) {
+  if (is_blank_value(value)) {
     return(list(action = "unchanged", setting = name))
   }
   v <- convert_value(list(kind = spec$kind, column = name), value)

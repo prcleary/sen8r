@@ -1,4 +1,112 @@
-# sen8r: development plan (second draft)
+# sen8r: development plan
+
+## Tidy-up plan (Phases 11–17), drafted 7 December 2026
+
+**Aim.** Make sen8r able to set up a *working* SENAITE 2.6 instance with as few manual steps as possible. Every manual step that remains must have proven evidence. The package structure, development process and documentation also need tidying: the README goes back to basics, and six vignettes walk users through every function. The history below this section (Phases 0–10) is kept until Phase 14 moves its durable content into the documentation.
+
+### Where things stand
+
+- **Fixed now:**
+  - Blank workbook cells. A blank cell was read as `NA`, so every blank Settings value failed at import. An untouched template also failed the offline check with 76 issues on 47 sheets, and a blank LabUsers group or contact failed too. `senaite_read_workbook()` now reads blank cells as `""` and drops rows with no values. `senaite_apply_setting()` and the LabUsers path are NA-safe.
+  - Result types. Analysis-service `result_type` is now checked against SENAITE's lowercase keys (`numeric`, `string`, `text`, `select`, `multiselect`, `multiselect_duplicates`, `multichoice`, `date`, `datetime`). Values are normalised on import and invalid ones are reported by `senaite_check_workbook()`. The example lab and its workbook are corrected.
+  - Field specs take an optional `choices` list for this.
+- **The new instance** (`http://192.168.1.183:8080/senaite`, SENAITE 2.6.0) could not be reached from the development sandbox (network permission pending). So nothing below has been verified on it yet; Phase 11 does that first.
+- **The "hundreds of manual steps" were mostly not API limits.** Of the 880 values the legacy AIMS-AJK conversion could not import, about 850 are fields the registry simply does not cover (service precision, sort keys, methods, units, prices, verification settings, sample-type matrices, containers and retention, profile prices, method IDs, and 50 site settings). They use field kinds that sen8r already writes elsewhere.
+
+### What the evidence says about each "manual" step
+
+| Item | Evidence so far | Likely outcome |
+|---|---|---|
+| Fields missing from the registry (most of the 880) | None needed: same kinds already written | **Automatable** (Phase 13) |
+| Site settings beyond the 9 curated ones | `bika_setup`/`setup`/`@registry` PATCH proven in Phase 5 | **Automatable**: generic `target.Key` settings |
+| Laboratory/Client addresses | Notes contradict each other: "HTTP 500" vs AT records saving via form `Field.subfield:record` (proven for LabContact) | **Probably automatable**: test the form route |
+| Laboratory Supervisor | Single observation; transports not recorded | **Unclear**: test |
+| SampleType matrix/container type; SamplePoint sample types | JSON tried; CamelCase setter keys by form not tried | **Probably automatable** |
+| Dynamic analysis specs, report-template choice | Never tried (restapi base64 upload; `@registry`) | **Probably automatable** |
+| More than one spec per sample type | sen8r design (natural key = sample type), not an API limit | **Automatable**: key by title |
+| Analysis service Department | 401 on jsonapi and restapi, as LabManager only | **Blocked so far**: retry as Manager; else senaite.starter |
+| Analysis profile analyses | Spurious "Profile keyword must be unique" | **Blocked so far**: alternative payloads; else senaite.starter |
+| Calculations | jsonapi passes `Formula` twice to `setFormula()`; restapi untested on AT | **Blocked so far**: restapi PATCH; else senaite.starter |
+| Sample-template partition references | Only empty collections accepted; list-of-UID format untried | **Unclear**: test |
+| Installing add-ons, report templates as server files, schema additions (`glass_specimen`) | Server-side by nature | **Manual or senaite.starter** (deployment step, documented) |
+
+### Decisions taken (you were unavailable; change any of these before work starts)
+
+1. **Fallback route.** Where both JSON APIs fail, fix it server-side in **senaite.starter** (a small adapter or `@@API` route, version-guarded and detected by sen8r). Scripted web-form posts are a stopgap only.
+2. **Probe objects.** Phase 11 may create clearly named `zz-probe-*` objects on the new instance. Take a snapshot first and roll back before the from-scratch acceptance run (Phase 17).
+3. **Legacy converter.** The AIMS-AJK export converter becomes an exported function, `senaite_convert_legacy_export()`.
+4. **Documentation format.** Real package vignettes (available offline with `vignette()`) whose code is not run during `R CMD check`, also published on the pkgdown site.
+5. **Legacy creators.** `senaite_create_lab_contact()` and `senaite_create_department()` are removed; `senaite_create()` covers both (no shims).
+
+### Phases
+
+**Phase 11 – Live write-coverage check (gate).** Needs network access to the new instance and a snapshot.
+- Turn `dev/spikes/` into one repeatable probe script that tries every route for each row of the table above: jsonapi JSON/form with snake_case and CamelCase keys, restapi PATCH, and the browser form as a last resort. Run it as Manager and as LabManager, and record status, message and read-back.
+- Confirm on 2.6.0 the result-type keys, the point-of-capture vocabulary, and which add-ons are installed.
+- Output: an evidence table in the API-notes vignette, and a go/no-go for "one-shot import with no manual steps".
+- **Done when** every manual item is proven automatable, fixable in senaite.starter, or genuinely manual.
+
+**Phase 12 – senaite.starter support (only for items Phase 11 leaves blocked).**
+- Add the smallest server-side fixes, e.g. a route that sets a service's Department, a profile's analyses or a calculation's formula with the right permission and validators. sen8r detects it with `senaite_has_addon("senaite.starter")` and falls back to clear instructions otherwise.
+- Also document the purely server-side steps (add-ons, report-template files, schema additions such as `glass_specimen`) as deployment steps.
+
+**Phase 13 – Registry and engine completion.**
+- Cover every field needed for a working instance, including all service fields, calculations with interim fields, sample-type, profile and template references, and dynamic specs.
+- Add `choices` for every fixed vocabulary.
+- Make the Settings sheet accept any `bika_setup`/`setup`/`@registry` key.
+- Key AnalysisSpecs by title.
+- New or exported functions:
+  - `senaite_types()` and `senaite_fields(type)`: the type-registry reference as data.tables.
+  - `senaite_deactivate()`/`senaite_activate()`.
+  - `senaite_set_password()`.
+  - `senaite_compare_workbooks()` (from `dev/e2e-build.R`).
+  - `senaite_convert_legacy_export()` (from the AIMS-AJK conversion).
+  - An example-workbook writer (from `dev/example-lab.R`).
+- Remove the two legacy creators.
+
+**Phase 14 – Structure and process.**
+- One R file per topic (a `utils.R` for `%||%` and `is_blank_value()`).
+- Delete the obsolete `data-raw/generate-endpoint-wrappers.R`.
+- `dev/` keeps only developer tools: the probe script, fixture capture and the e2e runner (with no `/tmp/opencode` defaults). Its knowledge moves to the vignettes.
+- Replace the private IP in the `senaite_set_profile()` example.
+- Condense NEWS.
+- Reduce PLAN.md to a short roadmap, with the Phase 0–10 history and decisions moved to NEWS and the API-notes vignette.
+- Add a CONTRIBUTING guide: tests, live tests via `SEN8R_TEST_PROFILE`, the e2e run, regenerating getters and examples, and releases.
+- Keep CI green with `R CMD check` plus a manually triggered live-test workflow.
+
+**Phase 15 – Help files.**
+- Today 31 of the 38 help pages for exported functions have no examples, and `senaite_create` has none.
+- Every exported function gets:
+  - a description and details;
+  - every argument documented;
+  - `@returns`;
+  - runnable examples guarded with `@examplesIf` for a configured profile.
+- `senaite_create()`/`senaite_update()` get one example per writable type, in creation order and showing every field. They also get a field table generated from the registry, so the help never drifts from the code.
+- The 67 getters get one family page with examples.
+
+**Phase 16 – README and vignettes.**
+- The README covers installation, a profile, a five-minute read example, and links to the guides.
+- Six vignettes:
+  1. **Setting up a new instance from scratch** – creation order, a full type-registry reference generated from `senaite_fields()`, and every function with all its arguments. Each remaining manual step has numbered web-UI instructions (menu path, fields, screenshots from the new instance).
+  2. **Day-to-day administration** – adding or updating metadata, deactivating, users, groups and passwords, profiles, lookups.
+  3. **Workbook import** (implementers) – template, offline check, dry run, import, re-run, export and compare, legacy conversion. Written as "everything in one go" only if Phase 11/12 removes the manual steps; otherwise as a collation tool with the manual steps listed.
+  4. **Extracting data for analysis** (analysts) – samples, results, patients, decoding, AST long table, isolate line list.
+  5. **Pipelines** (data engineers) – service accounts, headless keyrings, `senaite_refresh()`, incremental extracts, scheduling, logging and failure handling (absorbs the scheduling article).
+  6. **The SENAITE API: what we learned** (data engineers) – the API notes reorganised by topic, with the Phase 11 evidence table, request formats and the contradictions above resolved.
+
+**Phase 17 – Acceptance.**
+- Roll the instance back to its snapshot and follow vignette 1 exactly, then vignette 3 on a second rollback.
+- Re-run the import (it must report everything unchanged), then export and compare.
+- Run `R CMD check` and the full test suite, and have a reader review the docs.
+
+### Open questions (please answer before Phase 11)
+
+- Can the sandbox be allowed to reach `192.168.1.183`, and is there a snapshot of the fresh instance?
+- Which add-ons are installed on it (senaite.patient, .ast, .abx, .microorganism, .diagnosis, .starter)?
+- Are there other older SENAITE instances to migrate? This decides how general `senaite_convert_legacy_export()` should be.
+- Is senaite.starter deployed on the new instance, and may we add API routes to it?
+
+## Plan of record before the tidy-up (Phases 0–10)
 
 Redrafted 1 December 2026 to reflect your decisions on the first draft. It is based on:
 

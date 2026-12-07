@@ -1,6 +1,8 @@
 test_that("a blank setting is a no-op", {
-  r <- senaite_apply_setting("self_verification", "", dry_run = TRUE)
-  expect_identical(r$action, "unchanged")
+  for (v in list("", "  ", NA, NA_character_, NULL)) {
+    r <- senaite_apply_setting("self_verification", v, dry_run = TRUE)
+    expect_identical(r$action, "unchanged")
+  }
 })
 
 test_that("a dry run plans the converted value", {

@@ -143,12 +143,13 @@ senaite_registry_entry <- function(type) {
 field <- function(column, write, read = NULL, kind = "text", required = FALSE,
                   updatable = TRUE, to = NULL, match = NULL, help = "",
                   transient = FALSE, child_sheet = NULL, child_key = NULL,
-                  child_fields = NULL, via_form = FALSE, via_json = FALSE) {
+                  child_fields = NULL, via_form = FALSE, via_json = FALSE,
+                  choices = NULL) {
   list(column = column, write = write, read = read %||% write, kind = kind,
        required = required, updatable = updatable, to = to, match = match,
        help = help, transient = transient, child_sheet = child_sheet,
        child_key = child_key, child_fields = child_fields, via_form = via_form,
-       via_json = via_json)
+       via_json = via_json, choices = choices)
 }
 
 # Write metadata + field specs per entity, keyed by type. `folder` is relative
@@ -466,7 +467,10 @@ senaite_write_specs <- function() {
         field("point_of_capture", "PointOfCapture", kind = "choice",
               help = "lab or ast"),
         field("result_type", "ResultType", kind = "choice",
-              help = "String, Numeric, ..."),
+              choices = c("numeric", "string", "text", "select", "multiselect",
+                          "multiselect_duplicates", "multichoice", "date",
+                          "datetime"),
+              help = "numeric, string, text, select, multiselect, ..."),
         field("unit", "Unit", kind = "text"),
         field("result_options", "ResultOptions", kind = "child",
               child_sheet = "ResultOptions", child_key = "service",

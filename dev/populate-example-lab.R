@@ -250,7 +250,7 @@ if (is.null(micro_cat_uid)) {
 }
 
 # Analysis services: FORM only (JSON create leaves orphans). Lowercase title.
-ensure_service <- function(title, keyword, result_type = "String", result_options = NULL) {
+ensure_service <- function(title, keyword, result_type = "string", result_options = NULL) {
   existing <- find_by("analysisservice", "Keyword", keyword)
   if (!is.null(existing)) { note("service", title, "exists"); return(existing$uid) }
   fields <- list(title = title, Keyword = keyword, Category = micro_cat_uid,
@@ -271,10 +271,10 @@ ensure_service <- function(title, keyword, result_type = "String", result_option
        if (is.null(uid)) substr(trimws(res$text), 1, 100) else keyword)
   uid
 }
-blood_uid <- ensure_service("Blood culture", "blood_culture", "String")
-urine_uid <- ensure_service("Urine culture", "urine_culture", "String")
-gram_uid  <- ensure_service("Gram stain", "gram_stain", "String")
-count_uid <- ensure_service("Colony count", "colony_count", "String")
+blood_uid <- ensure_service("Blood culture", "blood_culture", "string")
+urine_uid <- ensure_service("Urine culture", "urine_culture", "string")
+gram_uid  <- ensure_service("Gram stain", "gram_stain", "string")
+count_uid <- ensure_service("Colony count", "colony_count", "numeric")
 ident_uid <- uid_by_title("analysisservice", "Microorganism identification")
 
 # Sample types (DX; @types unavailable, JSON snake_case works).

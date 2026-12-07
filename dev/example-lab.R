@@ -147,13 +147,13 @@ example_lab_workbook <- function() {
     AnalysisServices = example_fill("AnalysisServices", list(
       list(title = "Blood culture", keyword = "blood_culture",
            category = "Microbiology", department = "Microbiology",
-           point_of_capture = "lab", result_type = "String"),
+           point_of_capture = "lab", result_type = "select"),
       list(title = "Gram stain", keyword = "gram_stain",
            category = "Microbiology", department = "Microbiology",
-           point_of_capture = "lab", result_type = "String"),
+           point_of_capture = "lab", result_type = "select"),
       list(title = "Colony count", keyword = "colony_count",
            category = "Microbiology", department = "Microbiology",
-           point_of_capture = "lab", result_type = "Numeric"),
+           point_of_capture = "lab", result_type = "numeric"),
       # The AST category's department is set above; the Department field on
       # this service is not writable by the API (see the developer article).
       list(title = "Microorganism identification",

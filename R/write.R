@@ -70,7 +70,18 @@ same_text <- function(a, b) {
 convert_value <- function(field, value) {
   switch(field$kind,
     text = trimws(as.character(value)),
-    choice = trimws(as.character(value)),
+    choice = {
+      v <- trimws(as.character(value))
+      if (!is.null(field$choices)) {
+        hit <- match(tolower(v), tolower(field$choices))
+        if (is.na(hit)) {
+          stop("Field '", field$column, "' must be one of: ",
+               paste(field$choices, collapse = ", "), ".", call. = FALSE)
+        }
+        v <- field$choices[[hit]]
+      }
+      v
+    },
     date = trimws(as.character(value)),
     boolean = {
       v <- tolower(trimws(as.character(value)))

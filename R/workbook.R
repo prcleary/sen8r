@@ -59,6 +59,12 @@ workbook_sheets <- function() {
   )
 }
 
+# A cell or argument with no value: NULL, empty, NA or only whitespace.
+is_blank_value <- function(x) {
+  is.null(x) || !length(x) ||
+    (length(x) == 1L && (is.na(x) || !nzchar(trimws(as.character(x)))))
+}
+
 address_part_names <- function(prefix) {
   paste(prefix, c("address", "city", "district", "state", "zip", "country"), sep = "_")
 }
@@ -216,7 +222,9 @@ senaite_write_template <- function(path) {
 #'
 #' @param path Path to the .xlsx workbook.
 #' @returns A named list of data.frames (one per metadata sheet), each with a
-#'   `.row` column giving the Excel row number. README and _meta are skipped.
+#'   `.row` column giving the Excel row number. A blank cell is an empty
+#'   string, and a row with no value in any cell is dropped. README and _meta
+#'   are skipped.
 #' @export
 senaite_read_workbook <- function(path) {
   wb <- openxlsx2::wb_load(path)
@@ -224,9 +232,18 @@ senaite_read_workbook <- function(path) {
   for (sn in wb$sheet_names) {
     if (sn %in% c("README", "_meta")) next
     df <- openxlsx2::read_xlsx(path, sheet = sn, detect_dates = FALSE)
-    df <- as.data.frame(lapply(df, function(x) trimws(as.character(x))),
-                        stringsAsFactors = FALSE)
+    # A blank cell is read as NA; keep it as empty text ("no value").
+    df <- as.data.frame(lapply(df, function(x) {
+      x <- trimws(as.character(x))
+      x[is.na(x)] <- ""
+      x
+    }), stringsAsFactors = FALSE)
     df$.row <- seq_len(nrow(df)) + 1L
+    # A row with no value in any cell (the template's empty first row, or a
+    # gap between blocks of rows) is not data.
+    cells <- df[, setdiff(names(df), ".row"), drop = FALSE]
+    if (ncol(cells)) df <- df[rowSums(cells != "") > 0L, , drop = FALSE]
+    rownames(df) <- NULL
     out[[sn]] <- df
   }
   out
@@ -292,6 +309,14 @@ senaite_check_workbook <- function(wb) {
         k <- df[[key]]
         dups <- duplicated(k) & !blank(k)
         for (i in which(dups)) add(sn, df$.row[i], key, "Duplicate natural key")
+      }
+      # Values outside a field's fixed list of choices.
+      for (f in entity$fields) {
+        if (is.null(f$choices) || !(f$column %in% names(df))) next
+        v <- df[[f$column]]
+        bad <- !blank(v) & !(tolower(trimws(v)) %in% tolower(f$choices))
+        for (i in which(bad)) add(sn, df$.row[i], f$column, paste0(
+          "Must be one of: ", paste(f$choices, collapse = ", ")))
       }
     }
   }
@@ -444,8 +469,10 @@ senaite_import_workbook <- function(wb, sheets = NULL,
       }
       res <- tryCatch({
         if (identical(spec$mode, "user")) {
-          groups <- trimws(strsplit(values$groups %||% "LabClerks", ";", fixed = TRUE)[[1L]])
-          contact <- if (nzchar(trimws(values$contact %||% ""))) values$contact else NULL
+          groups <- if (is_blank_value(values$groups)) "LabClerks" else
+            trimws(strsplit(values$groups, ";", fixed = TRUE)[[1L]])
+          groups <- groups[nzchar(groups)]
+          contact <- if (is_blank_value(values$contact)) NULL else values$contact
           u <- senaite_create_lab_user(values$username, values$fullname, values$email,
                                        groups = groups, contact = contact,
                                        profile = profile, dry_run = dry_run)

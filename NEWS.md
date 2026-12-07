@@ -1,3 +1,15 @@
+# sen8r 0.1.0.9000 (development version)
+
+## Bug fixes
+
+* `senaite_read_workbook()` reads a blank cell as `""` and drops rows with no
+  values. Previously a blank cell was `NA`, so every blank Settings value
+  failed the import, an untouched template failed `senaite_check_workbook()`,
+  and a blank LabUsers group or contact failed.
+* An analysis service's `result_type` must be one of SENAITE's keys
+  (`numeric`, `string`, `text`, `select`, `multiselect`, ...). Case is
+  normalised on import, and `senaite_check_workbook()` reports other values.
+
 # sen8r 0.1.0
 
 sen8r is in early development and is tested with SENAITE 2.6. Every exported
