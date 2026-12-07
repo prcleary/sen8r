@@ -109,11 +109,15 @@ example_lab_workbook <- function() {
     SampleMatrices = example_fill("SampleMatrices", list(
       list(title = "Whole blood", description = "EDTA whole blood"),
       list(title = "Urine", description = "Midstream urine"),
-      list(title = "Sputum", description = "Expectorated sputum")
+      list(title = "Sputum", description = "Expectorated sputum"),
+      list(title = "Stool", description = "Faecal sample"),
+      list(title = "Swab", description = "Wound / surface swab")
     )),
     SampleTypes = example_fill("SampleTypes", list(
-      list(title = "Stool", prefix = "STL", min_volume = "5 ml", hazardous = "FALSE"),
-      list(title = "Wound swab", prefix = "WND", min_volume = "1 ml", hazardous = "FALSE")
+      list(title = "Stool", prefix = "STL", min_volume = "5 ml", hazardous = "FALSE",
+           sample_matrix = "Stool"),
+      list(title = "Wound swab", prefix = "WND", min_volume = "1 ml", hazardous = "FALSE",
+           sample_matrix = "Swab")
     )),
     SamplePoints = example_fill("SamplePoints", list(
       list(title = "Emergency department", composite = "FALSE"),
@@ -288,7 +292,8 @@ example_lab_workbook <- function() {
            part_id = "1", hidden = "FALSE")
     )),
     TemplatePartitions = example_child("TemplatePartitions", list(
-      list(template = "Example Stool template", part_id = "1")
+      list(template = "Example Stool template", part_id = "1",
+           sampletype = "Stool", container = "Urine 50 mL", preservation = "None")
     )),
     Breakpoints = example_child("Breakpoints", list(
       list(table = "Example CLSI Enterobacterales", antibiotic = "AMP",

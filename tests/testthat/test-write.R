@@ -259,3 +259,31 @@ test_that("an unknown or unwritable type gets a helpful error", {
                "Did you mean 'client_contacts'")
   expect_error(senaite_create("samples", list()), "has no write support")
 })
+
+test_that("a via_restapi field is set by a restapi PATCH follow-up", {
+  log <- local_fake_senaite(rest = function(method, url, body, encoding) NULL)
+  entity <- senaite_entity("sampletype")
+  send_write(entity, fake_auth(), list(sample_matrix = "m1"),
+             existing = list(uid = "st1",
+                             url = "https://lims.example.org/senaite/setup/sampletypes/st1"),
+             parent_path = "/senaite/setup/sampletypes")
+  # Only the restapi PATCH carries sample_matrix; the jsonapi update does not.
+  expect_identical(log$rest[[1]]$method, "PATCH")
+  expect_identical(log$rest[[1]]$body$sample_matrix, "m1")
+  expect_length(log$post, 0L)
+})
+
+test_that("a spurious grid validation 400 does not fail the write", {
+  local_fake_senaite(
+    rest = function(method, url, body, encoding) list(UID = "t1"),
+    post = function(path, body, encoding)
+      senaite_abort("sen8r_http_error", "spurious validation", 400L))
+  entity <- senaite_entity("sampletemplate")
+  # The partitions grid saves but returns a 400; the write still returns the UID
+  # (read-back verification in write_entity is the backstop).
+  uid <- send_write(entity, fake_auth(),
+                    list(partitions = list(list(part_id = "1"))),
+                    existing = NULL,
+                    parent_path = "/senaite/setup/sampletemplates")
+  expect_identical(uid, "t1")
+})

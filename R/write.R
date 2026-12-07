@@ -348,9 +348,16 @@ send_write <- function(entity, auth, payload, existing, parent_path = NULL) {
                           vapply(entity$fields, function(f) f$write, character(1)))
   via_json_of <- setNames(vapply(entity$fields, function(f) isTRUE(f$via_json), logical(1)),
                           vapply(entity$fields, function(f) f$write, character(1)))
+  via_restapi_of <- setNames(vapply(entity$fields, function(f) isTRUE(f$via_restapi), logical(1)),
+                             vapply(entity$fields, function(f) f$write, character(1)))
   keys_in <- function(kinds) intersect(names(payload),
     names(kind_of)[kind_of %in% kinds])
-  ref_keys <- keys_in(c("ref", "refs"))
+  # Fields flagged via_restapi (e.g. SampleType sample_matrix, a DX reference
+  # that only restapi persists) are set by a restapi PATCH follow-up, not in the
+  # main write.
+  restapi_keys <- names(payload)[via_restapi_of[names(payload)]]
+  restapi_values <- payload[restapi_keys]
+  ref_keys <- setdiff(keys_in(c("ref", "refs")), restapi_keys)
   grid_keys <- keys_in(c("child", "refgrid"))
   record_keys <- keys_in(c("address"))
   json_keys <- names(payload)[via_json_of[names(payload)]]
@@ -363,7 +370,7 @@ send_write <- function(entity, auth, payload, existing, parent_path = NULL) {
   form_ref_keys <- ref_keys[via_form_of[ref_keys]]
   if (identical(entity$framework, "AT")) form_ref_keys <- ref_keys
   body_ref_keys <- setdiff(ref_keys, ref_keys[via_form_of[ref_keys]])
-  plain_keys <- setdiff(names(payload), c(ref_keys, grid_keys, record_keys, json_keys))
+  plain_keys <- setdiff(names(payload), c(ref_keys, grid_keys, record_keys, json_keys, restapi_keys))
   form_refs <- payload[form_ref_keys]
   body_refs <- payload[body_ref_keys]
   grids <- payload[grid_keys]
@@ -399,7 +406,11 @@ send_write <- function(entity, auth, payload, existing, parent_path = NULL) {
   }
   set_grids <- function(uid) {
     if (!length(grids)) return(invisible(NULL))
-    senaite_post_json(paste0("update/", uid), auth, grids, encoding = "json")
+    # Some grids (SampleTemplate partitions/services) save but then return a
+    # spurious validation 400. Do not trust the status: the read-back
+    # verification in write_entity() is the backstop.
+    tryCatch(senaite_post_json(paste0("update/", uid), auth, grids, encoding = "json"),
+             error = function(e) invisible(NULL))
   }
   # AT record fields (addresses) are dropped by a JSON update; a form
   # `Field.subfield:record` update saves them.
@@ -419,6 +430,13 @@ send_write <- function(entity, auth, payload, existing, parent_path = NULL) {
   set_json_values <- function(uid) {
     if (!length(json_values)) return(invisible(NULL))
     senaite_post_json(paste0("update/", uid), auth, json_values, encoding = "json")
+  }
+  # Fields that only restapi persists (e.g. the SampleType sample_matrix DX
+  # reference) are set by a restapi PATCH after the main write.
+  set_restapi_values <- function(uid) {
+    if (!length(restapi_values)) return(invisible(NULL))
+    url <- existing$url %||% senaite_get_json(uid, auth, list(complete = "yes"))$url
+    senaite_request("PATCH", url, auth, body = restapi_values, encoding = "json")
   }
   # restapi expects a multi-valued reference as a plain list of UID strings;
   # a named list becomes a JSON object ("unhashable type: 'dict'").
@@ -451,7 +469,7 @@ send_write <- function(entity, auth, payload, existing, parent_path = NULL) {
       res <- senaite_request("POST", paste0(auth$base_url, "/", entity$folder),
                              auth, body = body, encoding = "json")
       uid <- res$UID %||% res$uid
-      if (!is.null(uid)) { set_grids(uid); set_form_refs(uid); set_records(uid); set_json_values(uid) }
+      if (!is.null(uid)) { set_grids(uid); set_form_refs(uid); set_records(uid); set_json_values(uid); set_restapi_values(uid) }
       return(uid)
     }
     if (identical(entity$write_method, "form")) {
@@ -461,7 +479,7 @@ send_write <- function(entity, auth, payload, existing, parent_path = NULL) {
                 plain, body_refs)
       res <- senaite_post_json("create", auth, body, encoding = "form")
       uid <- new_uid(res)
-      if (!is.null(uid)) { set_grids(uid); set_form_refs(uid); set_records(uid); set_json_values(uid) }
+      if (!is.null(uid)) { set_grids(uid); set_form_refs(uid); set_records(uid); set_json_values(uid); set_restapi_values(uid) }
       return(uid)
     }
     # jsonapi: AT references save in the JSON body; DX references are dropped and
@@ -470,7 +488,7 @@ send_write <- function(entity, auth, payload, existing, parent_path = NULL) {
               plain, grids, body_refs)
     res <- senaite_post_json("create", auth, body, encoding = "json")
     uid <- new_uid(res)
-    if (!is.null(uid)) { set_body_refs(uid); set_form_refs(uid); set_records(uid); set_json_values(uid) }
+    if (!is.null(uid)) { set_body_refs(uid); set_form_refs(uid); set_records(uid); set_json_values(uid); set_restapi_values(uid) }
     return(uid)
   }
 
@@ -479,14 +497,14 @@ send_write <- function(entity, auth, payload, existing, parent_path = NULL) {
     url <- existing$url %||% paste0(auth$base_url, "/", entity$folder, "/", existing$id)
     body <- c(plain, body_ref_values())
     if (length(body)) senaite_request("PATCH", url, auth, body = body, encoding = "json")
-    set_grids(uid); set_form_refs(uid); set_records(uid); set_json_values(uid)
+    set_grids(uid); set_form_refs(uid); set_records(uid); set_json_values(uid); set_restapi_values(uid)
     return(uid)
   }
   if (length(plain) || length(grids) || length(body_refs)) {
     senaite_post_json(paste0("update/", uid), auth,
                       c(plain, grids, body_refs), encoding = "json")
   }
-  set_body_refs(uid); set_form_refs(uid); set_records(uid); set_json_values(uid)
+  set_body_refs(uid); set_form_refs(uid); set_records(uid); set_json_values(uid); set_restapi_values(uid)
   uid
 }
 

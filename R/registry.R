@@ -144,12 +144,12 @@ field <- function(column, write, read = NULL, kind = "text", required = FALSE,
                   updatable = TRUE, to = NULL, match = NULL, help = "",
                   transient = FALSE, child_sheet = NULL, child_key = NULL,
                   child_fields = NULL, via_form = FALSE, via_json = FALSE,
-                  choices = NULL) {
+                  via_restapi = FALSE, choices = NULL) {
   list(column = column, write = write, read = read %||% write, kind = kind,
        required = required, updatable = updatable, to = to, match = match,
        help = help, transient = transient, child_sheet = child_sheet,
        child_key = child_key, child_fields = child_fields, via_form = via_form,
-       via_json = via_json, choices = choices)
+       via_json = via_json, via_restapi = via_restapi, choices = choices)
 }
 
 # Write metadata + field specs per entity, keyed by type. `folder` is relative
@@ -294,10 +294,10 @@ senaite_write_specs <- function() {
         field("prefix", "prefix", kind = "text", required = TRUE,
               updatable = FALSE, help = "Unique sample-type prefix (natural key)"),
         field("min_volume", "min_volume", kind = "text", required = TRUE),
-        field("hazardous", "hazardous", kind = "boolean")
-        # sample_matrix: a DX reference that neither JSON nor restapi saves
-        # cleanly (JSON skips it; restapi fails on a Duration default). Set it
-        # in the web UI.
+        field("hazardous", "hazardous", kind = "boolean"),
+        field("sample_matrix", "sample_matrix", kind = "ref",
+              to = "samplematrix", match = "title", via_restapi = TRUE,
+              help = "Sample matrix title; set via restapi (a DX reference)")
       )
     ),
     samplepoint = list(
@@ -516,7 +516,7 @@ senaite_write_specs <- function() {
     sampletemplate = list(
       sheet = "SampleTemplates", folder = "setup/sampletemplates",
       framework = "DX", key = "title", depends_on = "analysisservice",
-      write_method = "jsonapi", singleton = FALSE,
+      write_method = "restapi", singleton = FALSE,
       fields = list(
         field("title", "title", kind = "text", required = TRUE),
         field("description", "description", kind = "text"),
