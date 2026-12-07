@@ -11,7 +11,10 @@ vignette: >
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = FALSE)
 ```
 
-Adding or updating metadata, managing users and passwords, and looking things up.
+The initial import is rarely the end of the story. This guide covers the
+everyday tasks: adding or changing metadata, managing users and passwords, and
+looking things up. Every write is verified by reading the object back, and
+re-running with the same values reports `unchanged`.
 
 ## Profiles
 
@@ -20,75 +23,156 @@ library(sen8r)
 senaite_set_profile("lab", base_url = "https://lims.example.org/senaite",
                     username = "admin")
 senaite_list_profiles()
-senaite_check_connection(profile = "lab")
+senaite_check_connection(profile = "lab")   # version, account, URL
 senaite_remove_profile("old-lab")
 ```
 
 The default profile resolves from option `sen8r.profile`, then `SEN8R_PROFILE`,
 then `"default"`. A plain-HTTP URL needs `allow_http = TRUE`; redirects are
-refused.
+refused. Mark a disposable instance with `test_instance = TRUE`.
 
-## Create or update one object
-
-`senaite_create()` is driven by the type registry. It resolves readable
-references to UIDs, matches an existing object by its natural key, then creates
-or updates and reads the result back to verify. It never retries a POST.
+## Find out what you can write
 
 ```{r}
-# Plan first (dry_run = TRUE is the default).
-senaite_create("department", list(title = "Microbiology", department_id = "MICRO",
-                                  manager = "alice@example.org"), profile = "lab")
-# Then write.
-senaite_create("department", list(title = "Microbiology", department_id = "MICRO",
-                                  manager = "alice@example.org"),
-               profile = "lab", dry_run = FALSE)
-```
-
-A blank value leaves an existing field unchanged; reference columns take a
-readable value; multi-valued references are `;`-separated. Re-running with the
-same values reports `unchanged`. `senaite_update()` is the same but requires the
-object to exist.
-
-The type name can be the endpoint, portal type or plural getter name
-(`"department"`, `"Department"`, `"departments"`), and a singular alias such as
-`"clientcontact"` also works.
-
-### Field reference
-
-```{r}
-senaite_types(writable_only = TRUE)   # writable types in creation order
+senaite_types(writable_only = TRUE)   # writable types, in creation order
 senaite_fields("analysisservice")     # every field of a type
 ```
 
-These are generated from the registry, so they always match the code.
+These are generated from the registry, so they always match the code. The
+`column` is what you put in `values`; `kind`, `required`, `updatable`, `to`/`match`
+(for references) and `choices` tell you what is allowed.
+
+## Add a new analysis service
+
+A realistic addition: a new numeric test with a unit, priced, in a category and
+department, with a default result.
+
+```{r}
+senaite_create("analysisservice", list(
+  title       = "C-reactive protein",
+  keyword     = "crp",                 # natural key; not updatable later
+  category    = "Chemistry",           # resolved by title
+  department  = "Chemistry",           # resolved by title
+  result_type = "numeric",
+  unit        = "mg/L",
+  price       = "8.50",
+  precision   = 1L,
+  default_result = "<0.5"
+), profile = "lab", dry_run = FALSE)
+```
+
+Plan first by omitting `dry_run = FALSE` (the default is a dry run). References
+take a readable value (a category/department title, a manager's email) and are
+resolved to UIDs.
+
+### With result options (a select test)
+
+```{r}
+senaite_create("analysisservice", list(
+  title       = "Blood culture",
+  keyword     = "blood_culture",
+  category    = "Microbiology",
+  result_type = "select",
+  result_options = list(
+    list(result_value = "0", result_text = "No growth"),
+    list(result_value = "1", result_text = "Growth")
+  )
+), profile = "lab", dry_run = FALSE)
+```
+
+`result_options` rows are the `ResultOptions` child sheet, attached to the
+service by its keyword.
+
+## Change an existing object
+
+Match by the natural key and supply only the fields to change. A blank value
+leaves the existing value unchanged.
+
+```{r}
+# Raise the price of an existing service (matched by keyword).
+senaite_update("analysisservice", list(keyword = "crp", price = "9.00"),
+               profile = "lab", dry_run = FALSE)
+
+# Reassign a department's manager (matched by department_id).
+senaite_update("department", list(department_id = "MICRO",
+                                  manager = "bob@example.org"),
+               profile = "lab", dry_run = FALSE)
+```
+
+`senaite_create()` with `if_exists = "update"` (the default) does the same
+create-or-update in one call; `senaite_update()` insists the object already
+exists. Natural keys (`keyword`, `department_id`, `prefix`, ...) cannot be
+changed - a row with a different key is a new object.
+
+## Link a profile to services, and a template to partitions
+
+These are the high-volume links, and they are fully automatable:
+
+```{r}
+senaite_create("analysisprofile", list(
+  title = "Microbiology profile", profile_key = "MICRO",
+  services = "blood_culture;gram_stain;senaite_ast_identification"
+), profile = "lab", dry_run = FALSE)
+
+senaite_create("sampletemplate", list(
+  title = "Stool culture", auto_partition = "FALSE",
+  services = list(list(service = "blood_culture", part_id = "1", hidden = "FALSE")),
+  partitions = list(list(part_id = "1", sampletype = "Stool",
+                         container = "Universal 50 mL", preservation = "None"))
+), profile = "lab", dry_run = FALSE)
+```
 
 ## Users, groups and passwords
+
+Roles come from group membership (`LabManagers`, `Analysts`, `LabClerks`,
+`Verifiers`, `Publishers`, `Clients`, ...). The contact can be a lab or a client
+contact.
 
 ```{r}
 u <- senaite_create_lab_user("jdoe", "Jane Doe", "jdoe@example.org",
                              groups = "Analysts", contact = "jdoe@example.org",
                              profile = "lab", dry_run = FALSE)
-u$password  # shown once for a new account
+u$password   # generated once for a new account - store it now
 ```
 
-Roles come from group membership (`LabManagers`, `Analysts`, `LabClerks`,
-`Verifiers`, `Publishers`, `Clients`, ...). The contact can be a lab or client
-contact. For an existing account the password is left alone (`password = NA`)
-unless `reset_password = TRUE`, which sets a new one via `PATCH @users/<id>`.
+For an existing account the password is left alone (`password = NA`). To reset
+it:
+
+```{r}
+u <- senaite_create_lab_user("jdoe", "Jane Doe", "jdoe@example.org",
+                             reset_password = TRUE, profile = "lab",
+                             dry_run = FALSE)
+u$password   # the new password
+```
 
 ## Lookups
 
 ```{r}
 dep <- senaite_lookup("department", profile = "lab")
-dep(c("Microbiology"), from = "title", to = "uid")
+dep(c("Microbiology", "Chemistry"), from = "title", to = "uid")
 ```
 
 `senaite_lookup()` downloads an endpoint once and translates between fields.
 `senaite_search()` checks every filter index exists before querying, so a
-misspelled index cannot silently return everything.
+misspelled index cannot silently return everything:
+
+```{r}
+senaite_search("senaite_catalog_sample",
+               query = list(review_state = "verified",
+                            getDateReceived = "2026-01-01"),
+               profile = "lab")
+```
 
 ## Deactivating
 
 SENAITE setup objects are deactivated rather than deleted (the API cannot delete
 content as `admin`). Use the web interface, or a workflow transition where
-available.
+available. Removed services stay referenced by historical samples, so
+deactivation is preferred over deletion.
+
+## What still needs the web UI
+
+A short checklist (all low-volume): the laboratory supervisor, sample-point
+sample-types, calculations, editing the add-on-created AST services, report
+templates and dynamic specs. See `vignette("senaite-api", package = "sen8r")`
+for the evidence behind each.

@@ -56,6 +56,7 @@ of the few manual steps.
 3. **Legacy converter.** The AIMS-AJK export converter becomes an exported function, `senaite_convert_legacy_export()`.
 4. **Documentation format.** Real package vignettes (available offline with `vignette()`) whose code is not run during `R CMD check`, also published on the pkgdown site.
 5. **Legacy creators.** `senaite_create_lab_contact()` and `senaite_create_department()` are removed; `senaite_create()` covers both (no shims).
+6. **Confirmed direction (7 December, user).** The remaining manual steps are acceptable (calculations are low-volume). **Keep the focus on automation.** A spreadsheet-based setup is tenable: one vignette covers setup-from-a-spreadsheet with the short checklist of manual steps. Because the initial import is rarely the end of the story, the emphasis for the rest of the documentation is **comprehensive coverage of every function, richly illustrated with realistic examples** (day-to-day administration, extraction, pipelines).
 
 ### Phases
 
@@ -65,17 +66,17 @@ of the few manual steps.
 - Output: an evidence table in the API-notes vignette, and a go/no-go for "one-shot import with no manual steps". → done.
 - **Done when** every manual item is proven automatable, fixable in senaite.starter, or genuinely manual. → met.
 
-**Phase 12 – senaite.starter support (only for items Phase 11 leaves blocked).**
-- Add the smallest server-side fixes, e.g. a route that sets a service's Department, a profile's analyses or a calculation's formula with the right permission and validators. sen8r detects it with `senaite_has_addon("senaite.starter")` and falls back to clear instructions otherwise.
-- Also document the purely server-side steps (add-ons, report-template files, schema additions such as `glass_specimen`) as deployment steps.
+**Phase 12 – senaite.starter support (optional; low priority).** Phase 11 showed the only blocked items are low-volume/optional (calculations, add-on AST-service edits, laboratory supervisor, sample-point sample-types). The user accepts these as a short manual checklist, so a server-side fix is **not required** for the spreadsheet approach. Revisit only if a lab needs many custom calculations.
+- If pursued: the smallest server-side fixes (a route for a calculation's formula, an AST service's Department) with the right permission and validators; sen8r detects it with `senaite_has_addon("senaite.starter")` and falls back to clear instructions otherwise.
+- Document the purely server-side steps (add-ons, report-template files, schema additions such as `glass_specimen`) as deployment steps.
 
-**Phase 13 – Registry and engine completion.**
-- Cover every field needed for a working instance, including all service fields, calculations with interim fields, sample-type, profile and template references, and dynamic specs.
+**Phase 13 – Registry and engine completion.** (In progress.)
+- ✅ **Done:** `senaite_types()` / `senaite_fields()` (registry reference as data.tables). SampleType `sample_matrix` wired via a `via_restapi` follow-up; SampleTemplate partition references + services wired via restapi create-empty → jsonapi JSON update (tolerant of the spurious validation 400). Both verified live (create + idempotent re-run) and exercised in the example workbook.
+- Cover the remaining fields needed for a working instance (service fields beyond the current set, dynamic specs). Calculations stay a documented manual step (low volume).
 - Add `choices` for every fixed vocabulary.
 - Make the Settings sheet accept any `bika_setup`/`setup`/`@registry` key.
 - Key AnalysisSpecs by title.
-- New or exported functions:
-  - `senaite_types()` and `senaite_fields(type)`: the type-registry reference as data.tables.
+- New or exported functions still to add:
   - `senaite_deactivate()`/`senaite_activate()`.
   - `senaite_set_password()`.
   - `senaite_compare_workbooks()` (from `dev/e2e-build.R`).
@@ -93,25 +94,25 @@ of the few manual steps.
 - Add a CONTRIBUTING guide: tests, live tests via `SEN8R_TEST_PROFILE`, the e2e run, regenerating getters and examples, and releases.
 - Keep CI green with `R CMD check` plus a manually triggered live-test workflow.
 
-**Phase 15 – Help files.**
-- Today 31 of the 38 help pages for exported functions have no examples, and `senaite_create` has none.
+**Phase 15 – Help files.** (In progress.) Examples added to ~30 exported help pages that had none; `senaite_create()`/`senaite_update()` gained a details section and examples pointing at `senaite_fields()`/`senaite_types()`.
 - Every exported function gets:
   - a description and details;
   - every argument documented;
   - `@returns`;
   - runnable examples guarded with `@examplesIf` for a configured profile.
+- **Emphasis (user, 7 December):** comprehensive coverage of every function, richly illustrated with **realistic examples** - the initial import is rarely the end of the story, so day-to-day use matters as much as setup.
 - `senaite_create()`/`senaite_update()` get one example per writable type, in creation order and showing every field. They also get a field table generated from the registry, so the help never drifts from the code.
 - The 67 getters get one family page with examples.
 
-**Phase 16 – README and vignettes.**
+**Phase 16 – README and vignettes.** (In progress.) Six package vignettes created (`eval=FALSE`, build on CI), wired into the pkgdown navbar and README. The workbook-import vignette is written as "everything in one go" with the short manual checklist, per the Phase 11 verdict.
 - The README covers installation, a profile, a five-minute read example, and links to the guides.
 - Six vignettes:
-  1. **Setting up a new instance from scratch** – creation order, a full type-registry reference generated from `senaite_fields()`, and every function with all its arguments. Each remaining manual step has numbered web-UI instructions (menu path, fields, screenshots from the new instance).
-  2. **Day-to-day administration** – adding or updating metadata, deactivating, users, groups and passwords, profiles, lookups.
-  3. **Workbook import** (implementers) – template, offline check, dry run, import, re-run, export and compare, legacy conversion. Written as "everything in one go" only if Phase 11/12 removes the manual steps; otherwise as a collation tool with the manual steps listed.
-  4. **Extracting data for analysis** (analysts) – samples, results, patients, decoding, AST long table, isolate line list.
-  5. **Pipelines** (data engineers) – service accounts, headless keyrings, `senaite_refresh()`, incremental extracts, scheduling, logging and failure handling (absorbs the scheduling article).
-  6. **The SENAITE API: what we learned** (data engineers) – the API notes reorganised by topic, with the Phase 11 evidence table, request formats and the contradictions above resolved.
+  1. **Setting up a new instance from scratch** – the spreadsheet approach: creation order, a full type-registry reference generated from `senaite_fields()`, and the short checklist of manual steps (numbered web-UI instructions). ✅ created.
+  2. **Day-to-day administration** – adding or updating metadata, deactivating, users, groups and passwords, profiles, lookups. Rich realistic examples. ✅ created (to be enriched).
+  3. **Workbook import** (implementers) – template, offline check, dry run, import, re-run, export and compare, legacy conversion. Written as "everything in one go" with the manual steps listed. ✅ created.
+  4. **Extracting data for analysis** (analysts) – samples, results, patients, decoding, AST long table, isolate line list. ✅ created.
+  5. **Pipelines** (data engineers) – service accounts, headless keyrings, `senaite_refresh()`, incremental extracts, scheduling, logging and failure handling (absorbs the scheduling article). ✅ created.
+  6. **The SENAITE API: what we learned** (data engineers) – the API notes reorganised by topic, with the Phase 11 evidence table and the resolved contradictions. ✅ created.
 
 **Phase 17 – Acceptance.**
 - Roll the instance back to its snapshot and follow vignette 1 exactly, then vignette 3 on a second rollback.

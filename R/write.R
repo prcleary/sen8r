@@ -355,12 +355,12 @@ send_write <- function(entity, auth, payload, existing, parent_path = NULL) {
   # Fields flagged via_restapi (e.g. SampleType sample_matrix, a DX reference
   # that only restapi persists) are set by a restapi PATCH follow-up, not in the
   # main write.
-  restapi_keys <- names(payload)[via_restapi_of[names(payload)]]
+  restapi_keys <- names(payload)[which(via_restapi_of[names(payload)])]
   restapi_values <- payload[restapi_keys]
   ref_keys <- setdiff(keys_in(c("ref", "refs")), restapi_keys)
   grid_keys <- keys_in(c("child", "refgrid"))
   record_keys <- keys_in(c("address"))
-  json_keys <- names(payload)[via_json_of[names(payload)]]
+  json_keys <- names(payload)[which(via_json_of[names(payload)])]
   json_values <- payload[json_keys]
   # References flagged via_form (e.g. ASTPanel choice lists) always use a form
   # :list follow-up; restapi rejects them in the body when multi-valued. On AT

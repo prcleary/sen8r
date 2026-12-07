@@ -287,3 +287,25 @@ test_that("a spurious grid validation 400 does not fail the write", {
                     parent_path = "/senaite/setup/sampletemplates")
   expect_identical(uid, "t1")
 })
+
+test_that("service booleans and default_result are set by a jsonapi follow-up", {
+  log <- local_fake_senaite(
+    post = function(path, body, encoding) {
+      if (path == "create") return(list(items = list(list(uid = "s1"))))
+      NULL
+    })
+  entity <- senaite_entity("analysisservice")
+  send_write(entity, fake_auth(),
+             list(title = "X", Keyword = "x", Category = "c1",
+                  Accredited = FALSE, DefaultResult = "<0.5"),
+             existing = NULL,
+             parent_path = "/senaite/bika_setup/bika_analysisservices")
+  create <- Filter(function(p) p$path == "create", log$post)[[1]]
+  # These do not survive the form create, so they are not in its body.
+  expect_false("Accredited" %in% names(create$body))
+  expect_false("DefaultResult" %in% names(create$body))
+  upd <- Filter(function(p) p$path == "update/s1" && p$encoding == "json", log$post)
+  expect_true(length(upd) >= 1L)
+  expect_identical(upd[[1]]$body$Accredited, FALSE)
+  expect_identical(upd[[1]]$body$DefaultResult, "<0.5")
+})
