@@ -16,3 +16,7 @@ Invisibly, the path.
 Creates an Excel template with one sheet per metadata type, in creation
 order, plus README and _meta sheets. Required columns are marked.
 }
+\examples{
+path <- tempfile(fileext = ".xlsx")
+senaite_write_template(path)
+}

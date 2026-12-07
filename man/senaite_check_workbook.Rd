@@ -17,3 +17,7 @@ the workbook is ready.
 Validates required values, unknown columns, duplicate natural keys and
 cross-sheet references without contacting the instance.
 }
+\examples{
+path <- system.file("extdata", "example-setup.xlsx", package = "sen8r")
+senaite_check_workbook(path)  # zero rows = ready
+}

@@ -11,8 +11,15 @@ senaite_read_workbook(path)
 }
 \value{
 A named list of data.frames (one per metadata sheet), each with a
-\code{.row} column giving the Excel row number. README and _meta are skipped.
+\code{.row} column giving the Excel row number. A blank cell is an empty
+string, and a row with no value in any cell is dropped. README and _meta
+are skipped.
 }
 \description{
 Read a setup workbook, keeping every column as text
+}
+\examples{
+path <- system.file("extdata", "example-setup.xlsx", package = "sen8r")
+wb <- senaite_read_workbook(path)
+names(wb)
 }

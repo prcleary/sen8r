@@ -17,3 +17,8 @@ A character vector of index names.
 \description{
 Get the search indexes for a SENAITE catalog
 }
+\examples{
+\dontrun{
+senaite_catalog_indexes("senaite_catalog_sample", profile = "lab")
+}
+}

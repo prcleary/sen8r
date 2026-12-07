@@ -44,6 +44,12 @@ generate_password <- function(n = 16L) {
 #' @param dry_run If `TRUE` (default), return the plan without creating.
 #' @returns A list with `username`, `password`, `groups`, `contact_uid` and
 #'   `created` (`TRUE` for a new account, `FALSE` for an existing one).
+#' @examples
+#' \dontrun{
+#' u <- senaite_create_lab_user("jdoe", "Jane Doe", "jdoe@example.org",
+#'   groups = "Analysts", contact = "jdoe@example.org", profile = "lab", dry_run = FALSE)
+#' u$password  # shown once
+#' }
 #' @export
 senaite_create_lab_user <- function(username, fullname, email,
                                     groups = "LabClerks", contact = NULL,

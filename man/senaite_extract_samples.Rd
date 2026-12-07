@@ -31,3 +31,8 @@ client, sample type, patient, dates, review state, plus any custom metadata
 column the instance has. Columns are renamed to stable snake_case names;
 array values become JSON text.
 }
+\examples{
+\dontrun{
+senaite_extract_samples(profile = "lab")
+}
+}

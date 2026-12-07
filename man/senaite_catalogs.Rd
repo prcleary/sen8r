@@ -15,3 +15,8 @@ A list of catalog records (each with its id and portal types).
 \description{
 List the catalogs on a SENAITE instance
 }
+\examples{
+\dontrun{
+senaite_catalogs(profile = "lab")
+}
+}

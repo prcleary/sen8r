@@ -74,6 +74,11 @@ resolve_or_match <- function(type, value, fields, profile) {
 #' @param profile Connection profile.
 #' @returns A list with `uid`, `id`, `mrn` and `action` (`"create"` or
 #'   `"unchanged"`).
+#' @examples
+#' \dontrun{
+#' senaite_create_patient("MRN-001", firstname = "Ada", surname = "Lovelace",
+#'   profile = "sandbox")
+#' }
 #' @export
 senaite_create_patient <- function(mrn, firstname = "Test", surname = "Patient",
                                    sex = "f", gender = "f", birthdate = NULL,
@@ -132,6 +137,11 @@ senaite_create_patient <- function(mrn, firstname = "Test", surname = "Patient",
 #' @param profile Connection profile.
 #' @returns The created sample record (a list with `uid`, `getId`, `url` and
 #'   `review_state`).
+#' @examples
+#' \dontrun{
+#' senaite_create_sample(client = "EXH", sample_type = "Blood",
+#'   services = c("colony_count"), patient = "MRN-001", profile = "sandbox")
+#' }
 #' @export
 senaite_create_sample <- function(client, sample_type, services,
                                   contact = NULL,
@@ -209,6 +219,10 @@ object_url <- function(x, profile) {
 #' @param comment Optional transition comment.
 #' @param profile Connection profile.
 #' @returns The object's review state after the transition.
+#' @examples
+#' \dontrun{
+#' senaite_do_transition(sample_uid, "receive", profile = "sandbox")
+#' }
 #' @export
 senaite_do_transition <- function(x, action, comment = "",
                                   profile = senaite_default_profile()) {
@@ -241,6 +255,11 @@ senaite_do_transition <- function(x, action, comment = "",
 #' @param submit If `TRUE`, submit each analysis after setting its result.
 #' @param profile Connection profile.
 #' @returns A data.table with `keyword`, `result` and `state` per analysis.
+#' @examples
+#' \dontrun{
+#' senaite_set_results(sample_uid, list(colony_count = "42"),
+#'   submit = TRUE, profile = "sandbox")
+#' }
 #' @export
 senaite_set_results <- function(sample, results, submit = FALSE,
                                 profile = senaite_default_profile()) {
@@ -299,6 +318,10 @@ senaite_set_results <- function(sample, results, submit = FALSE,
 #' @param prefix Name prefix for patients and medical record numbers.
 #' @param profile Connection profile.
 #' @returns A data.table summarising the created samples.
+#' @examples
+#' \dontrun{
+#' senaite_generate_test_data(n = 10, seed = 1, profile = "sandbox")
+#' }
 #' @export
 senaite_generate_test_data <- function(n = 10L, seed = 1L, prefix = "SEN8R",
                                        profile = senaite_default_profile()) {

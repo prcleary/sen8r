@@ -31,3 +31,8 @@ Returns one row per analysis, joined to its sample and patient fields by
 UID (sample) and MRN (patient). Coded results are decoded with the
 analysis's result options. Columns are renamed to stable snake_case names.
 }
+\examples{
+\dontrun{
+senaite_extract_results(profile = "lab")
+}
+}

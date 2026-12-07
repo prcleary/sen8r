@@ -41,3 +41,8 @@ nanoparquet is not installed), each with an \code{extracted_at} timestamp. Files
 are written under a temporary name and renamed. Counts and timings are
 logged, and returned as a data.table.
 }
+\examples{
+\dontrun{
+senaite_refresh(dir = "senaite-data", profile = "lab")
+}
+}

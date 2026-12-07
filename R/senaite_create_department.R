@@ -10,6 +10,10 @@
 #' @param profile SENAITE connection profile.
 #' @param parent_path Site path to the departments folder.
 #' @returns The original create response, after successful verification.
+#' @examples
+#' \dontrun{
+#' senaite_create_department("Microbiology", "MICRO", manager_uid, profile = "lab")
+#' }
 #' @export
 senaite_create_department <- function(title, department_id, manager_uid,
                               profile = "default",

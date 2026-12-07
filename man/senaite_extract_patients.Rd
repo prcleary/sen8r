@@ -19,3 +19,8 @@ Returns one row per patient from full records (the patient table is small):
 MRN, names, sex, gender, birthdate, contact details and review state. Grid
 fields (address, identifiers, race) become JSON text.
 }
+\examples{
+\dontrun{
+senaite_extract_patients(profile = "lab")
+}
+}

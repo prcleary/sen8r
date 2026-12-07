@@ -17,3 +17,8 @@ senaite_has_addon(addon, profile = senaite_default_profile())
 \description{
 Whether a SENAITE add-on is installed
 }
+\examples{
+\dontrun{
+senaite_has_addon("senaite.ast", profile = "lab")
+}
+}

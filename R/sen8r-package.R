@@ -6,7 +6,7 @@
 # Column names used inside data.table `[` expressions (not visible to
 # codetools), so R CMD check does not report them as undefined globals.
 utils::globalVariables(c(
-  ".", "admission_date", "age_years", "antibiotic", "antibiotic_uid",
+  ".", ".order", "admission_date", "age_years", "antibiotic", "antibiotic_uid",
   "birthdate", "breakpoints_table", "breakpoints_table_uid", "choices",
   "client", "client_title", "date_sampled", "disk_content", "extracted_at",
   "extrapolated", "laboratory", "location", "organism", "patient_full_name",

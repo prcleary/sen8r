@@ -31,3 +31,8 @@ Creates a department using the URL-encoded form tested with SENAITE 2.6.0.
 The manager must already exist as a LabContact. After creation, fetches
 the saved department and verifies its code and manager UID.
 }
+\examples{
+\dontrun{
+senaite_create_department("Microbiology", "MICRO", manager_uid, profile = "lab")
+}
+}

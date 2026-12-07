@@ -34,3 +34,38 @@ Driven by the type registry: resolves references, matches an existing object
 by its natural key, then creates or updates and reads the result back to
 verify every field. Never retries a POST.
 }
+\details{
+Values use the workbook column names; see \code{\link[=senaite_fields]{senaite_fields()}} for every field
+of a type and \code{\link[=senaite_types]{senaite_types()}} for the writable types in creation order.
+A blank value leaves an existing field unchanged. Reference columns take a
+readable value (a manager's email, an antibiotic abbreviation) which is
+resolved to a UID; multi-valued references are \verb{;}-separated. Re-running with
+the same values reports \code{unchanged}.
+}
+\examples{
+\dontrun{
+# Plan first (dry_run = TRUE is the default), then write.
+senaite_create("department", list(
+  title = "Microbiology", department_id = "MICRO",
+  manager = "alice@example.org"), profile = "lab")
+senaite_create("department", list(
+  title = "Microbiology", department_id = "MICRO",
+  manager = "alice@example.org"), profile = "lab", dry_run = FALSE)
+
+# A client contact is created inside its client.
+senaite_create("clientcontact", list(
+  client = "EXH", firstname = "Paul", surname = "Cleary",
+  email_address = "paul@example.org"), profile = "lab", dry_run = FALSE)
+
+# An analysis service with result options (child sheet rows).
+senaite_create("analysisservice", list(
+  title = "Colony count", keyword = "colony_count",
+  category = "Microbiology", result_type = "numeric",
+  result_options = list(list(result_value = "0", result_text = "None"))),
+  profile = "lab", dry_run = FALSE)
+
+# Every field of a type, and the writable types in creation order:
+senaite_fields("analysisservice")
+senaite_types(writable_only = TRUE)
+}
+}

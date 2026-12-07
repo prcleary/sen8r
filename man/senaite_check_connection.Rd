@@ -19,3 +19,8 @@ Reads the profile and requests the instance's version endpoint. Reports the
 instance URL, account and SENAITE version. Raises a classed error if the
 instance cannot be reached or the credentials are rejected.
 }
+\examples{
+\dontrun{
+senaite_check_connection(profile = "lab")
+}
+}

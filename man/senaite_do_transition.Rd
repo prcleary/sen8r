@@ -27,3 +27,8 @@ The object's review state after the transition.
 Reads the object's available transitions and performs the requested one.
 Refuses a profile that is not marked \code{test_instance = TRUE}.
 }
+\examples{
+\dontrun{
+senaite_do_transition(sample_uid, "receive", profile = "sandbox")
+}
+}

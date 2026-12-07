@@ -31,6 +31,10 @@ senaite_site_cache_clear <- function() {
 #' @param profile Connection profile.
 #' @param refresh If `TRUE`, re-detect instead of using the cached result.
 #' @returns A character vector of installed add-on ids.
+#' @examples
+#' \dontrun{
+#' senaite_addons(profile = "lab")
+#' }
 #' @export
 senaite_addons <- function(profile = senaite_default_profile(), refresh = FALSE) {
   auth <- senaite_credentials(profile)
@@ -58,6 +62,10 @@ senaite_addons <- function(profile = senaite_default_profile(), refresh = FALSE)
 #' @param addon An add-on id, e.g. `"senaite.ast"`.
 #' @param profile Connection profile.
 #' @returns `TRUE` or `FALSE`.
+#' @examples
+#' \dontrun{
+#' senaite_has_addon("senaite.ast", profile = "lab")
+#' }
 #' @export
 senaite_has_addon <- function(addon, profile = senaite_default_profile()) {
   addon %in% senaite_addons(profile)

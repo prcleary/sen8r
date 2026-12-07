@@ -15,3 +15,8 @@ The parsed version response (\code{url}, \code{date}, \code{version}).
 \description{
 Get SENAITE version metadata
 }
+\examples{
+\dontrun{
+senaite_version(profile = "lab")
+}
+}

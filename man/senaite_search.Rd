@@ -24,3 +24,9 @@ the type's catalog. SENAITE silently ignores a filter on a missing index and
 returns everything, so this check prevents accidental full downloads. Date
 ranges use the \verb{<index>.query:record:date} syntax; the base index is checked.
 }
+\examples{
+\dontrun{
+senaite_search("senaite_catalog_sample",
+  query = list(review_state = "verified"), profile = "lab")
+}
+}

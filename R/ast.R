@@ -64,6 +64,10 @@ analysis_organism <- function(a) {
 #' @param page_size Page size for paging requests.
 #' @returns A data.table with `sample_uid`, `organism`, `antibiotic_uid` and
 #'   `antibiotic` first.
+#' @examples
+#' \dontrun{
+#' senaite_extract_ast(profile = "lab")
+#' }
 #' @export
 senaite_extract_ast <- function(profile = senaite_default_profile(),
                                 join = TRUE, page_size = 100) {
@@ -201,6 +205,11 @@ isolate_antibiotic_code <- function(abbreviation, mapping) {
 #'   community or unknown) from the admission date.
 #' @param page_size Page size for paging requests.
 #' @returns A data.table in isolate order.
+#' @examples
+#' \dontrun{
+#' senaite_extract_isolates(profile = "lab",
+#'   admission_field = "DateOfHospitalisation", origin = TRUE)
+#' }
 #' @export
 senaite_extract_isolates <- function(profile = senaite_default_profile(),
                                      admission_field = NULL,

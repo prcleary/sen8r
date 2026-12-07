@@ -13,3 +13,8 @@ returns \code{character(0)}.
 \description{
 List the SENAITE profiles stored on this computer
 }
+\examples{
+\dontrun{
+senaite_list_profiles()
+}
+}

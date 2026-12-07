@@ -17,3 +17,8 @@ The record as a named list.
 \description{
 Fetch one SENAITE record by UID
 }
+\examples{
+\dontrun{
+senaite_get_record("0123456789abcdef0123456789abcdef", profile = "lab")
+}
+}

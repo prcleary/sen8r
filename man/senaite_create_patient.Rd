@@ -41,3 +41,9 @@ Creates a patient in the \code{patients} folder, or returns the existing patient
 with the same medical record number. Refuses a profile that is not marked
 \code{test_instance = TRUE}.
 }
+\examples{
+\dontrun{
+senaite_create_patient("MRN-001", firstname = "Ada", surname = "Lovelace",
+  profile = "sandbox")
+}
+}

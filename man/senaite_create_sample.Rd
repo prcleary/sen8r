@@ -45,3 +45,9 @@ Creates an analysis request for a client with the given analyses, and
 optionally links or creates a patient. Refuses a profile that is not marked
 \code{test_instance = TRUE}.
 }
+\examples{
+\dontrun{
+senaite_create_sample(client = "EXH", sample_type = "Blood",
+  services = c("colony_count"), patient = "MRN-001", profile = "sandbox")
+}
+}

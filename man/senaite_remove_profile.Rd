@@ -17,3 +17,8 @@ did not exist.
 Deletes the profile's settings and its password entry from the local
 credential store. It does not touch anything on the SENAITE instance.
 }
+\examples{
+\dontrun{
+senaite_remove_profile("old-lab")
+}
+}

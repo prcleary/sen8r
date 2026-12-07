@@ -211,6 +211,9 @@ build_template_wb <- function() {
 #'
 #' @param path File path to write the .xlsx template to.
 #' @returns Invisibly, the path.
+#' @examples
+#' path <- tempfile(fileext = ".xlsx")
+#' senaite_write_template(path)
 #' @export
 senaite_write_template <- function(path) {
   wb <- build_template_wb()
@@ -225,6 +228,10 @@ senaite_write_template <- function(path) {
 #'   `.row` column giving the Excel row number. A blank cell is an empty
 #'   string, and a row with no value in any cell is dropped. README and _meta
 #'   are skipped.
+#' @examples
+#' path <- system.file("extdata", "example-setup.xlsx", package = "sen8r")
+#' wb <- senaite_read_workbook(path)
+#' names(wb)
 #' @export
 senaite_read_workbook <- function(path) {
   wb <- openxlsx2::wb_load(path)
@@ -257,6 +264,9 @@ senaite_read_workbook <- function(path) {
 #' @param wb A workbook as returned by `senaite_read_workbook()`, or a path.
 #' @returns A data.table of issues (sheet, row, column, issue). Zero rows means
 #'   the workbook is ready.
+#' @examples
+#' path <- system.file("extdata", "example-setup.xlsx", package = "sen8r")
+#' senaite_check_workbook(path)  # zero rows = ready
 #' @export
 senaite_check_workbook <- function(wb) {
   if (is.character(wb)) wb <- senaite_read_workbook(wb)
@@ -390,6 +400,12 @@ senaite_check_workbook <- function(wb) {
 #' @returns A data.table with one row per input row: sheet, row, action, uid,
 #'   message. Generated lab-user passwords are attached as the `passwords`
 #'   attribute (named by username) and are never written to the run log.
+#' @examples
+#' \dontrun{
+#' path <- system.file("extdata", "example-setup.xlsx", package = "sen8r")
+#' senaite_import_workbook(path, dry_run = TRUE, profile = "lab")   # plan
+#' senaite_import_workbook(path, dry_run = FALSE, profile = "lab")  # apply
+#' }
 #' @export
 senaite_import_workbook <- function(wb, sheets = NULL,
                                     if_exists = c("update", "skip", "error"),
@@ -590,6 +606,11 @@ records_to_sheet <- function(records, spec, profile, complete = FALSE) {
 #' @param complete If `TRUE`, export all available metadata for a new instance
 #'   (see Details).
 #' @returns Invisibly, the path.
+#' @examples
+#' \dontrun{
+#' senaite_export_setup("setup-backup.xlsx", profile = "lab")
+#' senaite_export_setup("full.xlsx", profile = "lab", complete = TRUE)
+#' }
 #' @export
 senaite_export_setup <- function(path, profile = senaite_default_profile(),
                                  complete = FALSE) {

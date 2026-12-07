@@ -633,7 +633,40 @@ write_entity <- function(entity, values, profile, if_exists = "update",
 #' @param if_exists What to do when the natural key already exists:
 #'   `"update"` (default), `"skip"` or `"error"`.
 #' @returns A list with `action`, `uid` (when written) and `payload` (dry run).
+#' @details
+#' Values use the workbook column names; see [senaite_fields()] for every field
+#' of a type and [senaite_types()] for the writable types in creation order.
+#' A blank value leaves an existing field unchanged. Reference columns take a
+#' readable value (a manager's email, an antibiotic abbreviation) which is
+#' resolved to a UID; multi-valued references are `;`-separated. Re-running with
+#' the same values reports `unchanged`.
 #' @export
+#' @examples
+#' \dontrun{
+#' # Plan first (dry_run = TRUE is the default), then write.
+#' senaite_create("department", list(
+#'   title = "Microbiology", department_id = "MICRO",
+#'   manager = "alice@example.org"), profile = "lab")
+#' senaite_create("department", list(
+#'   title = "Microbiology", department_id = "MICRO",
+#'   manager = "alice@example.org"), profile = "lab", dry_run = FALSE)
+#'
+#' # A client contact is created inside its client.
+#' senaite_create("clientcontact", list(
+#'   client = "EXH", firstname = "Paul", surname = "Cleary",
+#'   email_address = "paul@example.org"), profile = "lab", dry_run = FALSE)
+#'
+#' # An analysis service with result options (child sheet rows).
+#' senaite_create("analysisservice", list(
+#'   title = "Colony count", keyword = "colony_count",
+#'   category = "Microbiology", result_type = "numeric",
+#'   result_options = list(list(result_value = "0", result_text = "None"))),
+#'   profile = "lab", dry_run = FALSE)
+#'
+#' # Every field of a type, and the writable types in creation order:
+#' senaite_fields("analysisservice")
+#' senaite_types(writable_only = TRUE)
+#' }
 senaite_create <- function(type, values, profile = senaite_default_profile(),
                            dry_run = TRUE, if_exists = c("update", "skip", "error")) {
   entity <- senaite_entity(type)
@@ -652,6 +685,13 @@ senaite_create <- function(type, values, profile = senaite_default_profile(),
 #' @inheritParams senaite_create
 #' @returns A list with `action`, `uid` and `payload` (dry run).
 #' @export
+#' @examples
+#' \dontrun{
+#' # Change a department's manager (matched by its natural key, department_id).
+#' senaite_update("department", list(
+#'   department_id = "MICRO", manager = "bob@example.org"),
+#'   profile = "lab", dry_run = FALSE)
+#' }
 senaite_update <- function(type, values, profile = senaite_default_profile(),
                            dry_run = TRUE) {
   entity <- senaite_entity(type)

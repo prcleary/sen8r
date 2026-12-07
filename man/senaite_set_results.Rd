@@ -28,3 +28,9 @@ A data.table with \code{keyword}, \code{result} and \code{state} per analysis.
 Writes a result to each named analysis and optionally submits the analyses.
 Refuses a profile that is not marked \code{test_instance = TRUE}.
 }
+\examples{
+\dontrun{
+senaite_set_results(sample_uid, list(colony_count = "42"),
+  submit = TRUE, profile = "sandbox")
+}
+}

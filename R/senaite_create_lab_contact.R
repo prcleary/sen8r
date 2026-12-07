@@ -21,6 +21,11 @@
 #'   components. Use a string for `zip` to preserve leading zeros.
 #' @returns The original create response. The new contact's UID is in
 #'   `result$items[[1L]]$uid`.
+#' @examples
+#' \dontrun{
+#' senaite_create_lab_contact("Ada", "Lovelace", email_address = "ada@example.org",
+#'   profile = "lab")
+#' }
 #' @export
 senaite_create_lab_contact <- function(firstname, surname, profile = "default",
                               parent_path = "/senaite/bika_setup/bika_labcontacts",

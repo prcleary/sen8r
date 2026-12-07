@@ -715,3 +715,87 @@ senaite_creation_order <- function() {
   }
   ordered
 }
+# Registry reference ---------------------------------------------------------
+# These expose the registry as data.tables so documentation (help pages and
+# vignettes) can generate field tables from the code instead of drifting.
+
+#' List the SENAITE types sen8r knows about
+#'
+#' Returns one row per registry entity: its endpoint name, portal type, plural
+#' getter name, catalog, add-on, and whether sen8r can write it. Writable types
+#' also show their workbook sheet, natural key and framework.
+#'
+#' @param writable_only If `TRUE`, return only types sen8r can create/update.
+#' @returns A data.table ordered by the metadata creation order (writable types
+#'   first), then the read-only types.
+#' @export
+#' @examples
+#' senaite_types()
+#' senaite_types(writable_only = TRUE)
+senaite_types <- function(writable_only = FALSE) {
+  reg <- senaite_registry()
+  specs <- senaite_write_specs()
+  order <- senaite_creation_order()
+  rows <- lapply(seq_len(nrow(reg)), function(i) {
+    type <- reg$type[i]
+    spec <- specs[[type]]
+    data.frame(
+      type = type, portal_type = reg$portal_type[i], plural = reg$plural[i],
+      catalog = reg$catalog[i], addon = reg$addon[i],
+      writable = !is.null(spec),
+      sheet = if (!is.null(spec)) spec$sheet %||% NA_character_ else NA_character_,
+      key = if (!is.null(spec)) spec$key %||% NA_character_ else NA_character_,
+      framework = if (!is.null(spec)) spec$framework %||% NA_character_ else NA_character_,
+      write_method = if (!is.null(spec)) spec$write_method %||% NA_character_ else NA_character_,
+      stringsAsFactors = FALSE)
+  })
+  dt <- data.table::as.data.table(do.call(rbind, rows))
+  if (isTRUE(writable_only)) dt <- dt[dt$writable == TRUE, ]
+  # Creation order first, then the rest alphabetically.
+  dt[, .order := match(type, order)]
+  dt[is.na(.order), .order := length(order) + seq_len(.N)]
+  data.table::setorder(dt, .order, type)
+  dt[, .order := NULL]
+  dt[]
+}
+
+#' Describe the writable fields of a SENAITE type
+#'
+#' Returns one row per workbook field of a writable type, in sheet order: the
+#' column name, the API write/read keys, the field kind, whether it is required
+#' or updatable, its reference target and match field, allowed choices, and help
+#' text. Child-table fields are included with their child sheet. This is the
+#' source of the field tables in the help pages and vignettes.
+#'
+#' @param type A registry type (endpoint, portal type or plural name).
+#' @returns A data.table, or a zero-row table if the type is not writable.
+#' @export
+#' @examples
+#' senaite_fields("department")
+#' senaite_fields("analysisservice")
+senaite_fields <- function(type) {
+  entity <- senaite_entity(type)
+  cols <- c("column", "write", "read", "kind", "required", "updatable",
+            "to", "match", "choices", "child_sheet", "help")
+  if (is.null(entity)) {
+    return(data.table::as.data.table(setNames(
+      replicate(length(cols), character(), simplify = FALSE), cols)))
+  }
+  flat <- function(f, child_sheet = NA_character_) {
+    data.frame(
+      column = f$column, write = f$write, read = f$read, kind = f$kind,
+      required = isTRUE(f$required), updatable = isTRUE(f$updatable),
+      to = f$to %||% NA_character_, match = f$match %||% NA_character_,
+      choices = if (length(f$choices)) paste(f$choices, collapse = "|") else NA_character_,
+      child_sheet = child_sheet %||% f$child_sheet %||% NA_character_,
+      help = f$help %||% "", stringsAsFactors = FALSE)
+  }
+  rows <- list()
+  for (f in entity$fields) {
+    rows[[length(rows) + 1L]] <- flat(f)
+    if (identical(f$kind, "child") && length(f$child_fields)) {
+      for (cf in f$child_fields) rows[[length(rows) + 1L]] <- flat(cf, f$child_sheet)
+    }
+  }
+  data.table::as.data.table(do.call(rbind, rows))
+}

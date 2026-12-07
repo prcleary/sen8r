@@ -19,3 +19,8 @@ Detects the supported add-ons (senaite.patient, senaite.ast, senaite.abx,
 senaite.microorganism, senaite.diagnosis) by probing a representative type
 endpoint for each. The result is cached per instance for the session.
 }
+\examples{
+\dontrun{
+senaite_addons(profile = "lab")
+}
+}

@@ -238,6 +238,10 @@ senaite_set_profile <- function(profile = "default", base_url = NULL,
 #'
 #' @returns A character vector of profile names, sorted. An empty store
 #'   returns `character(0)`.
+#' @examples
+#' \dontrun{
+#' senaite_list_profiles()
+#' }
 #' @export
 senaite_list_profiles <- function() {
   backend <- senaite_backend()
@@ -258,6 +262,10 @@ senaite_list_profiles <- function() {
 #' @param profile Name of the profile to remove.
 #' @returns Invisibly returns `TRUE` if a profile was removed, `FALSE` if it
 #'   did not exist.
+#' @examples
+#' \dontrun{
+#' senaite_remove_profile("old-lab")
+#' }
 #' @export
 senaite_remove_profile <- function(profile) {
   profile_key <- senaite_profile_key(profile)
@@ -289,6 +297,10 @@ senaite_remove_profile <- function(profile) {
 #'   default profile: option `sen8r.profile`, then `SEN8R_PROFILE`, then
 #'   `"default"`.
 #' @returns A named list with `base_url`, `username`, `version` and `url`.
+#' @examples
+#' \dontrun{
+#' senaite_check_connection(profile = "lab")
+#' }
 #' @export
 senaite_check_connection <- function(profile = senaite_default_profile()) {
   auth <- senaite_credentials(profile)

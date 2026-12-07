@@ -45,3 +45,10 @@ with \code{PATCH @groups}, and (optionally) links a lab or client contact by
 setting its \code{Username}. A strong initial password is generated and returned
 once in the result; it is never logged.
 }
+\examples{
+\dontrun{
+u <- senaite_create_lab_user("jdoe", "Jane Doe", "jdoe@example.org",
+  groups = "Analysts", contact = "jdoe@example.org", profile = "lab", dry_run = FALSE)
+u$password  # shown once
+}
+}

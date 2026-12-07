@@ -28,3 +28,8 @@ Creates \code{n} patients and samples with random analyses and results, and a
 microbiology subset. Deterministic for a given seed (object values, not
 object ids). Refuses a profile that is not marked \code{test_instance = TRUE}.
 }
+\examples{
+\dontrun{
+senaite_generate_test_data(n = 10, seed = 1, profile = "sandbox")
+}
+}

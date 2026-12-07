@@ -29,3 +29,11 @@ A list with \code{action}, \code{uid} and \code{payload} (dry run).
 Like \code{\link[=senaite_create]{senaite_create()}} but requires the object to exist (matched by natural
 key). Fields marked not updatable are left unchanged.
 }
+\examples{
+\dontrun{
+# Change a department's manager (matched by its natural key, department_id).
+senaite_update("department", list(
+  department_id = "MICRO", manager = "bob@example.org"),
+  profile = "lab", dry_run = FALSE)
+}
+}

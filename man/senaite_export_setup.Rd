@@ -31,3 +31,9 @@ new instance: every field (including ones a sheet normally drops), the
 current Settings values, the lab user accounts (without passwords - the
 import generates new ones), and a \verb{_meta} sheet with provenance.
 }
+\examples{
+\dontrun{
+senaite_export_setup("setup-backup.xlsx", profile = "lab")
+senaite_export_setup("full.xlsx", profile = "lab", complete = TRUE)
+}
+}

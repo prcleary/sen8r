@@ -45,3 +45,9 @@ location, specimen (number, date, type), organism, and one S/I/R column per
 antibiotic (plus MIC and zone diameter columns when recorded). Built from
 \code{\link[=senaite_extract_ast]{senaite_extract_ast()}}.
 }
+\examples{
+\dontrun{
+senaite_extract_isolates(profile = "lab",
+  admission_field = "DateOfHospitalisation", origin = TRUE)
+}
+}

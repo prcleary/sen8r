@@ -133,6 +133,10 @@ since_query <- function(index, since) {
 #'   (slower; includes fields that are not indexed).
 #' @param page_size Page size for paging requests.
 #' @returns A data.table with `sample_uid` first.
+#' @examples
+#' \dontrun{
+#' senaite_extract_samples(profile = "lab")
+#' }
 #' @export
 senaite_extract_samples <- function(profile = senaite_default_profile(),
                                     since = NULL, complete = FALSE,
@@ -185,6 +189,10 @@ decode_results <- function(result, options) {
 #'   fields, and the patient's sex, gender and birthdate.
 #' @param page_size Page size for paging requests.
 #' @returns A data.table with `analysis_uid` and `sample_uid` first.
+#' @examples
+#' \dontrun{
+#' senaite_extract_results(profile = "lab")
+#' }
 #' @export
 senaite_extract_results <- function(profile = senaite_default_profile(),
                                     since = NULL, join = TRUE,
@@ -237,6 +245,10 @@ senaite_extract_results <- function(profile = senaite_default_profile(),
 #' @param profile Connection profile.
 #' @param page_size Page size for paging requests.
 #' @returns A data.table with `patient_uid` first.
+#' @examples
+#' \dontrun{
+#' senaite_extract_patients(profile = "lab")
+#' }
 #' @export
 senaite_extract_patients <- function(profile = senaite_default_profile(),
                                      page_size = 100) {
@@ -283,6 +295,10 @@ write_table_atomic <- function(dt, path, format) {
 #'   full refresh to a few thousand requests at the largest expected volume.
 #' @param verbose If `TRUE`, log each table's count and timing.
 #' @returns A data.table with `table`, `rows`, `seconds`, `path` and `format`.
+#' @examples
+#' \dontrun{
+#' senaite_refresh(dir = "senaite-data", profile = "lab")
+#' }
 #' @export
 senaite_refresh <- function(dir, profile = senaite_default_profile(),
                             tables = c("samples", "results", "patients"),

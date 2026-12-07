@@ -58,3 +58,9 @@ Creates one LabContact and reads it back by UID to verify every supplied
 contact field. Optional fields set to NULL are omitted from the POST.
 Names are not unique; calling this function again can create a duplicate.
 }
+\examples{
+\dontrun{
+senaite_create_lab_contact("Ada", "Lovelace", email_address = "ada@example.org",
+  profile = "lab")
+}
+}

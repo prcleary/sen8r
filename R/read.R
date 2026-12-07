@@ -123,6 +123,10 @@ senaite_get <- function(type, query = list(), complete = FALSE, children = FALSE
 #' @param uid A SENAITE record UID (32 hexadecimal characters).
 #' @param profile Connection profile.
 #' @returns The record as a named list.
+#' @examples
+#' \dontrun{
+#' senaite_get_record("0123456789abcdef0123456789abcdef", profile = "lab")
+#' }
 #' @export
 senaite_get_record <- function(uid, profile = senaite_default_profile()) {
   if (!is.character(uid) || length(uid) != 1L || is.na(uid)) {
@@ -161,6 +165,10 @@ senaite_get_record <- function(uid, profile = senaite_default_profile()) {
 #'
 #' @param profile Connection profile.
 #' @returns The parsed version response (`url`, `date`, `version`).
+#' @examples
+#' \dontrun{
+#' senaite_version(profile = "lab")
+#' }
 #' @export
 senaite_version <- function(profile = senaite_default_profile()) {
   senaite_get_json(path = "version", auth = senaite_credentials(profile))
@@ -170,6 +178,10 @@ senaite_version <- function(profile = senaite_default_profile()) {
 #'
 #' @param profile Connection profile.
 #' @returns A list of catalog records (each with its id and portal types).
+#' @examples
+#' \dontrun{
+#' senaite_catalogs(profile = "lab")
+#' }
 #' @export
 senaite_catalogs <- function(profile = senaite_default_profile()) {
   senaite_get_json(path = "catalogs", auth = senaite_credentials(profile),
@@ -181,6 +193,10 @@ senaite_catalogs <- function(profile = senaite_default_profile()) {
 #' @param catalog_id A single catalog ID, e.g. `"senaite_catalog_sample"`.
 #' @param profile Connection profile.
 #' @returns A character vector of index names.
+#' @examples
+#' \dontrun{
+#' senaite_catalog_indexes("senaite_catalog_sample", profile = "lab")
+#' }
 #' @export
 senaite_catalog_indexes <- function(catalog_id, profile = senaite_default_profile()) {
   if (!is.character(catalog_id) || length(catalog_id) != 1L || is.na(catalog_id) ||
@@ -220,6 +236,11 @@ senaite_catalog_indexes <- function(catalog_id, profile = senaite_default_profil
 #' @param profile Connection profile.
 #' @param ... Passed to [senaite_get()] (e.g. `complete`, `page_size`).
 #' @returns As [senaite_get()].
+#' @examples
+#' \dontrun{
+#' senaite_search("senaite_catalog_sample",
+#'   query = list(review_state = "verified"), profile = "lab")
+#' }
 #' @export
 senaite_search <- function(type, query = list(), profile = senaite_default_profile(), ...) {
   entry <- senaite_registry_entry(type)

@@ -36,3 +36,10 @@ Plans every row (dry run) or creates/updates objects in creation order,
 verifying each by reading it back. A live run stops at the first failure;
 re-running resumes where it stopped (unchanged rows are skipped).
 }
+\examples{
+\dontrun{
+path <- system.file("extdata", "example-setup.xlsx", package = "sen8r")
+senaite_import_workbook(path, dry_run = TRUE, profile = "lab")   # plan
+senaite_import_workbook(path, dry_run = FALSE, profile = "lab")  # apply
+}
+}

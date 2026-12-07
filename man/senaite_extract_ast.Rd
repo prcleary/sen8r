@@ -27,3 +27,8 @@ Returns one row per sample, organism and antibiotic from SENAITE's AST
 analyses: the S/I/R category, MIC, zone diameter, disk content, breakpoints
 table, and whether the result is reportable or extrapolated.
 }
+\examples{
+\dontrun{
+senaite_extract_ast(profile = "lab")
+}
+}
