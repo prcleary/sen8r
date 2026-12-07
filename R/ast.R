@@ -66,7 +66,12 @@ analysis_organism <- function(a) {
 #'   `antibiotic` first.
 #' @examples
 #' \dontrun{
-#' senaite_extract_ast(profile = "lab")
+#' library(data.table)
+#' ast <- senaite_extract_ast(profile = "lab")
+#' # Ampicillin results for each organism.
+#' ast[antibiotic == "AMP", .N, by = .(organism, category)]
+#' # Reportable results only, by antibiotic.
+#' ast[reportable == "Y", .(samples = uniqueN(sample_uid)), by = antibiotic]
 #' }
 #' @export
 senaite_extract_ast <- function(profile = senaite_default_profile(),
@@ -207,8 +212,18 @@ isolate_antibiotic_code <- function(abbreviation, mapping) {
 #' @returns A data.table in isolate order.
 #' @examples
 #' \dontrun{
-#' senaite_extract_isolates(profile = "lab",
-#'   admission_field = "DateOfHospitalisation", origin = TRUE)
+#' library(data.table)
+#' isolates <- senaite_extract_isolates(
+#'   profile = "lab",
+#'   admission_field = "DateOfHospitalisation",  # senaite.starter field
+#'   origin = TRUE                               # GLASS hospital/community
+#' )
+#' isolates[, .(sample_id, organism, origin)]
+#' # The per-antibiotic S/I/R columns.
+#' names(isolates)[grepl("_ND|_NM", names(isolates))]
+#' # A keyed pseudonym instead of the patient id, for sharing.
+#' senaite_extract_isolates(profile = "lab", pseudonymise = TRUE,
+#'                          hash_key = Sys.getenv("SEN8R_HASH_KEY"))
 #' }
 #' @export
 senaite_extract_isolates <- function(profile = senaite_default_profile(),

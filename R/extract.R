@@ -135,7 +135,14 @@ since_query <- function(index, since) {
 #' @returns A data.table with `sample_uid` first.
 #' @examples
 #' \dontrun{
-#' senaite_extract_samples(profile = "lab")
+#' library(data.table)
+#' samples <- senaite_extract_samples(profile = "lab")
+#' samples[, .(sample_id, client_title, sample_type_title, date_received)]
+#' # Only verified samples received this year.
+#' samples[review_state == "verified" &
+#'           date_received >= as.Date("2026-01-01")]
+#' # Custom metadata fields become columns automatically.
+#' names(samples)
 #' }
 #' @export
 senaite_extract_samples <- function(profile = senaite_default_profile(),
@@ -191,7 +198,12 @@ decode_results <- function(result, options) {
 #' @returns A data.table with `analysis_uid` and `sample_uid` first.
 #' @examples
 #' \dontrun{
-#' senaite_extract_results(profile = "lab")
+#' library(data.table)
+#' results <- senaite_extract_results(profile = "lab")
+#' # Decoded positive results by service and sample type.
+#' results[result_text == "Positive", .N, by = .(keyword, sample_type_title)]
+#' # Analyses only, without the sample and patient join.
+#' senaite_extract_results(profile = "lab", join = FALSE)
 #' }
 #' @export
 senaite_extract_results <- function(profile = senaite_default_profile(),
@@ -247,7 +259,10 @@ senaite_extract_results <- function(profile = senaite_default_profile(),
 #' @returns A data.table with `patient_uid` first.
 #' @examples
 #' \dontrun{
-#' senaite_extract_patients(profile = "lab")
+#' library(data.table)
+#' patients <- senaite_extract_patients(profile = "lab")
+#' patients[, .(mrn, full_name, sex, birthdate, review_state)]
+#' patients[sex == "f", .N]
 #' }
 #' @export
 senaite_extract_patients <- function(profile = senaite_default_profile(),
@@ -297,7 +312,11 @@ write_table_atomic <- function(dt, path, format) {
 #' @returns A data.table with `table`, `rows`, `seconds`, `path` and `format`.
 #' @examples
 #' \dontrun{
+#' # Everything, choosing Parquet or CSV from what is installed.
 #' senaite_refresh(dir = "senaite-data", profile = "lab")
+#' # A CSV-only subset for a quick look.
+#' senaite_refresh(dir = "senaite-data", profile = "lab",
+#'                 tables = c("samples", "results"), format = "csv")
 #' }
 #' @export
 senaite_refresh <- function(dir, profile = senaite_default_profile(),

@@ -72,3 +72,50 @@ test_that("a new account returns its generated password", {
   expect_true(r$created)
   expect_identical(nchar(r$password), 16L)
 })
+
+test_that("set_password plans by default and sends the supplied password", {
+  log <- local_fake_senaite(
+    get = function(path, query) collection_response(list()),
+    rest = function(method, url, body, encoding) {
+      if (identical(method, "GET")) return(list(username = "jdoe"))
+      NULL
+    })
+  plan <- senaite_set_password("jdoe", "N3w-passw0rd!")
+  expect_true(plan$dry_run)
+  expect_false(plan$changed)
+  expect_identical(plan$password, "N3w-passw0rd!")
+  expect_false(any(vapply(log$rest, function(x) identical(x$method, "PATCH"),
+                          logical(1))))
+
+  done <- senaite_set_password("jdoe", "N3w-passw0rd!", dry_run = FALSE)
+  expect_true(done$changed)
+  patches <- Filter(function(x) identical(x$method, "PATCH"), log$rest)
+  expect_length(patches, 1L)
+  expect_match(patches[[1L]]$url, "/@users/jdoe$")
+  expect_identical(patches[[1L]]$body$password, "N3w-passw0rd!")
+})
+
+test_that("set_password generates a strong password when none is given", {
+  local_fake_senaite(
+    get = function(path, query) collection_response(list()),
+    rest = function(method, url, body, encoding) {
+      if (identical(method, "GET")) return(list(username = "jdoe"))
+      NULL
+    })
+  r <- senaite_set_password("jdoe")
+  expect_true(nchar(r$password) >= 16L)
+})
+
+test_that("set_password refuses an unknown account", {
+  local_fake_senaite(
+    get = function(path, query) collection_response(list()),
+    rest = function(method, url, body, encoding) NULL)
+  expect_error(senaite_set_password("nobody", dry_run = FALSE),
+               "No user account 'nobody' exists")
+})
+
+test_that("set_password validates its arguments", {
+  expect_error(senaite_set_password(""), "non-empty string")
+  expect_error(senaite_set_password("jdoe", password = ""),
+               "NULL or a non-empty string")
+})

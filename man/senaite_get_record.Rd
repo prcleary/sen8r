@@ -19,6 +19,8 @@ Fetch one SENAITE record by UID
 }
 \examples{
 \dontrun{
-senaite_get_record("0123456789abcdef0123456789abcdef", profile = "lab")
+rec <- senaite_get_record("0123456789abcdef0123456789abcdef", profile = "lab")
+rec$Client        # the client record (a list, not a UID)
+rec$getRequestID  # the sample id
 }
 }

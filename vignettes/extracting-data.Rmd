@@ -77,5 +77,22 @@ isolates <- senaite_extract_isolates(
 The admission field name is matched case-insensitively, so the exact spelling of
 `DateOfHospitalisation` does not matter yet.
 
+## Worked example: resistance in one organism
+
+```{r}
+library(data.table)
+ecoli <- ast[organism == "Escherichia coli" & !is.na(category)]
+ecoli[, .N, by = .(antibiotic, category)][order(antibiotic, -N)]
+
+# Add the sample's client and receipt date (the tables join on sample_uid).
+ecoli[samples[, .(sample_uid, client_title, date_received)],
+      on = "sample_uid", nomatch = NULL]
+```
+
+`category` is the decoded S/I/R value; `mic` and `zone` keep the raw
+measurements. Filter on `reportable` to reproduce what the laboratory actually
+reported.
+
+
 See `vignette("pipelines", package = "sen8r")` for writing these to files on a
 schedule.

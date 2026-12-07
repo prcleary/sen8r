@@ -23,6 +23,10 @@ is for people implementing or extending an import.
 | `senaite_check_workbook(wb)` | Offline validation; returns a data.table of issues. |
 | `senaite_import_workbook(wb, dry_run, ...)` | Plan or apply, in dependency order. |
 | `senaite_export_setup(path, complete)` | Read an instance back into the workbook format. |
+| `senaite_compare_workbooks(input, exported)` | Check that every non-blank input cell reached the instance. |
+| `senaite_example_workbook()` / `senaite_write_example_workbook(path)` | The shipped example laboratory, as a list or a file. |
+| `senaite_write_workbook(wb, path)` | Write any workbook list to an .xlsx file. |
+| `senaite_convert_legacy_export(path)` | Map an older Bika/SENAITE setup export to the workbook format. |
 
 ## Read and check
 
@@ -59,13 +63,24 @@ Use `sheets = c("Departments", "AnalysisServices")` to import a subset, and
 
 `ResultOptions`, `SpecRanges`, `TemplateServices`, `TemplatePartitions` and
 `Breakpoints` are separate sheets keyed by the parent's natural key. The engine
-attaches the rows to their parent and writes them as a list of dicts.
+attaches the rows to their parent and writes them as a list of dicts. An
+`AnalysisSpec` is keyed by its **title**, so a sample type may have more than one
+spec; `SpecRanges` uses that title too.
 
 ## Export and compare
 
 ```{r}
 senaite_export_setup("exported.xlsx", profile = "lab")
+problems <- senaite_compare_workbooks("setup.xlsx", "exported.xlsx")
+problems  # zero rows means every input value reached the instance
 ```
+
+The comparison is deliberately forgiving about representation and strict about
+meaning: case is ignored, numbers are compared numerically, and `;`-separated
+lists as sets. Blank input cells are not compared, because a blank cell leaves
+the existing value unchanged. Child rows are matched under their parent key.
+A changed value is reported with both sides, for example
+`price: workbook '8.50' vs export '9.00'`.
 
 `complete = TRUE` exports all available fields, the current Settings values and
 the lab user accounts (without passwords), plus a `_meta` provenance sheet. The
@@ -75,8 +90,51 @@ A scripted end-to-end run (import → re-run must be all `unchanged` → export 
 compare) is `dev/e2e-build.R`; the fresh-instance walkthrough is
 `dev/e2e-walkthrough.md`.
 
+## Start from the example
+
+```{r}
+senaite_write_example_workbook("example.xlsx")
+wb <- senaite_example_workbook()   # the same content, in memory
+names(wb)
+```
+
+The example is a fictional but plausible laboratory (GLASS/CLSI values). Edit a
+copy rather than building every sheet from scratch. `senaite_write_workbook()`
+writes a modified list back to disk.
+
+## Settings beyond the curated list
+
+The `Settings` sheet accepts the friendly names from `senaite_write_template()`
+and any key addressed as `<target>:<key>`:
+
+```{r}
+settings <- data.frame(
+  setting = c("self_verification", "bika_setup:AutoLogOff",
+              "registry:senaite.patient.gender_visible"),
+  value = c("true", "60", "true")
+)
+```
+
+Targets are `bika_setup`, `setup` and `registry`. An untyped value is converted
+using the current value's type (boolean, integer, number or text), so a boolean
+key never receives the string `"true"`.
+
+## Converting a legacy export
+
+```{r}
+wb <- senaite_convert_legacy_export("legacy-export/")   # CSV files or .xlsx
+senaite_check_workbook(wb)
+senaite_write_workbook(wb, "converted.xlsx")
+```
+
+The converter matches sheets by workbook sheet name, entity type or portal type,
+and columns by workbook column, write key or read key, ignoring case and
+punctuation. It fills every target column, so the result can be checked and
+edited. References must be readable values (titles, keywords, emails), not UIDs;
+unmapped columns are reported and dropped (`strict = TRUE` makes them an error).
+
 ## What stays manual
 
 See the write-coverage evidence in `vignette("senaite-api", package = "sen8r")`.
-In short: calculations, the laboratory supervisor, editing add-on-created AST
-services, some DX reference fields, report templates and dynamic specs.
+In short: calculations, the laboratory supervisor, sample-point sample-types,
+editing add-on-created AST services, report templates and dynamic specs.

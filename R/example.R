@@ -1,12 +1,8 @@
 # The example laboratory: a plausible, GLASS/CLSI-ready metadata set as a
-# workbook (a named list of data.frames, one per sheet).
-#
-# This is dev/example content, not package logic: it exercises the registry and
-# the workbook engine with realistic values. dev/e2e-build.R imports it, checks
-# it, re-runs it and compares an export against it.
-#
-# Rows are built with every template column present (empty cells are blank), so
-# the workbook is a drop-in for senaite_read_workbook() output.
+# workbook. This is package content (not dev-only) so users can generate a
+# realistic starting workbook. Rows are built with every template column
+# present (empty cells are blank), so the result is a drop-in for
+# senaite_read_workbook() output.
 
 # One sheet: a list of named rows, expanded to the sheet's full column set.
 example_sheet <- function(columns, rows = list()) {
@@ -35,8 +31,20 @@ example_child <- function(sheet, rows = list()) {
   example_sheet(cs$columns, rows)
 }
 
-# The example laboratory workbook.
-example_lab_workbook <- function() {
+#' An example laboratory workbook
+#'
+#' A plausible, GLASS/CLSI-ready metadata set as a workbook: a named list of
+#' data frames, one per sheet, with realistic values. It exercises the registry
+#' and the workbook engine and is the basis of the shipped example file. Use
+#' [senaite_write_example_workbook()] to save it, then edit the copy.
+#'
+#' @returns A named list of data frames (the workbook).
+#' @seealso [senaite_write_example_workbook()], [senaite_check_workbook()]
+#' @export
+#' @examples
+#' wb <- senaite_example_workbook()
+#' names(wb)
+senaite_example_workbook <- function() {
   list(
     Settings = example_fill("Settings", list(
       list(setting = "self_verification", value = "true"),
@@ -166,7 +174,7 @@ example_lab_workbook <- function() {
            point_of_capture = "lab", result_type = "multiselect")
     )),
     AnalysisSpecs = example_fill("AnalysisSpecs", list(
-      list(sampletype = "Stool")
+      list(title = "Stool", sampletype = "Stool")
     )),
     AnalysisProfiles = example_fill("AnalysisProfiles", list(
       # The profile's analyses grid cannot be set through the API: set it in
@@ -285,7 +293,7 @@ example_lab_workbook <- function() {
       list(service = "gram_stain", result_value = "negative", result_text = "Gram negative")
     )),
     SpecRanges = example_child("SpecRanges", list(
-      list(sampletype = "Stool", keyword = "colony_count", min = "0", max = "100")
+      list(title = "Stool", keyword = "colony_count", min = "0", max = "100")
     )),
     TemplateServices = example_child("TemplateServices", list(
       list(template = "Example Stool template", service = "blood_culture",
@@ -318,16 +326,22 @@ example_lab_workbook <- function() {
   )
 }
 
-# Save a workbook (named list of data.frames) to an .xlsx file.
-write_workbook_list <- function(wb, path) {
-  out <- openxlsx2::wb_workbook()
-  for (sn in names(wb)) {
-    df <- wb[[sn]]
-    out$add_worksheet(sn)
-    df <- df[, setdiff(names(df), ".row"), drop = FALSE]
-    if (ncol(df) && nrow(df)) out$add_data(sn, df)
-    else if (ncol(df)) out$add_data(sn, df[0, , drop = FALSE])
+
+#' Write the example workbook to a file
+#'
+#' Writes [senaite_example_workbook()] to an .xlsx file. The result passes
+#' [senaite_check_workbook()] offline; edit a copy for a real laboratory.
+#'
+#' @param path File path to write.
+#' @returns Invisibly, the path.
+#' @seealso [senaite_example_workbook()]
+#' @export
+#' @examples
+#' path <- tempfile(fileext = ".xlsx")
+#' senaite_write_example_workbook(path)
+senaite_write_example_workbook <- function(path = "example-setup.xlsx") {
+  if (!is.character(path) || length(path) != 1L || is.na(path) || !nzchar(path)) {
+    stop("`path` must be a non-empty file path.", call. = FALSE)
   }
-  openxlsx2::wb_save(out, path)
-  invisible(path)
+  senaite_write_workbook(senaite_example_workbook(), path)
 }

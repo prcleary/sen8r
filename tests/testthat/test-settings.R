@@ -80,3 +80,49 @@ test_that("a registry setting is patched through @registry", {
                    "https://lims.example.org/senaite/@registry")
   expect_true(log$rest[[2]]$body$"senaite.patient.gender_visible")
 })
+
+test_that("a qualified name addresses any bika_setup key", {
+  r <- senaite_apply_setting("bika_setup:CustomFlag", "true", dry_run = TRUE)
+  expect_identical(r$action, "update")
+  expect_true(r$value)
+  expect_identical(r$setting, "bika_setup:CustomFlag")
+})
+
+test_that("a qualified registry key infers its kind from the current value", {
+  log <- local_fake_senaite(
+    rest = function(method, url, body, encoding) {
+      if (method == "GET") {
+        expect_match(url, "/@registry/senaite.custom.retries$")
+        return(3L)
+      }
+      NULL
+    })
+  r <- senaite_apply_setting("registry:senaite.custom.retries", "5",
+                             dry_run = FALSE)
+  expect_identical(r$action, "update")
+  expect_identical(r$value, 5L)
+  expect_identical(log$rest[[2]]$body$"senaite.custom.retries", 5L)
+})
+
+test_that("an unreadable qualified value falls back to the sheet text", {
+  expect_identical(senaite_setting_spec("setup:custom_text")$kind, "auto")
+  expect_identical(infer_setting_kind("hello"), "text")
+  expect_identical(infer_setting_kind("true"), "boolean")
+  expect_identical(infer_setting_kind("42"), "integer")
+  expect_identical(infer_setting_kind("4.5"), "number")
+})
+
+test_that("an unknown target is reported with the alternatives", {
+  expect_error(senaite_apply_setting("elsewhere:key", "1", dry_run = TRUE),
+               "Use bika_setup, setup or registry")
+})
+
+test_that("the check accepts qualified setting names", {
+  wb <- list(Settings = data.frame(
+    setting = c("bika_setup:CustomFlag", "registry:senaite.custom.retries",
+                "nowhere:key"),
+    value = c("true", "5", "1"), .row = 2:4, stringsAsFactors = FALSE))
+  issues <- senaite_check_workbook(wb)
+  expect_equal(sum(issues$issue == "Unknown setting"), 1L)
+  expect_equal(nrow(issues), 1L)
+})

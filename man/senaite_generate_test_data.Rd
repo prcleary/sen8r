@@ -30,6 +30,8 @@ object ids). Refuses a profile that is not marked \code{test_instance = TRUE}.
 }
 \examples{
 \dontrun{
-senaite_generate_test_data(n = 10, seed = 1, profile = "sandbox")
+# Deterministic: the same seed and instance metadata give the same values.
+run <- senaite_generate_test_data(n = 50, seed = 42, profile = "sandbox")
+run[, .(samples = .N, patients = uniqueN(patient_mrn))]
 }
 }

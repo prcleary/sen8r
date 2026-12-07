@@ -33,6 +33,13 @@ array values become JSON text.
 }
 \examples{
 \dontrun{
-senaite_extract_samples(profile = "lab")
+library(data.table)
+samples <- senaite_extract_samples(profile = "lab")
+samples[, .(sample_id, client_title, sample_type_title, date_received)]
+# Only verified samples received this year.
+samples[review_state == "verified" &
+          date_received >= as.Date("2026-01-01")]
+# Custom metadata fields become columns automatically.
+names(samples)
 }
 }

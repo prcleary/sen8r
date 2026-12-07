@@ -61,11 +61,43 @@ order, and the child-table sheets (`ResultOptions`, `SpecRanges`,
 lab needs. Reference columns take a readable value (a manager's email, an
 antibiotic abbreviation) and are resolved to UIDs on import. A bundled example
 (a fictional laboratory) is at `system.file("extdata", "example-setup.xlsx",
-package = "sen8r")`.
+package = "sen8r")`; write a fresh copy with
+`senaite_write_example_workbook("example.xlsx")`.
 
 The creation order is handled for you: laboratory → contacts → users →
 departments → clients → sample types → services → AMR types → profiles/templates.
 See `senaite_types(writable_only = TRUE)`.
+
+### The type registry reference
+
+The tables below are generated from the registry when this guide is built, so
+they always match the code. `senaite_types()` lists every writable type in
+creation order; `senaite_fields(type)` lists its columns, the API key each is
+written to, whether it is required or updatable, reference targets and fixed
+choices.
+
+```{r registry-types, eval = TRUE, results = "asis"}
+library(sen8r)
+types <- as.data.frame(senaite_types(writable_only = TRUE))
+knitr::kable(
+  types[, c("type", "sheet", "key", "framework", "write_method")],
+  caption = "Writable types, in creation order"
+)
+```
+
+```{r registry-fields, eval = TRUE, results = "asis"}
+for (tp in types$type) {
+  f <- as.data.frame(senaite_fields(tp))
+  f$choices <- vapply(f$choices, function(x) paste(x, collapse = ", "),
+                      character(1))
+  f <- f[, c("column", "kind", "required", "updatable", "to", "match",
+             "choices", "help")]
+  keep <- vapply(f, function(x) any(!is.na(x) & nzchar(as.character(x))),
+                 logical(1))
+  cat("\n#### ", tp, "\n\n", sep = "")
+  print(knitr::kable(f[, keep, drop = FALSE]))
+}
+```
 
 ## 4. Check and dry-run
 
@@ -124,11 +156,15 @@ for each item is in `vignette("senaite-api", package = "sen8r")`.
 
 ```{r}
 senaite_export_setup("exported.xlsx", profile = "lab")
+senaite_compare_workbooks("setup.xlsx", "exported.xlsx")  # zero rows = match
 ```
 
 The export writes the instance's setup back to the workbook format so you can
-compare or back it up. `complete = TRUE` exports everything available for moving
-to a new instance (all fields, current Settings, lab user accounts).
+compare or back it up. `senaite_compare_workbooks()` checks every non-blank input
+cell against the export (case-insensitively, numerically, and `;` lists as sets)
+and reports any difference with both values. `complete = TRUE` exports everything
+available for moving to a new instance (all fields, current Settings, lab user
+accounts).
 
 See also `vignette("workbook-import", package = "sen8r")` for the implementer's
 view, and `dev/e2e-walkthrough.md` for the scripted acceptance run.

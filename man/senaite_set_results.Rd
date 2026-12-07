@@ -30,7 +30,12 @@ Refuses a profile that is not marked \code{test_instance = TRUE}.
 }
 \examples{
 \dontrun{
-senaite_set_results(sample_uid, list(colony_count = "42"),
-  submit = TRUE, profile = "sandbox")
+# One result per keyword; a multi-valued result is a character vector.
+senaite_set_results(
+  sample_uid,
+  list(colony_count = "42",
+       senaite_ast_identification = c("Escherichia coli", "Klebsiella pneumoniae")),
+  submit = TRUE, profile = "sandbox"
+)
 }
 }

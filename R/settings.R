@@ -4,6 +4,12 @@
 #   - setup (DX)       -> PATCH <site>/setup
 #   - Plone registry   -> PATCH <site>/@registry
 # A blank value leaves the setting unchanged.
+#
+# The sheet may use a curated friendly name (see senaite_settings_map()) or
+# address any key directly as "<target>:<key>", e.g.
+#   bika_setup:AutoLogOff
+#   setup:show_lab_name_in_login
+#   registry:senaite.patient.gender_visible
 
 # Curated site settings: name -> target, API key and value kind.
 senaite_settings_map <- function() {
@@ -20,10 +26,53 @@ senaite_settings_map <- function() {
   )
 }
 
+# Resolve a Settings-sheet name to list(name, target, key, kind). A qualified
+# name ("target:key") accepts any key and infers its kind from the current value
+# (or from the sheet value when the current value cannot be read).
+senaite_setting_spec <- function(name) {
+  name <- trimws(as.character(name)[1L])
+  if (is.na(name) || !nzchar(name)) {
+    stop("A setting name must be a non-empty string.", call. = FALSE)
+  }
+  map <- senaite_settings_map()
+  if (name %in% names(map)) {
+    return(c(list(name = name), map[[name]]))
+  }
+  parts <- regmatches(name, regexec("^(@?[A-Za-z_]+)\\s*:\\s*(.+)$", name))[[1L]]
+  if (!length(parts)) {
+    stop("Unknown setting '", name, "'. Use a known name (",
+         paste(names(map), collapse = ", "),
+         ") or '<target>:<key>' with target bika_setup, setup or registry.",
+         call. = FALSE)
+  }
+  target <- tolower(parts[[2L]])
+  if (identical(target, "@registry")) target <- "registry"
+  if (!target %in% c("bika_setup", "setup", "registry")) {
+    stop("Unknown setting target '", parts[[2L]],
+         "'. Use bika_setup, setup or registry.", call. = FALSE)
+  }
+  key <- trimws(parts[[3L]])
+  if (!nzchar(key)) stop("A setting key must not be empty.", call. = FALSE)
+  list(name = name, target = target, key = key, kind = "auto")
+}
+
+# Decide how to send an untyped setting value. The current value wins when it
+# is available (so a boolean key never receives the string "true"); otherwise
+# the sheet text is inspected.
+infer_setting_kind <- function(value, current = NULL) {
+  if (is.logical(current)) return("boolean")
+  if (is.integer(current)) return("integer")
+  if (is.numeric(current)) return("number")
+  v <- tolower(trimws(as.character(value)))
+  if (v %in% c("true", "false", "yes", "no")) return("boolean")
+  if (grepl("^-?[0-9]+$", v)) return("integer")
+  if (grepl("^-?([0-9]+\\.?[0-9]*|\\.[0-9]+)$", v)) return("number")
+  "text"
+}
+
 # Read one setting's current value (NULL when it cannot be read).
 senaite_setting_value <- function(name, profile = senaite_default_profile()) {
-  spec <- senaite_settings_map()[[name]]
-  if (is.null(spec)) stop("Unknown setting '", name, "'.", call. = FALSE)
+  spec <- senaite_setting_spec(name)
   auth <- senaite_credentials(profile)
   if (identical(spec$target, "registry")) {
     # plone.restapi answers @registry/<key> with the bare JSON value.
@@ -35,21 +84,27 @@ senaite_setting_value <- function(name, profile = senaite_default_profile()) {
   rec[[spec$key]]
 }
 
+# The kind to use for a sheet value. An untyped (qualified) name infers it from
+# the current value when one was read, otherwise from the sheet text.
+setting_value_kind <- function(spec, value, current = NULL) {
+  if (!identical(spec$kind, "auto")) return(spec$kind)
+  infer_setting_kind(value, current)
+}
+
 # Apply one setting. Returns a list(action, setting). A blank value is a no-op.
 senaite_apply_setting <- function(name, value, profile = senaite_default_profile(),
                                   dry_run = TRUE) {
-  map <- senaite_settings_map()
-  spec <- map[[name]]
-  if (is.null(spec)) stop("Unknown setting '", name, "'.", call. = FALSE)
+  spec <- senaite_setting_spec(name)
   if (is_blank_value(value)) {
-    return(list(action = "unchanged", setting = name))
+    return(list(action = "unchanged", setting = spec$name))
   }
-  v <- convert_value(list(kind = spec$kind, column = name), value)
-  if (dry_run) return(list(action = "update", setting = name, value = v))
+  current <- tryCatch(senaite_setting_value(spec, profile), error = function(e) NULL)
+  kind <- setting_value_kind(spec, value, current)
+  v <- convert_value(list(kind = kind, column = spec$name), value)
+  if (dry_run) return(list(action = "update", setting = spec$name, value = v))
 
-  current <- tryCatch(senaite_setting_value(name, profile), error = function(e) NULL)
   if (!is.null(current) && identical(current, v)) {
-    return(list(action = "unchanged", setting = name, value = v))
+    return(list(action = "unchanged", setting = spec$name, value = v))
   }
 
   auth <- senaite_credentials(profile)
@@ -57,5 +112,5 @@ senaite_apply_setting <- function(name, value, profile = senaite_default_profile
   path <- if (identical(spec$target, "registry")) "@registry" else spec$target
   senaite_request("PATCH", paste0(auth$base_url, "/", path), auth,
                   body = body, encoding = "json")
-  list(action = "update", setting = name, value = v)
+  list(action = "update", setting = spec$name, value = v)
 }

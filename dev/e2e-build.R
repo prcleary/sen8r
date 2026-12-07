@@ -26,7 +26,6 @@ pkgload::load_all(".", quiet = TRUE)
 if (nzchar(Sys.getenv("KEYRING_PASSPHRASE"))) {
   keyring::backend_file$new()$keyring_unlock(password = Sys.getenv("KEYRING_PASSPHRASE"))
 }
-source(file.path("dev", "example-lab.R"))
 
 args <- commandArgs(trailingOnly = TRUE)
 opt <- function(name, default = NULL) {
@@ -46,111 +45,19 @@ skip <- if (!is.null(opt("--skip"))) strsplit(opt("--skip"), ",", fixed = TRUE)[
 fail <- function(...) stop(..., call. = FALSE)
 section <- function(title) cat("\n== ", title, " ==\n", sep = "")
 
-# ---- Comparison of the workbook with an export ------------------------------
-# Every non-blank input cell must appear in the export row with the same value
-# (case-insensitive; numbers compared numerically; ';' lists as sets). Blank
-# input cells are not compared: a blank cell leaves the value unchanged.
-
-norm_value <- function(x) {
-  x <- trimws(as.character(x))
-  x[is.na(x)] <- ""
-  x
-}
-
-same_value <- function(a, b) {
-  a <- norm_value(a)
-  b <- norm_value(b)
-  if (!nzchar(a)) return(TRUE)
-  if (!nzchar(b)) return(FALSE)
-  an <- suppressWarnings(as.numeric(a))
-  bn <- suppressWarnings(as.numeric(b))
-  if (!is.na(an) && !is.na(bn)) return(isTRUE(all.equal(an, bn)))
-  al <- trimws(strsplit(tolower(a), ";", fixed = TRUE)[[1L]])
-  bl <- trimws(strsplit(tolower(b), ";", fixed = TRUE)[[1L]])
-  if (length(al) > 1L || length(bl) > 1L) return(setequal(al, bl))
-  tolower(a) == tolower(b)
-}
-
-compare_row <- function(input_row, exported_row, columns) {
-  for (col in columns) {
-    if (!(col %in% names(exported_row))) return(paste0(col, ": column missing from export"))
-    if (!same_value(input_row[[col]], exported_row[[col]])) {
-      return(paste0(col, ": workbook '", norm_value(input_row[[col]]),
-                    "' vs export '", norm_value(exported_row[[col]]), "'"))
-    }
-  }
-  character()
-}
-
-compare_workbooks <- function(input, exported) {
-  issues <- list()
-  add <- function(sheet, row, issue) {
-    issues[[length(issues) + 1L]] <<- data.frame(
-      sheet = sheet, row = as.integer(row), issue = issue, stringsAsFactors = FALSE)
-  }
-  match_rows <- function(edf, key_col, value) {
-    if (is.na(key_col)) return(1L)
-    which(tolower(norm_value(edf[[key_col]])) == tolower(norm_value(value)))
-  }
-  for (spec in workbook_sheets()) {
-    sn <- spec$sheet
-    if (spec$mode %in% c("user", "settings")) next
-    idf <- input[[sn]]
-    if (is.null(idf) || !nrow(idf)) next
-    edf <- exported[[sn]]
-    if (is.null(edf) || !nrow(edf)) { add(sn, NA, "Sheet missing from export"); next }
-    key_col <- if (identical(sn, "Laboratory")) names(idf)[1L] else {
-      entity <- senaite_entity(spec$entity)
-      if (!is.na(entity$key) && entity$key %in% names(idf)) entity$key else names(idf)[1L]
-    }
-    cols <- setdiff(names(idf), ".row")
-    for (i in seq_len(nrow(idf))) {
-      row <- idf[i, , drop = FALSE]
-      cand <- match_rows(edf, key_col, row[[key_col]])
-      if (!length(cand)) {
-        add(sn, row$.row, paste0("row not found in export (", key_col, " = '",
-                                 norm_value(row[[key_col]]), "')"))
-        next
-      }
-      problems <- lapply(cand, function(j) compare_row(row, edf[j, , drop = FALSE], cols))
-      if (!length(problems) || !any(lengths(problems) == 0L)) add(sn, row$.row, problems[[1L]])
-    }
-  }
-  # Child-table sheets: every input row must be one of the parent's exported rows.
-  for (cs in child_sheet_specs()) {
-    idf <- input[[cs$sheet]]
-    if (is.null(idf) || !nrow(idf)) next
-    edf <- exported[[cs$sheet]]
-    if (is.null(edf) || !nrow(edf)) { add(cs$sheet, NA, "Sheet missing from export"); next }
-    cols <- setdiff(names(idf), ".row")
-    for (i in seq_len(nrow(idf))) {
-      row <- idf[i, , drop = FALSE]
-      cand <- which(tolower(norm_value(edf[[cs$key]])) ==
-                      tolower(norm_value(row[[cs$key]])))
-      ok <- length(cand) && any(vapply(cand, function(j)
-        length(compare_row(row, edf[j, , drop = FALSE], cols)) == 0L, logical(1)))
-      if (!ok) add(cs$sheet, row$.row, paste0("row not found under '",
-                                             norm_value(row[[cs$key]]), "' in export"))
-    }
-  }
-  if (!length(issues)) {
-    return(data.frame(sheet = character(), row = integer(), issue = character(),
-                      stringsAsFactors = FALSE))
-  }
-  do.call(rbind, issues)
-}
+# The comparison lives in the package: senaite_compare_workbooks().
 
 # The workbook: the shipped example, the in-memory example, or a file.
 wb <- if (!is.null(opt("--workbook"))) {
   senaite_read_workbook(opt("--workbook"))
-} else example_lab_workbook()
+} else senaite_example_workbook()
 sheets <- sheets %||% names(wb)
 if (length(skip)) sheets <- setdiff(sheets, skip)
 wb <- wb[names(wb) %in% sheets]
 sheets <- names(wb)
 
 if (!is.null(opt("--write-workbook"))) {
-  write_workbook_list(wb, opt("--write-workbook"))
+  senaite_write_workbook(wb, opt("--write-workbook"))
   cat("Wrote workbook to", opt("--write-workbook"), "\n")
 }
 
@@ -220,7 +127,7 @@ if (!flag("--no-export")) {
   senaite_export_setup(export_path, profile = profile)
   exported <- senaite_read_workbook(export_path)
   cat("Exported", length(exported), "sheets to", export_path, "\n")
-  cmp <- compare_workbooks(wb, exported)
+  cmp <- senaite_compare_workbooks(wb, exported)
   if (nrow(cmp)) {
     print(utils::head(cmp, 60), row.names = FALSE)
     fail(nrow(cmp), " exported value(s) do not match the workbook.")

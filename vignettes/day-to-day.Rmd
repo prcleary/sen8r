@@ -157,7 +157,7 @@ dep(c("Microbiology", "Chemistry"), from = "title", to = "uid")
 misspelled index cannot silently return everything:
 
 ```{r}
-senaite_search("senaite_catalog_sample",
+senaite_search("analysisrequest",
                query = list(review_state = "verified",
                             getDateReceived = "2026-01-01"),
                profile = "lab")

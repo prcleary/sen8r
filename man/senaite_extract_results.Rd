@@ -33,6 +33,11 @@ analysis's result options. Columns are renamed to stable snake_case names.
 }
 \examples{
 \dontrun{
-senaite_extract_results(profile = "lab")
+library(data.table)
+results <- senaite_extract_results(profile = "lab")
+# Decoded positive results by service and sample type.
+results[result_text == "Positive", .N, by = .(keyword, sample_type_title)]
+# Analyses only, without the sample and patient join.
+senaite_extract_results(profile = "lab", join = FALSE)
 }
 }

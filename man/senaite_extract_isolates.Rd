@@ -47,7 +47,17 @@ antibiotic (plus MIC and zone diameter columns when recorded). Built from
 }
 \examples{
 \dontrun{
-senaite_extract_isolates(profile = "lab",
-  admission_field = "DateOfHospitalisation", origin = TRUE)
+library(data.table)
+isolates <- senaite_extract_isolates(
+  profile = "lab",
+  admission_field = "DateOfHospitalisation",  # senaite.starter field
+  origin = TRUE                               # GLASS hospital/community
+)
+isolates[, .(sample_id, organism, origin)]
+# The per-antibiotic S/I/R columns.
+names(isolates)[grepl("_ND|_NM", names(isolates))]
+# A keyed pseudonym instead of the patient id, for sharing.
+senaite_extract_isolates(profile = "lab", pseudonymise = TRUE,
+                         hash_key = Sys.getenv("SEN8R_HASH_KEY"))
 }
 }

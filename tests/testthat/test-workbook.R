@@ -112,7 +112,7 @@ test_that("the export maps records back to readable workbook values", {
     }
     if (path == "analysisspec") {
       return(collection_response(list(list(
-        uid = "sp1", SampleType = "st1",
+        uid = "sp1", title = "Stool", SampleType = "st1",
         ResultsRange = list(list(keyword = "colony_count", min = "0", max = "100"))))))
     }
     collection_response(list())
@@ -127,7 +127,7 @@ test_that("the export maps records back to readable workbook values", {
   # A FALSE boolean stored as absent is exported explicitly.
   expect_identical(wb$SampleTypes$hazardous, "FALSE")
   # A child sheet's reference parent key is exported as the readable value.
-  expect_identical(wb$SpecRanges$sampletype, "Stool")
+  expect_identical(wb$SpecRanges$title, "Stool")
 })
 
 test_that("the check rejects a result type outside SENAITE's list", {
@@ -270,4 +270,24 @@ test_that("a workbook import returns generated user passwords once", {
   pw <- attr(res, "passwords")
   expect_named(pw, "newuser")
   expect_identical(nchar(pw[["newuser"]]), 16L)
+})
+
+test_that("the check reports missing required columns instead of failing", {
+  wb <- list(Departments = data.frame(
+    title = "Microbiology", department_id = "MICRO",
+    stringsAsFactors = FALSE))
+  wb$Departments$.row <- 2L
+  issues <- senaite_check_workbook(wb)
+  expect_true(any(issues$issue == "Missing required column" &
+                    issues$column == "manager"))
+})
+
+test_that("the check reports a child sheet without its parent key", {
+  wb <- list(ResultOptions = data.frame(
+    result_value = "0", result_text = "Negative",
+    stringsAsFactors = FALSE))
+  wb$ResultOptions$.row <- 2L
+  issues <- senaite_check_workbook(wb)
+  expect_true(any(issues$issue == "Missing parent key column" &
+                    issues$column == "service"))
 })

@@ -23,8 +23,12 @@
 #'   collection returns an empty list. A non-collection response is an error.
 #' @examples
 #' \dontrun{
+#' # Catalog metadata is fast; complete = TRUE reads full records.
 #' samples <- senaite_get("analysisrequest",
-#'                        query = list(review_state = "verified"), complete = TRUE)
+#'                        query = list(review_state = "verified"))
+#' # A flattened data.table, one row per record.
+#' senaite_get("analysisrequest", query = list(review_state = "verified"),
+#'             flatten = TRUE)
 #' }
 #' @export
 senaite_get <- function(type, query = list(), complete = FALSE, children = FALSE,
@@ -125,7 +129,9 @@ senaite_get <- function(type, query = list(), complete = FALSE, children = FALSE
 #' @returns The record as a named list.
 #' @examples
 #' \dontrun{
-#' senaite_get_record("0123456789abcdef0123456789abcdef", profile = "lab")
+#' rec <- senaite_get_record("0123456789abcdef0123456789abcdef", profile = "lab")
+#' rec$Client        # the client record (a list, not a UID)
+#' rec$getRequestID  # the sample id
 #' }
 #' @export
 senaite_get_record <- function(uid, profile = senaite_default_profile()) {
@@ -238,7 +244,7 @@ senaite_catalog_indexes <- function(catalog_id, profile = senaite_default_profil
 #' @returns As [senaite_get()].
 #' @examples
 #' \dontrun{
-#' senaite_search("senaite_catalog_sample",
+#' senaite_search("analysisrequest",
 #'   query = list(review_state = "verified"), profile = "lab")
 #' }
 #' @export

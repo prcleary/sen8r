@@ -221,6 +221,48 @@ senaite_write_template <- function(path) {
   invisible(path)
 }
 
+#' Write a workbook to a file
+#'
+#' Writes a named list of data frames (one per sheet) to an .xlsx file, ready
+#' for [senaite_check_workbook()] and [senaite_import_workbook()]. The internal
+#' `.row` column, when present, is not written.
+#'
+#' @param wb A workbook: a named list of data frames, as returned by
+#'   [senaite_read_workbook()], [senaite_export_setup()] or
+#'   [senaite_example_workbook()].
+#' @param path File path to write.
+#' @returns Invisibly, the path.
+#' @seealso [senaite_read_workbook()], [senaite_write_example_workbook()]
+#' @export
+#' @examples
+#' wb <- list(Departments = data.frame(
+#'   department_id = "MICRO", title = "Microbiology",
+#'   stringsAsFactors = FALSE))
+#' path <- tempfile(fileext = ".xlsx")
+#' senaite_write_workbook(wb, path)
+senaite_write_workbook <- function(wb, path) {
+  if (!is.list(wb) || is.null(names(wb)) || any(!nzchar(names(wb)))) {
+    stop("`wb` must be a named list of data frames, one per sheet.",
+         call. = FALSE)
+  }
+  if (!is.character(path) || length(path) != 1L || is.na(path) || !nzchar(path)) {
+    stop("`path` must be a non-empty file path.", call. = FALSE)
+  }
+  out <- openxlsx2::wb_workbook()
+  for (sn in names(wb)) {
+    df <- wb[[sn]]
+    if (!is.data.frame(df)) {
+      stop("Sheet '", sn, "' is not a data frame.", call. = FALSE)
+    }
+    out$add_worksheet(sn)
+    df <- df[, setdiff(names(df), ".row"), drop = FALSE]
+    if (ncol(df) && nrow(df)) out$add_data(sn, df)
+    else if (ncol(df)) out$add_data(sn, df[0, , drop = FALSE])
+  }
+  openxlsx2::wb_save(out, path)
+  invisible(path)
+}
+
 #' Read a setup workbook, keeping every column as text
 #'
 #' @param path Path to the .xlsx workbook.
@@ -275,7 +317,10 @@ senaite_check_workbook <- function(wb) {
     issues[[length(issues) + 1L]] <<- data.frame(sheet = sheet,
       row = as.integer(row), column = column, issue = issue, stringsAsFactors = FALSE)
   }
-  blank <- function(x) is.na(x) | !nzchar(trimws(as.character(x)))
+  blank <- function(x) {
+    if (is.null(x) || !length(x)) return(TRUE)
+    is.na(x) | !nzchar(trimws(as.character(x)))
+  }
 
   for (spec in workbook_sheets()) {
     sn <- spec$sheet
@@ -285,6 +330,7 @@ senaite_check_workbook <- function(wb) {
     req <- sheet_required(spec)
     unknown <- setdiff(setdiff(names(df), ".row"), cols)
     for (u in unknown) add(sn, NA, u, "Unknown column")
+    for (r in setdiff(req, names(df))) add(sn, NA, r, "Missing required column")
     for (i in seq_len(nrow(df))) {
       for (r in req) {
         if (r %in% names(df) && isTRUE(blank(df[[r]][i]))) {
@@ -294,23 +340,24 @@ senaite_check_workbook <- function(wb) {
     }
     # Duplicate natural keys within the sheet.
     if (identical(spec$mode, "settings")) {
-      known <- senaite_settings_map()
       for (i in seq_len(nrow(df))) {
         s <- df$setting[i]
         if (blank(s)) next
-        if (!(s %in% names(known))) {
+        spec_setting <- tryCatch(senaite_setting_spec(s), error = function(e) NULL)
+        if (is.null(spec_setting)) {
           add(sn, df$.row[i], "setting", "Unknown setting")
           next
         }
         v <- df$value[i]
         if (blank(v)) next
+        kind <- setting_value_kind(spec_setting, v)
         ok <- tryCatch({
-          convert_value(list(kind = known[[s]]$kind, column = s), v)
+          convert_value(list(kind = kind, column = s), v)
           TRUE
         }, error = function(e) FALSE)
         if (!ok) add(sn, df$.row[i], "value",
-                     paste0("Must be ", if (identical(known[[s]]$kind, "integer")) "an" else "a",
-                            " ", known[[s]]$kind, " value"))
+                     paste0("Must be ", if (identical(kind, "integer")) "an" else "a",
+                            " ", kind, " value"))
       }
     } else if (!identical(spec$mode, "user")) {
       entity <- senaite_entity(spec$entity)
@@ -337,6 +384,11 @@ senaite_check_workbook <- function(wb) {
     if (is.null(cdf) || !nrow(cdf)) next
     unknown <- setdiff(setdiff(names(cdf), ".row"), cs$columns)
     for (u in unknown) add(cs$sheet, NA, u, "Unknown column")
+    for (r in setdiff(cs$required, names(cdf))) add(cs$sheet, NA, r, "Missing required column")
+    if (!(cs$key %in% names(cdf))) {
+      add(cs$sheet, NA, cs$key, "Missing parent key column")
+      next
+    }
     parent_df <- wb[[senaite_entity(cs$entity)$sheet]]
     parent_keys <- if (!is.null(parent_df)) {
       pk <- senaite_entity(cs$entity)$key
@@ -359,7 +411,7 @@ senaite_check_workbook <- function(wb) {
   # must exist among the LabContacts emails.
   emails <- if (!is.null(wb$LabContacts)) wb$LabContacts$email_address else character()
   emails <- emails[!blank(emails)]
-  if (!is.null(wb$Departments)) {
+  if (!is.null(wb$Departments) && "manager" %in% names(wb$Departments)) {
     for (i in seq_len(nrow(wb$Departments))) {
       m <- wb$Departments$manager[i]
       if (!blank(m) && !(m %in% emails)) {
@@ -368,7 +420,8 @@ senaite_check_workbook <- function(wb) {
       }
     }
   }
-  if (!is.null(wb$LabContactDepartments)) {
+  if (!is.null(wb$LabContactDepartments) &&
+      "email_address" %in% names(wb$LabContactDepartments)) {
     for (i in seq_len(nrow(wb$LabContactDepartments))) {
       e <- wb$LabContactDepartments$email_address[i]
       if (!blank(e) && !(e %in% emails)) {

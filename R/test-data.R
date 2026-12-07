@@ -139,8 +139,17 @@ senaite_create_patient <- function(mrn, firstname = "Test", surname = "Patient",
 #'   `review_state`).
 #' @examples
 #' \dontrun{
-#' senaite_create_sample(client = "EXH", sample_type = "Blood",
-#'   services = c("colony_count"), patient = "MRN-001", profile = "sandbox")
+#' # A complete disposable workflow: patient, sample, results, verify.
+#' senaite_create_patient("MRN-001", firstname = "Ada", surname = "Lovelace",
+#'                        profile = "sandbox")
+#' s <- senaite_create_sample(
+#'   client = "EXH", sample_type = "Blood",
+#'   services = c("colony_count", "gram_stain"),
+#'   patient = "MRN-001", priority = 1L, profile = "sandbox"
+#' )
+#' senaite_do_transition(s, "receive", profile = "sandbox")
+#' senaite_set_results(s, list(colony_count = "42", gram_stain = "positive"),
+#'                     submit = TRUE, profile = "sandbox")
 #' }
 #' @export
 senaite_create_sample <- function(client, sample_type, services,
@@ -228,17 +237,8 @@ senaite_do_transition <- function(x, action, comment = "",
                                   profile = senaite_default_profile()) {
   auth <- test_instance_auth(profile)
   url <- object_url(x, profile)
-  wf <- senaite_request("GET", paste0(url, "/@workflow"), auth)
-  available <- vapply(wf$transitions %||% list(),
-                      function(t) sub(".*/", "", t$`@id` %||% ""), character(1))
-  if (!action %in% available) {
-    stop("Transition '", action, "' is not available; available: ",
-         paste(available, collapse = ", "), ".", call. = FALSE)
-  }
-  res <- senaite_request("POST", paste0(url, "/@workflow/", action), auth,
-                         body = list(comment = comment), encoding = "json")
-  state <- res$review_state %||% NULL
-  if (is.null(state) && !is.list(x) && grepl("^[0-9a-f]{32}$", as.character(x)[1L])) {
+  state <- perform_transition(url, action, auth, comment)
+  if (is.na(state) && !is.list(x) && grepl("^[0-9a-f]{32}$", as.character(x)[1L])) {
     state <- senaite_get_record(as.character(x)[1L], profile)$review_state
   }
   state
@@ -257,8 +257,13 @@ senaite_do_transition <- function(x, action, comment = "",
 #' @returns A data.table with `keyword`, `result` and `state` per analysis.
 #' @examples
 #' \dontrun{
-#' senaite_set_results(sample_uid, list(colony_count = "42"),
-#'   submit = TRUE, profile = "sandbox")
+#' # One result per keyword; a multi-valued result is a character vector.
+#' senaite_set_results(
+#'   sample_uid,
+#'   list(colony_count = "42",
+#'        senaite_ast_identification = c("Escherichia coli", "Klebsiella pneumoniae")),
+#'   submit = TRUE, profile = "sandbox"
+#' )
 #' }
 #' @export
 senaite_set_results <- function(sample, results, submit = FALSE,
@@ -320,7 +325,9 @@ senaite_set_results <- function(sample, results, submit = FALSE,
 #' @returns A data.table summarising the created samples.
 #' @examples
 #' \dontrun{
-#' senaite_generate_test_data(n = 10, seed = 1, profile = "sandbox")
+#' # Deterministic: the same seed and instance metadata give the same values.
+#' run <- senaite_generate_test_data(n = 50, seed = 42, profile = "sandbox")
+#' run[, .(samples = .N, patients = uniqueN(patient_mrn))]
 #' }
 #' @export
 senaite_generate_test_data <- function(n = 10L, seed = 1L, prefix = "SEN8R",

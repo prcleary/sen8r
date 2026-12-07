@@ -121,3 +121,53 @@ senaite_create_lab_user <- function(username, fullname, email,
   list(username = username, password = password, groups = groups,
        contact_uid = contact_uid, created = is.null(existing), dry_run = FALSE)
 }
+
+#' Set a user's password
+#'
+#' Sets the password of an existing account with `PATCH @users/<username>`.
+#' Passwords cannot be read back from the API, so the returned value is the
+#' password that was sent (generated when `password` is `NULL`) and the only
+#' confirmation is that the request succeeded. Use
+#' [senaite_create_lab_user()] to create an account.
+#'
+#' @param username Login name of an existing account.
+#' @param password The new password, or `NULL` to generate a strong one.
+#' @param profile Connection profile.
+#' @param dry_run If `TRUE` (default), return the plan without changing
+#'   anything.
+#' @returns A list with `username`, `password`, `changed` and `dry_run`.
+#'   `password` is the value that was (or would be) set.
+#' @seealso [senaite_create_lab_user()]
+#' @export
+#' @examples
+#' \dontrun{
+#' r <- senaite_set_password("jdoe", profile = "lab", dry_run = FALSE)
+#' r$password  # shown once
+#' }
+senaite_set_password <- function(username, password = NULL,
+                                 profile = senaite_default_profile(),
+                                 dry_run = TRUE) {
+  if (!is.character(username) || length(username) != 1L || is.na(username) ||
+      !nzchar(trimws(username))) {
+    stop("`username` must be a non-empty string.", call. = FALSE)
+  }
+  if (!is.null(password) &&
+      (!is.character(password) || length(password) != 1L || is.na(password) ||
+       !nzchar(password))) {
+    stop("`password` must be NULL or a non-empty string.", call. = FALSE)
+  }
+  auth <- senaite_credentials(profile)
+  existing <- tryCatch(
+    senaite_request("GET", paste0(auth$base_url, "/@users/", username), auth),
+    sen8r_not_found = function(e) NULL)
+  if (is.null(existing)) {
+    stop("No user account '", username, "' exists.", call. = FALSE)
+  }
+  if (is.null(password)) password <- generate_password()
+  if (!dry_run) {
+    senaite_request("PATCH", paste0(auth$base_url, "/@users/", username), auth,
+                    body = list(password = password), encoding = "json")
+  }
+  list(username = username, password = password, changed = !dry_run,
+       dry_run = dry_run)
+}

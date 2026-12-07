@@ -29,6 +29,11 @@ table, and whether the result is reportable or extrapolated.
 }
 \examples{
 \dontrun{
-senaite_extract_ast(profile = "lab")
+library(data.table)
+ast <- senaite_extract_ast(profile = "lab")
+# Ampicillin results for each organism.
+ast[antibiotic == "AMP", .N, by = .(organism, category)]
+# Reportable results only, by antibiotic.
+ast[reportable == "Y", .(samples = uniqueN(sample_uid)), by = antibiotic]
 }
 }

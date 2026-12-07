@@ -43,6 +43,10 @@ logged, and returned as a data.table.
 }
 \examples{
 \dontrun{
+# Everything, choosing Parquet or CSV from what is installed.
 senaite_refresh(dir = "senaite-data", profile = "lab")
+# A CSV-only subset for a quick look.
+senaite_refresh(dir = "senaite-data", profile = "lab",
+                tables = c("samples", "results"), format = "csv")
 }
 }

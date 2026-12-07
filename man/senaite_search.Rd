@@ -26,7 +26,7 @@ ranges use the \verb{<index>.query:record:date} syntax; the base index is checke
 }
 \examples{
 \dontrun{
-senaite_search("senaite_catalog_sample",
+senaite_search("analysisrequest",
   query = list(review_state = "verified"), profile = "lab")
 }
 }

@@ -46,7 +46,11 @@ UID so records that change mid-download are not skipped or duplicated.
 }
 \examples{
 \dontrun{
+# Catalog metadata is fast; complete = TRUE reads full records.
 samples <- senaite_get("analysisrequest",
-                       query = list(review_state = "verified"), complete = TRUE)
+                       query = list(review_state = "verified"))
+# A flattened data.table, one row per record.
+senaite_get("analysisrequest", query = list(review_state = "verified"),
+            flatten = TRUE)
 }
 }

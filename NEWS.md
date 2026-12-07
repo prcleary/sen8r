@@ -1,5 +1,45 @@
 # sen8r 0.1.0.9000 (development version)
 
+## New features
+
+* `senaite_deactivate()` and `senaite_activate()` perform the workflow
+  transitions on a setup object matched by its natural key. Deactivation is the
+  supported alternative to deletion (the API cannot delete content).
+* `senaite_set_password()` sets a password on an existing account, generating a
+  strong one by default. Passwords cannot be read back; the returned value is
+  what was sent.
+* `senaite_compare_workbooks()` checks an import workbook against an export:
+  every non-blank input cell must match (case-insensitively, numerically, and
+  `;` lists as sets). It returns a data frame of differences, with both values.
+* `senaite_convert_legacy_export()` maps an older Bika/SENAITE setup export
+  (CSV files or an .xlsx workbook) to the workbook format, matching sheets and
+  columns against the registry. Unmapped columns are reported.
+* `senaite_example_workbook()` returns the shipped example laboratory as a
+  workbook list; `senaite_write_example_workbook()` writes it to a file.
+  `senaite_write_workbook()` writes any workbook list to an .xlsx file.
+* The `Settings` sheet accepts any key as `<target>:<key>` (`bika_setup`,
+  `setup` or `registry`) in addition to the curated names. An untyped value is
+  converted using the current value's type.
+* `senaite_check_workbook()` reports missing required columns and a child sheet
+  without its parent key instead of failing.
+
+## Changes
+
+* `AnalysisSpec` is keyed by its **title**, so one sample type can have more
+  than one spec. `SpecRanges` is keyed by that title too. The JSON create sets
+  the title; the AT form ignores it.
+* Analysis services gain the Phase-11-proven fields: short title, default
+  result, precision, sort key, price, bulk price, VAT, commercial and protocol
+  ids, detection limits, exponential precision, required verifications, the
+  accreditation/attachment/hidden/scientific-name flags, manual/instrument
+  entry, uncertainty and detection-limit flags, and remarks. `default_result`
+  and the booleans are set by a JSON follow-up because the AT form create drops
+  them.
+* Documentation: the setup guide now renders the full type-registry reference
+  from `senaite_types()`/`senaite_fields()` at build time; the workbook guide
+  covers comparison, the example workbook, qualified settings and the legacy
+  converter; the extraction guide gains a worked AMR example.
+
 ## Bug fixes
 
 * `senaite_read_workbook()` reads a blank cell as `""` and drops rows with no
@@ -9,6 +49,8 @@
 * An analysis service's `result_type` must be one of SENAITE's keys
   (`numeric`, `string`, `text`, `select`, `multiselect`, ...). Case is
   normalised on import, and `senaite_check_workbook()` reports other values.
+* `senaite_search()` examples used a catalog id instead of a type; corrected to
+  `"analysisrequest"`.
 
 # sen8r 0.1.0
 

@@ -515,14 +515,16 @@ senaite_write_specs <- function() {
     # developer article.
     analysisspec = list(
       sheet = "AnalysisSpecs", folder = "bika_setup/bika_analysisspecs",
-      framework = "AT", key = "sampletype", depends_on = "sampletype",
+      framework = "AT", key = "title", depends_on = "sampletype",
       write_method = "jsonapi", singleton = FALSE,
       fields = list(
+        field("title", "title", kind = "text", required = TRUE,
+              help = "Spec title (natural key); may differ from the sample type"),
         field("sampletype", "SampleType", kind = "ref", to = "sampletype",
               match = "title", required = TRUE,
-              help = "Sample type title (the spec is named after it)"),
+              help = "Sample type title the spec applies to"),
         field("spec_ranges", "ResultsRange", kind = "child",
-              child_sheet = "SpecRanges", child_key = "sampletype",
+              child_sheet = "SpecRanges", child_key = "title",
               child_fields = list(
                 field("keyword", "keyword", kind = "text", required = TRUE),
                 field("min", "min", kind = "text"),

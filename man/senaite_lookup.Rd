@@ -41,8 +41,9 @@ because there are no records from which to discover the lookup fields.
 }
 \examples{
 \dontrun{
-service_lookup <- senaite_lookup("analysisservice", profile = "default")
-service_lookup(c("uid1", "uid2"), from = "uid", to = "title")
+services <- senaite_lookup("analysisservice", profile = "lab")
+services(c("colony_count", "gram_stain"), from = "keyword", to = "title")
+services("Colony count", from = "title", to = "uid")
 }
 
 }

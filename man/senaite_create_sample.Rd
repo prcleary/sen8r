@@ -47,7 +47,16 @@ optionally links or creates a patient. Refuses a profile that is not marked
 }
 \examples{
 \dontrun{
-senaite_create_sample(client = "EXH", sample_type = "Blood",
-  services = c("colony_count"), patient = "MRN-001", profile = "sandbox")
+# A complete disposable workflow: patient, sample, results, verify.
+senaite_create_patient("MRN-001", firstname = "Ada", surname = "Lovelace",
+                       profile = "sandbox")
+s <- senaite_create_sample(
+  client = "EXH", sample_type = "Blood",
+  services = c("colony_count", "gram_stain"),
+  patient = "MRN-001", priority = 1L, profile = "sandbox"
+)
+senaite_do_transition(s, "receive", profile = "sandbox")
+senaite_set_results(s, list(colony_count = "42", gram_stain = "positive"),
+                    submit = TRUE, profile = "sandbox")
 }
 }

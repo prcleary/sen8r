@@ -70,17 +70,23 @@ reference:
   contents:
   - senaite_create
   - senaite_update
-  - senaite_create_department
-  - senaite_create_lab_contact
+  - senaite_deactivate
+  - senaite_activate
   - senaite_create_lab_user
+  - senaite_set_password
 - title: Workbook setup
-  desc: Template, validation, import and export.
+  desc: Template, validation, import, export and comparison.
   contents:
   - senaite_write_template
   - senaite_read_workbook
   - senaite_check_workbook
   - senaite_import_workbook
   - senaite_export_setup
+  - senaite_compare_workbooks
+  - senaite_convert_legacy_export
+  - senaite_example_workbook
+  - senaite_write_example_workbook
+  - senaite_write_workbook
 - title: Test data
   desc: Disposable patients, samples, workflow and results.
   contents:

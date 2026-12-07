@@ -21,6 +21,9 @@ fields (address, identifiers, race) become JSON text.
 }
 \examples{
 \dontrun{
-senaite_extract_patients(profile = "lab")
+library(data.table)
+patients <- senaite_extract_patients(profile = "lab")
+patients[, .(mrn, full_name, sex, birthdate, review_state)]
+patients[sex == "f", .N]
 }
 }

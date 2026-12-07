@@ -72,17 +72,13 @@ of the few manual steps.
 
 **Phase 13 – Registry and engine completion.** (In progress.)
 - ✅ **Done:** `senaite_types()` / `senaite_fields()` (registry reference as data.tables). SampleType `sample_matrix` wired via a `via_restapi` follow-up; SampleTemplate partition references + services wired via restapi create-empty → jsonapi JSON update (tolerant of the spurious validation 400). Both verified live (create + idempotent re-run) and exercised in the example workbook.
-- Cover the remaining fields needed for a working instance (service fields beyond the current set, dynamic specs). Calculations stay a documented manual step (low volume).
-- Add `choices` for every fixed vocabulary.
-- Make the Settings sheet accept any `bika_setup`/`setup`/`@registry` key.
-- Key AnalysisSpecs by title.
-- New or exported functions still to add:
-  - `senaite_deactivate()`/`senaite_activate()`.
-  - `senaite_set_password()`.
-  - `senaite_compare_workbooks()` (from `dev/e2e-build.R`).
-  - `senaite_convert_legacy_export()` (from the AIMS-AJK conversion).
-  - An example-workbook writer (from `dev/example-lab.R`).
-- Remove the two legacy creators.
+- ✅ **Service fields:** the Phase-11-proven set is wired (short title, default result, precision, sort key, price, bulk price, VAT, commercial/protocol ids, detection limits, exponential precision, verifications, accreditation/attachment/hidden/scientific-name flags, entry and uncertainty flags, remarks). `default_result` and the booleans use a `via_json` follow-up; verified live (create, idempotent re-run, price update).
+- ✅ **Settings:** the sheet accepts any `bika_setup`, `setup` or `registry` key as `<target>:<key>`; the value kind is inferred from the current value. Verified live.
+- ✅ **AnalysisSpecs:** keyed by title, so one sample type can have several specs; `SpecRanges` is keyed by the title. Verified live (create, re-run, range update).
+- ✅ **Choices:** every `choice` field in the registry has a fixed vocabulary.
+- ✅ **Helpers added and tested:** `senaite_deactivate()`/`senaite_activate()` (live-verified), `senaite_set_password()` (live-verified; the API cannot read passwords back), `senaite_compare_workbooks()` (live-verified), `senaite_convert_legacy_export()` (generic Bika/SENAITE CSV/xlsx converter; confirm against the AIMS-AJK file when it is available), `senaite_example_workbook()`/`senaite_write_example_workbook()`, `senaite_write_workbook()`.
+- Cover the remaining fields needed for a working instance (dynamic specs). Calculations stay a documented manual step (low volume).
+- Remove the two legacy creators in Phase 14 (with the rest of the structure tidy).
 
 **Phase 14 – Structure and process.**
 - One R file per topic (a `utils.R` for `%||%` and `is_blank_value()`).
