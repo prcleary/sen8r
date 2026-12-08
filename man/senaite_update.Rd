@@ -29,6 +29,13 @@ A list with \code{action}, \code{uid} and \code{payload} (dry run).
 Like \code{\link[=senaite_create]{senaite_create()}} but requires the object to exist (matched by natural
 key). Fields marked not updatable are left unchanged.
 }
+\details{
+The object is matched by its natural key; if it does not exist the call
+errors (use \code{\link[=senaite_create]{senaite_create()}} to create it). Only the values you supply are
+compared, and fields marked not updatable are left alone. A blank value
+leaves the field unchanged, and re-running the same values reports
+\code{unchanged}.
+}
 \examples{
 \dontrun{
 # Change a department's manager (matched by its natural key, department_id).

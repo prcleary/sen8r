@@ -19,6 +19,14 @@
 #' @param profile Connection profile. Defaults to the resolved default profile.
 #' @param verbose If `TRUE`, report download progress.
 #'
+#' @details
+#' The download uses a fixed `created` sort (unless you supply `sort_on`) and
+#' keeps the first copy of each UID, so a record that changes during the
+#' download cannot duplicate a row. Catalog metadata is the default; use
+#' `complete = TRUE` when you need fields that are not indexed, and
+#' `flatten = TRUE` for a data.table. A type whose add-on is missing raises
+#' `sen8r_addon_missing` before any request.
+#'
 #' @returns A list of records (or a data.table when `flatten = TRUE`). An empty
 #'   collection returns an empty list. A non-collection response is an error.
 #' @examples
@@ -126,6 +134,12 @@ senaite_get <- function(type, query = list(), complete = FALSE, children = FALSE
 #'
 #' @param uid A SENAITE record UID (32 hexadecimal characters).
 #' @param profile Connection profile.
+#' @details
+#' The UID is the only identifier accepted; the record is always requested with
+#' every field. Use [senaite_get()] with a query when you know a natural key
+#' (a sample id, a client title) rather than a UID. A 404 or an empty collection
+#' is an error, and the returned UID must match the one requested.
+#'
 #' @returns The record as a named list.
 #' @examples
 #' \dontrun{
@@ -170,6 +184,11 @@ senaite_get_record <- function(uid, profile = senaite_default_profile()) {
 #' Get SENAITE version metadata
 #'
 #' @param profile Connection profile.
+#' @details
+#' This is the version reported by the `version` endpoint, not the version of
+#' sen8r or of an add-on. Use [senaite_addons()] to see which optional add-ons
+#' are installed, and [senaite_check_connection()] to test the whole profile.
+#'
 #' @returns The parsed version response (`url`, `date`, `version`).
 #' @examples
 #' \dontrun{
@@ -183,6 +202,11 @@ senaite_version <- function(profile = senaite_default_profile()) {
 #' List the catalogs on a SENAITE instance
 #'
 #' @param profile Connection profile.
+#' @details
+#' Catalog IDs and index names are instance-specific. [senaite_search()] uses
+#' [senaite_catalog_indexes()] to reject a filter on a missing index, which
+#' SENAITE would otherwise silently ignore and return every record.
+#'
 #' @returns A list of catalog records (each with its id and portal types).
 #' @examples
 #' \dontrun{
@@ -198,6 +222,11 @@ senaite_catalogs <- function(profile = senaite_default_profile()) {
 #'
 #' @param catalog_id A single catalog ID, e.g. `"senaite_catalog_sample"`.
 #' @param profile Connection profile.
+#' @details
+#' Use the result to check a planned filter before downloading, or to discover
+#' which fields an instance indexes. Date-range filters use the
+#' `<index>.query:record:date` syntax; [senaite_search()] checks the base index.
+#'
 #' @returns A character vector of index names.
 #' @examples
 #' \dontrun{
@@ -266,5 +295,3 @@ senaite_search <- function(type, query = list(), profile = senaite_default_profi
   }
   senaite_get(type, query = query, profile = profile, ...)
 }
-
-`%||%` <- function(a, b) if (is.null(a)) b else a

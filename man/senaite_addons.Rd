@@ -19,6 +19,12 @@ Detects the supported add-ons (senaite.patient, senaite.ast, senaite.abx,
 senaite.microorganism, senaite.diagnosis) by probing a representative type
 endpoint for each. The result is cached per instance for the session.
 }
+\details{
+Detection probes one representative type per add-on, so it also works for a
+low-privilege pipeline account that cannot read \verb{@addons}. The result is
+cached per instance URL for the session; pass \code{refresh = TRUE} after an
+add-on is installed. Getter calls check the relevant add-on automatically.
+}
 \examples{
 \dontrun{
 senaite_addons(profile = "lab")

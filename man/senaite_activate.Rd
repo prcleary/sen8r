@@ -22,6 +22,12 @@ The resulting review state (e.g. \code{"active"}).
 Performs the \code{activate} workflow transition on the object matched by its
 natural key, returning it to service.
 }
+\details{
+If an active and a deactivated object share the natural key, this reactivates
+the deactivated one; otherwise it falls back to the active object so an
+unavailable transition is still reported clearly. The new review state is
+returned.
+}
 \examples{
 \dontrun{
 senaite_activate("analysisservice", "old_test", profile = "lab")

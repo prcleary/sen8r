@@ -86,6 +86,28 @@ test_that("child rows are matched under their parent", {
   expect_match(issues$issue, "row not found under 'crp'")
 })
 
+test_that("integer zero and boolean FALSE match SENAITE's blank read-back", {
+  input <- list(AnalysisServices = data.frame(
+    keyword = "crp", title = "CRP", precision = "0", accredited = "FALSE",
+    .row = 2L, stringsAsFactors = FALSE))
+  exported <- list(AnalysisServices = data.frame(
+    keyword = "crp", title = "CRP", precision = "", accredited = "",
+    .row = 2L, stringsAsFactors = FALSE))
+  expect_equal(nrow(senaite_compare_workbooks(input, exported)), 0L)
+})
+
+test_that("a non-zero integer or TRUE boolean is still a mismatch", {
+  input <- list(AnalysisServices = data.frame(
+    keyword = "crp", title = "CRP", precision = "1", accredited = "TRUE",
+    .row = 2L, stringsAsFactors = FALSE))
+  exported <- list(AnalysisServices = data.frame(
+    keyword = "crp", title = "CRP", precision = "", accredited = "",
+    .row = 2L, stringsAsFactors = FALSE))
+  issues <- senaite_compare_workbooks(input, exported)
+  expect_equal(nrow(issues), 1L)
+  expect_match(issues$issue, "precision: workbook '1' vs export ''")
+})
+
 test_that("workbook paths are accepted", {
   skip_if_not_installed("openxlsx2")
   path <- withr::local_tempfile(fileext = ".xlsx")

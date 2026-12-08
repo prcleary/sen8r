@@ -28,6 +28,14 @@ Creates \code{n} patients and samples with random analyses and results, and a
 microbiology subset. Deterministic for a given seed (object values, not
 object ids). Refuses a profile that is not marked \code{test_instance = TRUE}.
 }
+\details{
+The generator uses the instance's own metadata: the first client, its sample
+types, and its services. Every fifth sample is microbiology-themed and uses
+\code{gram_stain}/\code{colony_count} when those services exist. Values are
+deterministic for a seed, but UIDs and object ids are assigned by SENAITE, so
+they differ between runs. It creates patients, samples, a \code{receive}
+transition and results, and refuses a profile that is not a test instance.
+}
 \examples{
 \dontrun{
 # Deterministic: the same seed and instance metadata give the same values.

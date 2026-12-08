@@ -162,9 +162,8 @@ senaite_default_profile <- function() {
 #' @examples
 #' \dontrun{
 #' senaite_set_profile(
-#'   profile = "lab-lan",
-#'   base_url = "http://192.168.1.193:8080/senaite",
-#'   allow_http = TRUE,
+#'   profile = "sandbox",
+#'   base_url = "https://lims.example.org/senaite",
 #'   test_instance = TRUE
 #' )
 #' }
@@ -236,6 +235,11 @@ senaite_set_profile <- function(profile = "default", base_url = NULL,
 
 #' List the SENAITE profiles stored on this computer
 #'
+#' @details
+#' This lists the profile names only; the URL, account and keyring entry stay in
+#' the operating system's credential store. Use [senaite_check_connection()] to
+#' test one, and [senaite_remove_profile()] to delete one.
+#'
 #' @returns A character vector of profile names, sorted. An empty store
 #'   returns `character(0)`.
 #' @examples
@@ -260,6 +264,12 @@ senaite_list_profiles <- function() {
 #' credential store. It does not touch anything on the SENAITE instance.
 #'
 #' @param profile Name of the profile to remove.
+#' @details
+#' Profiles that point at the same instance URL and username share one password
+#' entry. Removing any of them deletes that shared password; the other profiles
+#' remain but will ask for the password again. Nothing on the SENAITE instance
+#' is changed.
+#'
 #' @returns Invisibly returns `TRUE` if a profile was removed, `FALSE` if it
 #'   did not exist.
 #' @examples
@@ -296,6 +306,12 @@ senaite_remove_profile <- function(profile) {
 #' @param profile Name of the connection profile. Defaults to the resolved
 #'   default profile: option `sen8r.profile`, then `SEN8R_PROFILE`, then
 #'   `"default"`.
+#' @details
+#' This is the quickest way to prove that a profile is usable: it reads the
+#' version endpoint with the stored credentials and reports the instance URL,
+#' account and SENAITE version. It does not test write permission; use a
+#' `dry_run = TRUE` create for that.
+#'
 #' @returns A named list with `base_url`, `username`, `version` and `url`.
 #' @examples
 #' \dontrun{

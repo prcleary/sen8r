@@ -760,6 +760,12 @@ senaite_creation_order <- function() {
 #' getter name, catalog, add-on, and whether sen8r can write it. Writable types
 #' also show their workbook sheet, natural key and framework.
 #'
+#' @details
+#' The order is the workbook creation order, with writable types first; the
+#' import uses the same order. A read-only type has no workbook sheet, but its
+#' getter is still generated. Use [senaite_fields()] for the columns of one
+#' writable type.
+#'
 #' @param writable_only If `TRUE`, return only types sen8r can create/update.
 #' @returns A data.table ordered by the metadata creation order (writable types
 #'   first), then the read-only types.
@@ -801,6 +807,14 @@ senaite_types <- function(writable_only = FALSE) {
 #' or updatable, its reference target and match field, allowed choices, and help
 #' text. Child-table fields are included with their child sheet. This is the
 #' source of the field tables in the help pages and vignettes.
+#'
+#' @details
+#' Rows are in workbook-sheet order. `kind` is the write method family (`text`,
+#' `number`, `boolean`, `date`, `choice`, `ref`, `refs`, `address`, `child`,
+#' ...); `to`/`match` describe a reference target; `choices` is the allowed
+#' vocabulary; and `child_sheet` names the separate sheet for a child table.
+#' Use these columns to build a workbook or to check a column name before an
+#' import.
 #'
 #' @param type A registry type (endpoint, portal type or plural name).
 #' @returns A data.table, or a zero-row table if the type is not writable.

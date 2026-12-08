@@ -26,8 +26,9 @@ Checks that the values in an import workbook reached SENAITE: every non-blank
 input cell must appear in the exported row with the same value. Values are
 compared case-insensitively, numbers numerically, and \verb{;}-separated lists as
 sets. Blank input cells are not compared, because a blank cell leaves the
-existing value unchanged. Child-table sheets are checked row by row under
-their parent key.
+existing value unchanged. For registry fields, an integer \code{0} matches the
+blank SENAITE stores for it, and a boolean \code{FALSE} matches its blank read-back.
+Child-table sheets are checked row by row under their parent key.
 }
 \details{
 This is the verification step after \code{\link[=senaite_import_workbook]{senaite_import_workbook()}}: import,

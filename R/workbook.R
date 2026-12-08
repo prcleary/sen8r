@@ -59,12 +59,6 @@ workbook_sheets <- function() {
   )
 }
 
-# A cell or argument with no value: NULL, empty, NA or only whitespace.
-is_blank_value <- function(x) {
-  is.null(x) || !length(x) ||
-    (length(x) == 1L && (is.na(x) || !nzchar(trimws(as.character(x)))))
-}
-
 address_part_names <- function(prefix) {
   paste(prefix, c("address", "city", "district", "state", "zip", "country"), sep = "_")
 }
@@ -209,6 +203,12 @@ build_template_wb <- function() {
 #' Creates an Excel template with one sheet per metadata type, in creation
 #' order, plus README and _meta sheets. Required columns are marked.
 #'
+#' @details
+#' The template has a README sheet, one sheet per writable type in creation
+#' order, the child-table sheets, and a `_meta` sheet recording the template
+#' version. Required columns are marked with a comment. Fill in only the sheets
+#' your laboratory needs; blank rows and blank cells are ignored by the import.
+#'
 #' @param path File path to write the .xlsx template to.
 #' @returns Invisibly, the path.
 #' @examples
@@ -226,6 +226,12 @@ senaite_write_template <- function(path) {
 #' Writes a named list of data frames (one per sheet) to an .xlsx file, ready
 #' for [senaite_check_workbook()] and [senaite_import_workbook()]. The internal
 #' `.row` column, when present, is not written.
+#'
+#' @details
+#' The file is plain .xlsx: one sheet per metadata type, a header row, and one
+#' row per object. The internal `.row` column, which `senaite_read_workbook()`
+#' adds for error messages, is not written. Values are written as text, so a
+#' department code such as `"001"` keeps its leading zeros.
 #'
 #' @param wb A workbook: a named list of data frames, as returned by
 #'   [senaite_read_workbook()], [senaite_export_setup()] or
@@ -265,6 +271,12 @@ senaite_write_workbook <- function(wb, path) {
 
 #' Read a setup workbook, keeping every column as text
 #'
+#' @details
+#' Reading is deliberately conservative: every cell becomes text (so phone
+#' numbers and postcodes keep leading zeros), `NA` becomes `""`, the `.row`
+#' column keeps the Excel row number for error messages, and rows with no value
+#' in any cell are dropped. README and `_meta` are not metadata and are skipped.
+#'
 #' @param path Path to the .xlsx workbook.
 #' @returns A named list of data.frames (one per metadata sheet), each with a
 #'   `.row` column giving the Excel row number. A blank cell is an empty
@@ -302,6 +314,13 @@ senaite_read_workbook <- function(path) {
 #'
 #' Validates required values, unknown columns, duplicate natural keys and
 #' cross-sheet references without contacting the instance.
+#'
+#' @details
+#' The check runs entirely offline: required values, unknown columns, choice
+#' vocabularies, duplicate natural keys, cross-sheet references and rows that
+#' need an add-on the instance lacks. Each issue names the sheet, the Excel row
+#' and the column, so it can be fixed in place. An empty result means the
+#' workbook is ready for a dry run.
 #'
 #' @param wb A workbook as returned by `senaite_read_workbook()`, or a path.
 #' @returns A data.table of issues (sheet, row, column, issue). Zero rows means
@@ -443,6 +462,15 @@ senaite_check_workbook <- function(wb) {
 #' Plans every row (dry run) or creates/updates objects in creation order,
 #' verifying each by reading it back. A live run stops at the first failure;
 #' re-running resumes where it stopped (unchanged rows are skipped).
+#'
+#' @details
+#' Settings are applied first, then objects are created or updated in the
+#' registry's dependency order; child-table rows are attached to their parent by
+#' its natural key. A live run stops at the first failed row and writes the run
+#' log when `run_log` is supplied; run the same workbook again to resume after
+#' the failure. Unchanged rows report `unchanged`, so a re-run is safe. In an
+#' interactive session a live run asks you to confirm the instance URL before
+#' the first write.
 #'
 #' @param wb A workbook from `senaite_read_workbook()`, or a path.
 #' @param sheets Optional character vector of sheet names to import.

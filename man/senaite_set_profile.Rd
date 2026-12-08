@@ -45,9 +45,8 @@ Setup stores credentials; it does not test a login to SENAITE.
 \examples{
 \dontrun{
 senaite_set_profile(
-  profile = "lab-lan",
-  base_url = "http://192.168.1.193:8080/senaite",
-  allow_http = TRUE,
+  profile = "sandbox",
+  base_url = "https://lims.example.org/senaite",
   test_instance = TRUE
 )
 }

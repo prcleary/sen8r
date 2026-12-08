@@ -9,8 +9,8 @@
 #   --profile NAME       connection profile (default: default)
 #   --workbook PATH      read this .xlsx instead of the in-memory example
 #   --write-workbook P   write the example workbook to P before running
-#   --export PATH        export path (default: /tmp/opencode/e2e-export.xlsx)
-#   --run-log PATH       per-row import log (default: /tmp/opencode/e2e-run.csv)
+#   --export PATH        export path (default: <tempdir>/e2e-export.xlsx)
+#   --run-log PATH       per-row import log (default: <tempdir>/e2e-run.csv)
 #   --sheets A,B,C       only these sheets
 #   --skip A,B           all but these sheets
 #   --max-attempts N     resume attempts after a failed row (default: 3)
@@ -36,8 +36,8 @@ opt <- function(name, default = NULL) {
 flag <- function(name) name %in% args
 
 profile <- opt("--profile", "default")
-export_path <- opt("--export", "/tmp/opencode/e2e-export.xlsx")
-run_log <- opt("--run-log", "/tmp/opencode/e2e-run.csv")
+export_path <- opt("--export", file.path(tempdir(), "e2e-export.xlsx"))
+run_log <- opt("--run-log", file.path(tempdir(), "e2e-run.csv"))
 max_attempts <- as.integer(opt("--max-attempts", "3"))
 sheets <- if (!is.null(opt("--sheets"))) strsplit(opt("--sheets"), ",", fixed = TRUE)[[1L]]
 skip <- if (!is.null(opt("--skip"))) strsplit(opt("--skip"), ",", fixed = TRUE)[[1L]]

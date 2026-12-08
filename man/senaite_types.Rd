@@ -18,6 +18,12 @@ Returns one row per registry entity: its endpoint name, portal type, plural
 getter name, catalog, add-on, and whether sen8r can write it. Writable types
 also show their workbook sheet, natural key and framework.
 }
+\details{
+The order is the workbook creation order, with writable types first; the
+import uses the same order. A read-only type has no workbook sheet, but its
+getter is still generated. Use \code{\link[=senaite_fields]{senaite_fields()}} for the columns of one
+writable type.
+}
 \examples{
 senaite_types()
 senaite_types(writable_only = TRUE)

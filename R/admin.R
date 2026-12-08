@@ -17,15 +17,23 @@ perform_transition <- function(url, action, auth, comment = "") {
   res$review_state %||% NA_character_
 }
 
-# Resolve one object by its natural key (or the singleton).
-resolve_by_key <- function(entity, key, profile) {
+# Resolve one object by its natural key (or the singleton). `prefer_inactive`
+# picks the deactivated duplicate when one exists (reactivating it), and falls
+# back to the active object so the transition check still reports a clear error.
+resolve_by_key <- function(entity, key, profile, prefer_inactive = FALSE) {
   if (is.na(entity$key)) {
     recs <- cached_records(entity$type, profile)
     if (!length(recs)) stop("No '", entity$type, "' exists.", call. = FALSE)
     return(recs[[1L]])
   }
   values <- stats::setNames(list(key), entity$key)
-  obj <- find_existing(entity, values, profile)
+  obj <- NULL
+  if (isTRUE(prefer_inactive)) {
+    obj <- find_existing(entity, values, profile, inactive_only = TRUE)
+  }
+  if (is.null(obj)) {
+    obj <- find_existing(entity, values, profile)
+  }
   if (is.null(obj)) {
     stop("No '", entity$type, "' matches ", entity$key, " = '", key, "'.",
          call. = FALSE)
@@ -65,6 +73,12 @@ senaite_deactivate <- function(type, key, profile = senaite_default_profile(),
 #' Performs the `activate` workflow transition on the object matched by its
 #' natural key, returning it to service.
 #'
+#' @details
+#' If an active and a deactivated object share the natural key, this reactivates
+#' the deactivated one; otherwise it falls back to the active object so an
+#' unavailable transition is still reported clearly. The new review state is
+#' returned.
+#'
 #' @inheritParams senaite_deactivate
 #' @returns The resulting review state (e.g. `"active"`).
 #' @seealso [senaite_deactivate()]
@@ -78,6 +92,6 @@ senaite_activate <- function(type, key, profile = senaite_default_profile(),
   entity <- senaite_entity(type)
   if (is.null(entity)) stop(no_write_support_message(type), call. = FALSE)
   auth <- senaite_credentials(profile)
-  obj <- resolve_by_key(entity, key, profile)
+  obj <- resolve_by_key(entity, key, profile, prefer_inactive = TRUE)
   perform_transition(obj$url, "activate", auth, comment)
 }

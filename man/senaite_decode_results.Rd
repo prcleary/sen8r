@@ -22,6 +22,13 @@ With no options, \code{result} is returned unchanged. A missing result, JSON
 \description{
 Translate SENAITE result codes to labels (vectorised)
 }
+\details{
+Result options come from the analysis service and are attached to each
+analysis by the extractors. The stored result is a JSON scalar or array;
+matching is on \code{ResultValue} and the label is \code{ResultText}. With options,
+a missing value becomes \code{NA_character_}; without options the input is
+returned unchanged, so free-text results are not lost.
+}
 \examples{
 opts <- list(
   list(ResultValue = "P", ResultText = "Positive"),

@@ -19,6 +19,14 @@ or updatable, its reference target and match field, allowed choices, and help
 text. Child-table fields are included with their child sheet. This is the
 source of the field tables in the help pages and vignettes.
 }
+\details{
+Rows are in workbook-sheet order. \code{kind} is the write method family (\code{text},
+\code{number}, \code{boolean}, \code{date}, \code{choice}, \code{ref}, \code{refs}, \code{address}, \code{child},
+...); \code{to}/\code{match} describe a reference target; \code{choices} is the allowed
+vocabulary; and \code{child_sheet} names the separate sheet for a child table.
+Use these columns to build a workbook or to check a column name before an
+import.
+}
 \examples{
 senaite_fields("department")
 senaite_fields("analysisservice")

@@ -15,6 +15,11 @@ The parsed version response (\code{url}, \code{date}, \code{version}).
 \description{
 Get SENAITE version metadata
 }
+\details{
+This is the version reported by the \code{version} endpoint, not the version of
+sen8r or of an add-on. Use \code{\link[=senaite_addons]{senaite_addons()}} to see which optional add-ons
+are installed, and \code{\link[=senaite_check_connection]{senaite_check_connection()}} to test the whole profile.
+}
 \examples{
 \dontrun{
 senaite_version(profile = "lab")

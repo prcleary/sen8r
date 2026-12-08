@@ -13,6 +13,11 @@ returns \code{character(0)}.
 \description{
 List the SENAITE profiles stored on this computer
 }
+\details{
+This lists the profile names only; the URL, account and keyring entry stay in
+the operating system's credential store. Use \code{\link[=senaite_check_connection]{senaite_check_connection()}} to
+test one, and \code{\link[=senaite_remove_profile]{senaite_remove_profile()}} to delete one.
+}
 \examples{
 \dontrun{
 senaite_list_profiles()

@@ -36,6 +36,15 @@ Plans every row (dry run) or creates/updates objects in creation order,
 verifying each by reading it back. A live run stops at the first failure;
 re-running resumes where it stopped (unchanged rows are skipped).
 }
+\details{
+Settings are applied first, then objects are created or updated in the
+registry's dependency order; child-table rows are attached to their parent by
+its natural key. A live run stops at the first failed row and writes the run
+log when \code{run_log} is supplied; run the same workbook again to resume after
+the failure. Unchanged rows report \code{unchanged}, so a re-run is safe. In an
+interactive session a live run asks you to confirm the instance URL before
+the first write.
+}
 \examples{
 \dontrun{
 path <- system.file("extdata", "example-setup.xlsx", package = "sen8r")

@@ -100,6 +100,28 @@ test_that("re-running an identical row changes nothing", {
   expect_length(log$rest, 0)
 })
 
+test_that("a deactivated duplicate does not block a natural-key match", {
+  active <- list(uid = "cccccccccccccccccccccccccccccccc", id = "department-1",
+                 url = "https://lims.example.org/senaite/setup/departments/department-1",
+                 title = "Micro", department_id = "MIC",
+                 review_state = "active",
+                 manager = list(uid = mgr_contact$uid))
+  inactive <- active
+  inactive$uid <- "dddddddddddddddddddddddddddddddd"
+  inactive$id <- "department-2"
+  inactive$review_state <- "inactive"
+  srv <- fake_write_server(departments = list(inactive, active),
+                           contacts = list(mgr_contact))
+  log <- local_fake_senaite(get = srv$get, rest = srv$rest, post = srv$post)
+  r <- senaite_create("department",
+                      list(title = "Micro", department_id = "MIC",
+                           manager = "mgr@example.org"),
+                      dry_run = FALSE)
+  expect_identical(r$action, "unchanged")
+  expect_identical(r$uid, active$uid)
+  expect_length(log$rest, 0)
+})
+
 test_that("a changed field is updated, natural key is not", {
   depts <- list(list(uid = "cccccccccccccccccccccccccccccccc", id = "department-1",
                      url = "https://lims.example.org/senaite/setup/departments/department-1",

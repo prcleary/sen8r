@@ -15,6 +15,14 @@ data frames, one per sheet, with realistic values. It exercises the registry
 and the workbook engine and is the basis of the shipped example file. Use
 \code{\link[=senaite_write_example_workbook]{senaite_write_example_workbook()}} to save it, then edit the copy.
 }
+\details{
+The example covers a small clinical microbiology laboratory: departments and
+contacts, blood and urine sample types with their services, a colony-count
+and Gram-stain service, WHONET-coded antibiotics, CLSI breakpoints, an AST
+panel, analysis profiles, templates and the settings an import needs. It is
+deliberately realistic rather than minimal; a real laboratory edits a copy
+of the workbook and keeps the rows it needs.
+}
 \examples{
 wb <- senaite_example_workbook()
 names(wb)

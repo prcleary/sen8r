@@ -21,6 +21,12 @@ Writes a named list of data frames (one per sheet) to an .xlsx file, ready
 for \code{\link[=senaite_check_workbook]{senaite_check_workbook()}} and \code{\link[=senaite_import_workbook]{senaite_import_workbook()}}. The internal
 \code{.row} column, when present, is not written.
 }
+\details{
+The file is plain .xlsx: one sheet per metadata type, a header row, and one
+row per object. The internal \code{.row} column, which \code{senaite_read_workbook()}
+adds for error messages, is not written. Values are written as text, so a
+department code such as \code{"001"} keeps its leading zeros.
+}
 \examples{
 wb <- list(Departments = data.frame(
   department_id = "MICRO", title = "Microbiology",

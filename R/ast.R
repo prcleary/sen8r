@@ -59,6 +59,14 @@ analysis_organism <- function(a) {
 #' table, and whether the result is reportable or extrapolated.
 #'
 #' @param profile Connection profile.
+#' @details
+#' Each AST analysis contributes one row per organism and antibiotic. The
+#' S/I/R category is decoded from the result option index, and MIC, zone
+#' diameter and disk content are kept as recorded. `reportable` and
+#' `extrapolated` preserve SENAITE's `Y`/`N` flags, and the breakpoints table is
+#' named so a result can be traced back to its rule set. With `join = TRUE` the
+#' sample, client and patient fields are added.
+#'
 #' @param join If `TRUE` (default), add the sample's id, type, sampling date,
 #'   client and patient fields.
 #' @param page_size Page size for paging requests.
@@ -197,6 +205,15 @@ isolate_antibiotic_code <- function(abbreviation, mapping) {
 #' [senaite_extract_ast()].
 #'
 #' @param profile Connection profile.
+#' @details
+#' The isolate table is built from [senaite_extract_ast()]: one row per sample
+#' and organism, with the patient, specimen and organism fields and one S/I/R
+#' column per antibiotic. Column names come from the antibiotic abbreviation,
+#' or from `mapping` when supplied; a MIC and zone column follow when recorded.
+#' `origin` classifies the admission date against the specimen date as
+#' hospital, community or unknown. `pseudonymise` replaces the patient id with
+#' a keyed hash, so the same key links records without exposing the MRN.
+#'
 #' @param admission_field Optional name of a sample field holding the admission
 #'   date (the planned senaite.starter field is `DateOfHospitalisation`). The
 #'   name is matched case-insensitively. When given, its value is exported as

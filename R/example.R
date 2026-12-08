@@ -38,6 +38,14 @@ example_child <- function(sheet, rows = list()) {
 #' and the workbook engine and is the basis of the shipped example file. Use
 #' [senaite_write_example_workbook()] to save it, then edit the copy.
 #'
+#' @details
+#' The example covers a small clinical microbiology laboratory: departments and
+#' contacts, blood and urine sample types with their services, a colony-count
+#' and Gram-stain service, WHONET-coded antibiotics, CLSI breakpoints, an AST
+#' panel, analysis profiles, templates and the settings an import needs. It is
+#' deliberately realistic rather than minimal; a real laboratory edits a copy
+#' of the workbook and keeps the rows it needs.
+#'
 #' @returns A named list of data frames (the workbook).
 #' @seealso [senaite_write_example_workbook()], [senaite_check_workbook()]
 #' @export
@@ -364,6 +372,11 @@ senaite_example_workbook <- function() {
 #'
 #' Writes [senaite_example_workbook()] to an .xlsx file. The result passes
 #' [senaite_check_workbook()] offline; edit a copy for a real laboratory.
+#'
+#' @details
+#' The result passes [senaite_check_workbook()] offline. Edit a copy for a real
+#' laboratory rather than the shipped file, and re-run
+#' `senaite_write_example_workbook()` only when the generator changes.
 #'
 #' @param path File path to write.
 #' @returns Invisibly, the path.

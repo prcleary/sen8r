@@ -257,8 +257,21 @@ prepare_child_row <- function(field, row, profile) {
 }
 
 # Find an existing object by the entity's natural key (or the singleton).
-find_existing <- function(entity, values, profile) {
+record_is_inactive <- function(r) {
+  state <- tolower(as.character(r$review_state %||% ""))
+  state %in% c("inactive", "cancelled", "retracted")
+}
+
+find_existing <- function(entity, values, profile, inactive_only = FALSE) {
   records <- cached_records(entity$type, profile)
+  # Deactivated objects stay in the catalog (and cannot be deleted through the
+  # API), so a deactivated duplicate must not make a natural key ambiguous.
+  # Reactivate one with senaite_activate() before updating it.
+  if (isTRUE(inactive_only)) {
+    records <- Filter(record_is_inactive, records)
+  } else {
+    records <- Filter(function(r) !record_is_inactive(r), records)
+  }
   if (isTRUE(entity$singleton)) {
     return(if (length(records)) records[[1L]] else NULL)
   }
@@ -715,6 +728,13 @@ senaite_create <- function(type, values, profile = senaite_default_profile(),
 #'
 #' Like [senaite_create()] but requires the object to exist (matched by natural
 #' key). Fields marked not updatable are left unchanged.
+#'
+#' @details
+#' The object is matched by its natural key; if it does not exist the call
+#' errors (use [senaite_create()] to create it). Only the values you supply are
+#' compared, and fields marked not updatable are left alone. A blank value
+#' leaves the field unchanged, and re-running the same values reports
+#' `unchanged`.
 #'
 #' @inheritParams senaite_create
 #' @returns A list with `action`, `uid` and `payload` (dry run).

@@ -17,6 +17,11 @@ A character vector of index names.
 \description{
 Get the search indexes for a SENAITE catalog
 }
+\details{
+Use the result to check a planned filter before downloading, or to discover
+which fields an instance indexes. Date-range filters use the
+\verb{<index>.query:record:date} syntax; \code{\link[=senaite_search]{senaite_search()}} checks the base index.
+}
 \examples{
 \dontrun{
 senaite_catalog_indexes("senaite_catalog_sample", profile = "lab")

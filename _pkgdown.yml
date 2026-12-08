@@ -72,6 +72,8 @@ reference:
   contents:
   - senaite_create
   - senaite_update
+  - senaite_create_lab_contact
+  - senaite_create_department
   - senaite_deactivate
   - senaite_activate
   - senaite_create_lab_user

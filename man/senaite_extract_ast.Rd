@@ -27,6 +27,14 @@ Returns one row per sample, organism and antibiotic from SENAITE's AST
 analyses: the S/I/R category, MIC, zone diameter, disk content, breakpoints
 table, and whether the result is reportable or extrapolated.
 }
+\details{
+Each AST analysis contributes one row per organism and antibiotic. The
+S/I/R category is decoded from the result option index, and MIC, zone
+diameter and disk content are kept as recorded. \code{reportable} and
+\code{extrapolated} preserve SENAITE's \code{Y}/\code{N} flags, and the breakpoints table is
+named so a result can be traced back to its rule set. With \code{join = TRUE} the
+sample, client and patient fields are added.
+}
 \examples{
 \dontrun{
 library(data.table)

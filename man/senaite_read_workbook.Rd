@@ -18,6 +18,12 @@ are skipped.
 \description{
 Read a setup workbook, keeping every column as text
 }
+\details{
+Reading is deliberately conservative: every cell becomes text (so phone
+numbers and postcodes keep leading zeros), \code{NA} becomes \code{""}, the \code{.row}
+column keeps the Excel row number for error messages, and rows with no value
+in any cell are dropped. README and \verb{_meta} are not metadata and are skipped.
+}
 \examples{
 path <- system.file("extdata", "example-setup.xlsx", package = "sen8r")
 wb <- senaite_read_workbook(path)

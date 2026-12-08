@@ -16,6 +16,11 @@ Invisibly, the path.
 Writes \code{\link[=senaite_example_workbook]{senaite_example_workbook()}} to an .xlsx file. The result passes
 \code{\link[=senaite_check_workbook]{senaite_check_workbook()}} offline; edit a copy for a real laboratory.
 }
+\details{
+The result passes \code{\link[=senaite_check_workbook]{senaite_check_workbook()}} offline. Edit a copy for a real
+laboratory rather than the shipped file, and re-run
+\code{senaite_write_example_workbook()} only when the generator changes.
+}
 \examples{
 path <- tempfile(fileext = ".xlsx")
 senaite_write_example_workbook(path)

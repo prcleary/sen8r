@@ -15,6 +15,11 @@ A list of catalog records (each with its id and portal types).
 \description{
 List the catalogs on a SENAITE instance
 }
+\details{
+Catalog IDs and index names are instance-specific. \code{\link[=senaite_search]{senaite_search()}} uses
+\code{\link[=senaite_catalog_indexes]{senaite_catalog_indexes()}} to reject a filter on a missing index, which
+SENAITE would otherwise silently ignore and return every record.
+}
 \examples{
 \dontrun{
 senaite_catalogs(profile = "lab")

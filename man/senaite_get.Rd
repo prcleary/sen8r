@@ -44,6 +44,14 @@ collection returns an empty list. A non-collection response is an error.
 Pages through a collection, sorting on a fixed index and de-duplicating by
 UID so records that change mid-download are not skipped or duplicated.
 }
+\details{
+The download uses a fixed \code{created} sort (unless you supply \code{sort_on}) and
+keeps the first copy of each UID, so a record that changes during the
+download cannot duplicate a row. Catalog metadata is the default; use
+\code{complete = TRUE} when you need fields that are not indexed, and
+\code{flatten = TRUE} for a data.table. A type whose add-on is missing raises
+\code{sen8r_addon_missing} before any request.
+}
 \examples{
 \dontrun{
 # Catalog metadata is fast; complete = TRUE reads full records.

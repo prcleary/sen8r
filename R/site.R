@@ -30,6 +30,12 @@ senaite_site_cache_clear <- function() {
 #'
 #' @param profile Connection profile.
 #' @param refresh If `TRUE`, re-detect instead of using the cached result.
+#' @details
+#' Detection probes one representative type per add-on, so it also works for a
+#' low-privilege pipeline account that cannot read `@addons`. The result is
+#' cached per instance URL for the session; pass `refresh = TRUE` after an
+#' add-on is installed. Getter calls check the relevant add-on automatically.
+#'
 #' @returns A character vector of installed add-on ids.
 #' @examples
 #' \dontrun{
@@ -61,6 +67,12 @@ senaite_addons <- function(profile = senaite_default_profile(), refresh = FALSE)
 #'
 #' @param addon An add-on id, e.g. `"senaite.ast"`.
 #' @param profile Connection profile.
+#' @details
+#' Shorthand for `"senaite.ast" %in% senaite_addons(...)`. Use it to guard code
+#' that needs an add-on, for example
+#' `if (senaite_has_addon("senaite.ast")) ...`. A getter for a missing add-on
+#' raises `sen8r_addon_missing` rather than returning an empty result.
+#'
 #' @returns `TRUE` or `FALSE`.
 #' @examples
 #' \dontrun{

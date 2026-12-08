@@ -45,6 +45,15 @@ location, specimen (number, date, type), organism, and one S/I/R column per
 antibiotic (plus MIC and zone diameter columns when recorded). Built from
 \code{\link[=senaite_extract_ast]{senaite_extract_ast()}}.
 }
+\details{
+The isolate table is built from \code{\link[=senaite_extract_ast]{senaite_extract_ast()}}: one row per sample
+and organism, with the patient, specimen and organism fields and one S/I/R
+column per antibiotic. Column names come from the antibiotic abbreviation,
+or from \code{mapping} when supplied; a MIC and zone column follow when recorded.
+\code{origin} classifies the admission date against the specimen date as
+hospital, community or unknown. \code{pseudonymise} replaces the patient id with
+a keyed hash, so the same key links records without exposing the MRN.
+}
 \examples{
 \dontrun{
 library(data.table)

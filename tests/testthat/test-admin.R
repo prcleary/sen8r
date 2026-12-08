@@ -53,6 +53,32 @@ test_that("activate performs the activate transition", {
                    "active")
 })
 
+test_that("activate prefers the inactive duplicate when both exist", {
+  active <- fake_service_record("active")
+  inactive <- fake_service_record("inactive")
+  inactive$uid <- "fedcba9876543210fedcba9876543210"
+  inactive$url <- sub("service-1$", "service-2", inactive$url)
+  log <- local_fake_senaite(
+    get = function(path, query) {
+      if (path == "analysisservice") {
+        return(collection_response(list(active, inactive)))
+      }
+      collection_response(list())
+    },
+    rest = function(method, url, body, encoding) {
+      if (method == "GET" && grepl("/@workflow$", url)) {
+        return(list(transitions = list(
+          list(`@id` = "https://lims.example.org/senaite/@@workflow/activate"))))
+      }
+      if (method == "POST") return(list(review_state = "active"))
+      NULL
+    })
+  expect_identical(senaite_activate("analysisservice", "old_test"), "active")
+  posts <- Filter(function(x) identical(x$method, "POST"), log$rest)
+  expect_length(posts, 1L)
+  expect_match(posts[[1L]]$url, "service-2/@workflow/activate$")
+})
+
 test_that("an unavailable transition is reported with the alternatives", {
   local_fake_senaite(
     get = function(path, query) {

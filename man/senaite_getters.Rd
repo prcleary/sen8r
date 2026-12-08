@@ -768,10 +768,90 @@ Each wrapper calls \code{\link[=senaite_get]{senaite_get()}} with a fixed type. 
 \code{senaite_get_samples()} queries the \code{analysisrequest} endpoint. The
 selected profile supplies the instance URL and credentials.
 }
+\details{
+The wrappers map to these SENAITE endpoints:\tabular{ll}{
+   Getter \tab Endpoint \cr
+   \code{senaite_get_samples()} \tab \code{analysisrequest} \cr
+   \code{senaite_get_analyses()} \tab \code{analysis} \cr
+   \code{senaite_get_duplicate_analyses()} \tab \code{duplicateanalysis} \cr
+   \code{senaite_get_reject_analyses()} \tab \code{rejectanalysis} \cr
+   \code{senaite_get_reference_analyses()} \tab \code{referenceanalysis} \cr
+   \code{senaite_get_clients()} \tab \code{client} \cr
+   \code{senaite_get_client_contacts()} \tab \code{contact} \cr
+   \code{senaite_get_lab_contacts()} \tab \code{labcontact} \cr
+   \code{senaite_get_supplier_contacts()} \tab \code{suppliercontact} \cr
+   \code{senaite_get_patients()} \tab \code{patient} \cr
+   \code{senaite_get_ar_reports()} \tab \code{arreport} \cr
+   \code{senaite_get_worksheets()} \tab \code{worksheet} \cr
+   \code{senaite_get_batches()} \tab \code{batch} \cr
+   \code{senaite_get_attachments()} \tab \code{attachment} \cr
+   \code{senaite_get_reference_samples()} \tab \code{referencesample} \cr
+   \code{senaite_get_invoices()} \tab \code{invoice} \cr
+   \code{senaite_get_autoimport_logs()} \tab \code{autoimportlog} \cr
+   \code{senaite_get_audit_logs()} \tab \code{auditlog} \cr
+   \code{senaite_get_laboratory()} \tab \code{laboratory} \cr
+   \code{senaite_get_bika_setup()} \tab \code{bikasetup} \cr
+   \code{senaite_get_departments()} \tab \code{department} \cr
+   \code{senaite_get_analysis_categories()} \tab \code{analysiscategory} \cr
+   \code{senaite_get_analysis_services()} \tab \code{analysisservice} \cr
+   \code{senaite_get_analysis_specs()} \tab \code{analysisspec} \cr
+   \code{senaite_get_dynamic_analysis_specs()} \tab \code{dynamicanalysisspec} \cr
+   \code{senaite_get_analysis_profiles()} \tab \code{analysisprofile} \cr
+   \code{senaite_get_calculations()} \tab \code{calculation} \cr
+   \code{senaite_get_methods()} \tab \code{method} \cr
+   \code{senaite_get_sample_types()} \tab \code{sampletype} \cr
+   \code{senaite_get_sample_points()} \tab \code{samplepoint} \cr
+   \code{senaite_get_sample_containers()} \tab \code{samplecontainer} \cr
+   \code{senaite_get_container_types()} \tab \code{containertype} \cr
+   \code{senaite_get_sample_preservations()} \tab \code{samplepreservation} \cr
+   \code{senaite_get_sample_matrices()} \tab \code{samplematrix} \cr
+   \code{senaite_get_sample_conditions()} \tab \code{samplecondition} \cr
+   \code{senaite_get_sampling_deviations()} \tab \code{samplingdeviation} \cr
+   \code{senaite_get_sample_templates()} \tab \code{sampletemplate} \cr
+   \code{senaite_get_instruments()} \tab \code{instrument} \cr
+   \code{senaite_get_instrument_types()} \tab \code{instrumenttype} \cr
+   \code{senaite_get_instrument_locations()} \tab \code{instrumentlocation} \cr
+   \code{senaite_get_instrument_calibrations()} \tab \code{instrumentcalibration} \cr
+   \code{senaite_get_instrument_certifications()} \tab \code{instrumentcertification} \cr
+   \code{senaite_get_instrument_validations()} \tab \code{instrumentvalidation} \cr
+   \code{senaite_get_instrument_maintenance_tasks()} \tab \code{instrumentmaintenancetask} \cr
+   \code{senaite_get_instrument_scheduled_tasks()} \tab \code{instrumentscheduledtask} \cr
+   \code{senaite_get_suppliers()} \tab \code{supplier} \cr
+   \code{senaite_get_manufacturers()} \tab \code{manufacturer} \cr
+   \code{senaite_get_lab_products()} \tab \code{labproduct} \cr
+   \code{senaite_get_storage_locations()} \tab \code{storagelocation} \cr
+   \code{senaite_get_subgroups()} \tab \code{subgroup} \cr
+   \code{senaite_get_batch_labels()} \tab \code{batchlabel} \cr
+   \code{senaite_get_labels()} \tab \code{label} \cr
+   \code{senaite_get_attachment_types()} \tab \code{attachmenttype} \cr
+   \code{senaite_get_interpretation_templates()} \tab \code{interpretationtemplate} \cr
+   \code{senaite_get_worksheet_templates()} \tab \code{worksheettemplate} \cr
+   \code{senaite_get_reference_definitions()} \tab \code{referencedefinition} \cr
+   \code{senaite_get_pricelists()} \tab \code{pricelist} \cr
+   \code{senaite_get_multifiles()} \tab \code{multifile} \cr
+   \code{senaite_get_antibiotic_classes()} \tab \code{antibioticclass} \cr
+   \code{senaite_get_antibiotics()} \tab \code{antibiotic} \cr
+   \code{senaite_get_microorganism_categories()} \tab \code{microorganismcategory} \cr
+   \code{senaite_get_microorganisms()} \tab \code{microorganism} \cr
+   \code{senaite_get_ast_panels()} \tab \code{astpanel} \cr
+   \code{senaite_get_breakpoints_tables()} \tab \code{breakpointstable} \cr
+   \code{senaite_get_diseases()} \tab \code{disease} \cr
+   \code{senaite_get_etiologic_agents()} \tab \code{etiologicagent} \cr
+   \code{senaite_get_symptoms()} \tab \code{symptom} \cr
+}
+
+
+Use \code{complete = TRUE} for every field (catalog metadata is the default),
+\code{children = TRUE} for child objects, and \code{flatten = TRUE} for a
+one-row-per-record data.table. \code{\link[=senaite_search]{senaite_search()}} is the checked
+alternative when a filter must match a catalog index.
+}
 \examples{
 \dontrun{
 clients <- senaite_get_clients()
 verified <- senaite_get_samples(query = list(review_state = "verified"))
+antibiotics <- senaite_get_antibiotics(flatten = TRUE)
+results <- senaite_get_analyses(complete = TRUE, flatten = TRUE)
 }
 }
 \seealso{

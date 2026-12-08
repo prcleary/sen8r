@@ -19,6 +19,12 @@ Reads the profile and requests the instance's version endpoint. Reports the
 instance URL, account and SENAITE version. Raises a classed error if the
 instance cannot be reached or the credentials are rejected.
 }
+\details{
+This is the quickest way to prove that a profile is usable: it reads the
+version endpoint with the stored credentials and reports the instance URL,
+account and SENAITE version. It does not test write permission; use a
+\code{dry_run = TRUE} create for that.
+}
 \examples{
 \dontrun{
 senaite_check_connection(profile = "lab")

@@ -138,6 +138,13 @@ senaite_flatten <- function(x, collapse = NULL, parse_dates = TRUE) {
 
 #' Translate SENAITE result codes to labels (vectorised)
 #'
+#' @details
+#' Result options come from the analysis service and are attached to each
+#' analysis by the extractors. The stored result is a JSON scalar or array;
+#' matching is on `ResultValue` and the label is `ResultText`. With options,
+#' a missing value becomes `NA_character_`; without options the input is
+#' returned unchanged, so free-text results are not lost.
+#'
 #' @param result A character vector. Each element encodes a JSON string, number,
 #'   or array of those values (a single selection or several).
 #' @param result_options A list of option records with `ResultValue` and

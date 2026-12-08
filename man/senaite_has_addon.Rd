@@ -17,6 +17,12 @@ senaite_has_addon(addon, profile = senaite_default_profile())
 \description{
 Whether a SENAITE add-on is installed
 }
+\details{
+Shorthand for \code{"senaite.ast" \%in\% senaite_addons(...)}. Use it to guard code
+that needs an add-on, for example
+\code{if (senaite_has_addon("senaite.ast")) ...}. A getter for a missing add-on
+raises \code{sen8r_addon_missing} rather than returning an empty result.
+}
 \examples{
 \dontrun{
 senaite_has_addon("senaite.ast", profile = "lab")

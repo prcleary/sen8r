@@ -17,6 +17,12 @@ The record as a named list.
 \description{
 Fetch one SENAITE record by UID
 }
+\details{
+The UID is the only identifier accepted; the record is always requested with
+every field. Use \code{\link[=senaite_get]{senaite_get()}} with a query when you know a natural key
+(a sample id, a client title) rather than a UID. A 404 or an empty collection
+is an error, and the returned UID must match the one requested.
+}
 \examples{
 \dontrun{
 rec <- senaite_get_record("0123456789abcdef0123456789abcdef", profile = "lab")

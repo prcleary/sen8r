@@ -223,6 +223,13 @@ object_url <- function(x, profile) {
 #' Reads the object's available transitions and performs the requested one.
 #' Refuses a profile that is not marked `test_instance = TRUE`.
 #'
+#' @details
+#' The available transitions are read from the object's workflow before the
+#' request; an unavailable action fails with the list of valid ids. The new
+#' review state is returned, so a pipeline can assert `received`, `verified` or
+#' `published`. This is a test-data helper: it refuses a profile that is not
+#' marked `test_instance = TRUE`.
+#'
 #' @param x A UID, URL or record of the object (e.g. a sample or an analysis).
 #' @param action Transition id, e.g. `"receive"`, `"submit"` or `"verify"`.
 #' @param comment Optional transition comment.
@@ -248,6 +255,14 @@ senaite_do_transition <- function(x, action, comment = "",
 #'
 #' Writes a result to each named analysis and optionally submits the analyses.
 #' Refuses a profile that is not marked `test_instance = TRUE`.
+#'
+#' @details
+#' Only analyses whose keyword appears in `results` are touched; the others are
+#' left alone. A vector value is written as a multi-valued `Result:list` form
+#' field, which is what SENAITE uses for identification and multi-select
+#' services. With `submit = TRUE` the analysis is submitted only when that
+#' transition is currently available. The result reports each analysis's
+#' keyword, value and review state.
 #'
 #' @param sample A sample record or UID.
 #' @param results A named character vector or list, analysis keyword to result.
@@ -317,6 +332,14 @@ senaite_set_results <- function(sample, results, submit = FALSE,
 #' Creates `n` patients and samples with random analyses and results, and a
 #' microbiology subset. Deterministic for a given seed (object values, not
 #' object ids). Refuses a profile that is not marked `test_instance = TRUE`.
+#'
+#' @details
+#' The generator uses the instance's own metadata: the first client, its sample
+#' types, and its services. Every fifth sample is microbiology-themed and uses
+#' `gram_stain`/`colony_count` when those services exist. Values are
+#' deterministic for a seed, but UIDs and object ids are assigned by SENAITE, so
+#' they differ between runs. It creates patients, samples, a `receive`
+#' transition and results, and refuses a profile that is not a test instance.
 #'
 #' @param n Number of samples to create.
 #' @param seed Random seed.

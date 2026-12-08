@@ -6,6 +6,84 @@
 #' `senaite_get_samples()` queries the `analysisrequest` endpoint. The
 #' selected profile supplies the instance URL and credentials.
 #'
+#' @details
+#' The wrappers map to these SENAITE endpoints:
+#'
+#' | Getter | Endpoint |
+#' | --- | --- |
+#' | `senaite_get_samples()` | `analysisrequest` |
+#' | `senaite_get_analyses()` | `analysis` |
+#' | `senaite_get_duplicate_analyses()` | `duplicateanalysis` |
+#' | `senaite_get_reject_analyses()` | `rejectanalysis` |
+#' | `senaite_get_reference_analyses()` | `referenceanalysis` |
+#' | `senaite_get_clients()` | `client` |
+#' | `senaite_get_client_contacts()` | `contact` |
+#' | `senaite_get_lab_contacts()` | `labcontact` |
+#' | `senaite_get_supplier_contacts()` | `suppliercontact` |
+#' | `senaite_get_patients()` | `patient` |
+#' | `senaite_get_ar_reports()` | `arreport` |
+#' | `senaite_get_worksheets()` | `worksheet` |
+#' | `senaite_get_batches()` | `batch` |
+#' | `senaite_get_attachments()` | `attachment` |
+#' | `senaite_get_reference_samples()` | `referencesample` |
+#' | `senaite_get_invoices()` | `invoice` |
+#' | `senaite_get_autoimport_logs()` | `autoimportlog` |
+#' | `senaite_get_audit_logs()` | `auditlog` |
+#' | `senaite_get_laboratory()` | `laboratory` |
+#' | `senaite_get_bika_setup()` | `bikasetup` |
+#' | `senaite_get_departments()` | `department` |
+#' | `senaite_get_analysis_categories()` | `analysiscategory` |
+#' | `senaite_get_analysis_services()` | `analysisservice` |
+#' | `senaite_get_analysis_specs()` | `analysisspec` |
+#' | `senaite_get_dynamic_analysis_specs()` | `dynamicanalysisspec` |
+#' | `senaite_get_analysis_profiles()` | `analysisprofile` |
+#' | `senaite_get_calculations()` | `calculation` |
+#' | `senaite_get_methods()` | `method` |
+#' | `senaite_get_sample_types()` | `sampletype` |
+#' | `senaite_get_sample_points()` | `samplepoint` |
+#' | `senaite_get_sample_containers()` | `samplecontainer` |
+#' | `senaite_get_container_types()` | `containertype` |
+#' | `senaite_get_sample_preservations()` | `samplepreservation` |
+#' | `senaite_get_sample_matrices()` | `samplematrix` |
+#' | `senaite_get_sample_conditions()` | `samplecondition` |
+#' | `senaite_get_sampling_deviations()` | `samplingdeviation` |
+#' | `senaite_get_sample_templates()` | `sampletemplate` |
+#' | `senaite_get_instruments()` | `instrument` |
+#' | `senaite_get_instrument_types()` | `instrumenttype` |
+#' | `senaite_get_instrument_locations()` | `instrumentlocation` |
+#' | `senaite_get_instrument_calibrations()` | `instrumentcalibration` |
+#' | `senaite_get_instrument_certifications()` | `instrumentcertification` |
+#' | `senaite_get_instrument_validations()` | `instrumentvalidation` |
+#' | `senaite_get_instrument_maintenance_tasks()` | `instrumentmaintenancetask` |
+#' | `senaite_get_instrument_scheduled_tasks()` | `instrumentscheduledtask` |
+#' | `senaite_get_suppliers()` | `supplier` |
+#' | `senaite_get_manufacturers()` | `manufacturer` |
+#' | `senaite_get_lab_products()` | `labproduct` |
+#' | `senaite_get_storage_locations()` | `storagelocation` |
+#' | `senaite_get_subgroups()` | `subgroup` |
+#' | `senaite_get_batch_labels()` | `batchlabel` |
+#' | `senaite_get_labels()` | `label` |
+#' | `senaite_get_attachment_types()` | `attachmenttype` |
+#' | `senaite_get_interpretation_templates()` | `interpretationtemplate` |
+#' | `senaite_get_worksheet_templates()` | `worksheettemplate` |
+#' | `senaite_get_reference_definitions()` | `referencedefinition` |
+#' | `senaite_get_pricelists()` | `pricelist` |
+#' | `senaite_get_multifiles()` | `multifile` |
+#' | `senaite_get_antibiotic_classes()` | `antibioticclass` |
+#' | `senaite_get_antibiotics()` | `antibiotic` |
+#' | `senaite_get_microorganism_categories()` | `microorganismcategory` |
+#' | `senaite_get_microorganisms()` | `microorganism` |
+#' | `senaite_get_ast_panels()` | `astpanel` |
+#' | `senaite_get_breakpoints_tables()` | `breakpointstable` |
+#' | `senaite_get_diseases()` | `disease` |
+#' | `senaite_get_etiologic_agents()` | `etiologicagent` |
+#' | `senaite_get_symptoms()` | `symptom` |
+#'
+#' Use `complete = TRUE` for every field (catalog metadata is the default),
+#' `children = TRUE` for child objects, and `flatten = TRUE` for a
+#' one-row-per-record data.table. [senaite_search()] is the checked
+#' alternative when a filter must match a catalog index.
+#'
 #' @inheritParams senaite_get
 #' @returns A list of records, or a data.table when `flatten = TRUE`.
 #'   An empty collection returns an empty list.
@@ -13,6 +91,8 @@
 #' \dontrun{
 #' clients <- senaite_get_clients()
 #' verified <- senaite_get_samples(query = list(review_state = "verified"))
+#' antibiotics <- senaite_get_antibiotics(flatten = TRUE)
+#' results <- senaite_get_analyses(complete = TRUE, flatten = TRUE)
 #' }
 #' @seealso [senaite_get()], [senaite_set_profile()]
 #' @name senaite_getters

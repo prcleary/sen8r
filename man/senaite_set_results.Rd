@@ -28,6 +28,14 @@ A data.table with \code{keyword}, \code{result} and \code{state} per analysis.
 Writes a result to each named analysis and optionally submits the analyses.
 Refuses a profile that is not marked \code{test_instance = TRUE}.
 }
+\details{
+Only analyses whose keyword appears in \code{results} are touched; the others are
+left alone. A vector value is written as a multi-valued \code{Result:list} form
+field, which is what SENAITE uses for identification and multi-select
+services. With \code{submit = TRUE} the analysis is submitted only when that
+transition is currently available. The result reports each analysis's
+keyword, value and review state.
+}
 \examples{
 \dontrun{
 # One result per keyword; a multi-valued result is a character vector.

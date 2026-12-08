@@ -17,6 +17,13 @@ the workbook is ready.
 Validates required values, unknown columns, duplicate natural keys and
 cross-sheet references without contacting the instance.
 }
+\details{
+The check runs entirely offline: required values, unknown columns, choice
+vocabularies, duplicate natural keys, cross-sheet references and rows that
+need an add-on the instance lacks. Each issue names the sheet, the Excel row
+and the column, so it can be fixed in place. An empty result means the
+workbook is ready for a dry run.
+}
 \examples{
 path <- system.file("extdata", "example-setup.xlsx", package = "sen8r")
 senaite_check_workbook(path)  # zero rows = ready

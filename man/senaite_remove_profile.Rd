@@ -17,6 +17,12 @@ did not exist.
 Deletes the profile's settings and its password entry from the local
 credential store. It does not touch anything on the SENAITE instance.
 }
+\details{
+Profiles that point at the same instance URL and username share one password
+entry. Removing any of them deletes that shared password; the other profiles
+remain but will ask for the password again. Nothing on the SENAITE instance
+is changed.
+}
 \examples{
 \dontrun{
 senaite_remove_profile("old-lab")

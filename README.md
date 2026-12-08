@@ -1,9 +1,4 @@
----
-output: github_document
----
-
 <!-- README.md is generated from README.Rmd. Please edit that file -->
-
 
 
 # sen8r
@@ -12,23 +7,21 @@ output: github_document
 [![R-CMD-check](https://github.com/prcleary/sen8r/actions/workflows/R-CMD-check.yaml/badge.svg?branch=dev)](https://github.com/prcleary/sen8r/actions/workflows/R-CMD-check.yaml)
 <!-- badges: end -->
 
-sen8r connects R to the JSON API of [SENAITE LIMS](https://www.senaite.com). Use it to:
-
-- **read data** from any API endpoint, for example in a surveillance pipeline;
-- **set up a new instance** from a workbook of laboratory metadata;
-- **look up** records, field values and catalog indexes.
+sen8r connects R to the JSON API of [SENAITE LIMS](https://www.senaite.com).
+Use it to read samples, results and patients; to set up a new instance from a
+workbook of laboratory metadata; or to look up records and catalog indexes in
+a pipeline.
 
 The package is **agnostic to the metadata** it reads or writes: a type registry
-and (from Phase 3) an Excel workbook drive everything, so the same code sets up
-any laboratory. sen8r is in early development and is tested with SENAITE 2.6;
-see [NEWS.md](NEWS.md) and the [development plan](PLAN.md).
+and an Excel workbook drive everything, so the same code sets up any
+laboratory. sen8r is in early development and is tested with SENAITE 2.6; see
+[NEWS.md](NEWS.md) and the [development plan](PLAN.md).
 
 ## Installation
 
 Install the development version from GitHub:
 
-
-``` r
+```r
 # install.packages("remotes")
 remotes::install_github("prcleary/sen8r", ref = "dev")
 ```
@@ -39,8 +32,7 @@ Save a connection profile once on each computer. You are asked for the
 password, which is kept in Windows Credential Manager on Windows, or in an
 encrypted file keyring on Linux. It never appears in your R history.
 
-
-``` r
+```r
 library(sen8r)
 
 senaite_set_profile(
@@ -56,8 +48,9 @@ Run `senaite_set_profile()` again with the same name to change the details. For
 an instance on a local network without HTTPS, add `allow_http = TRUE`. Mark a
 disposable instance with `test_instance = TRUE`.
 
+Then read what you need:
 
-``` r
+```r
 # Verified samples with all their fields, as a data.table (dates parsed to UTC)
 samples <- senaite_get(
   "analysisrequest",
@@ -76,8 +69,7 @@ record <- senaite_get_record("0123456789abcdef0123456789abcdef", profile = "lab"
 misspelled index cannot silently return everything. `senaite_lookup()` downloads
 an endpoint once and translates between fields, for example title to UID:
 
-
-``` r
+```r
 department <- senaite_lookup("department", profile = "lab")
 department(c("Microbiology", "Haematology"), from = "title", to = "uid")
 ```
@@ -89,13 +81,13 @@ department(c("Microbiology", "Haematology"), from = "title", to = "uid")
 columns that join on UID. `senaite_refresh()` runs the daily full refresh and
 writes one file per table, each with an `extracted_at` timestamp:
 
-```{r}
+```r
 senaite_refresh(dir = "senaite-data", profile = "lab")
 ```
 
 Files are Parquet when the nanoparquet package is installed (CSV otherwise) and
 are written under a temporary name, then renamed, so a failed run never leaves
-a half-written file. See the scheduling article for running it from Windows Task
+a half-written file. The Pipelines guide covers running it from Windows Task
 Scheduler, cron or a systemd timer.
 
 ## AMR outputs
@@ -105,7 +97,7 @@ Scheduler, cron or a systemd timer.
 extrapolated flags). `senaite_extract_isolates()` pivots it into a WHONET/BacLink
 line list:
 
-```{r}
+```r
 ast <- senaite_extract_ast(profile = "lab")
 
 isolates <- senaite_extract_isolates(
@@ -116,87 +108,71 @@ isolates <- senaite_extract_isolates(
 )
 ```
 
-## Creating setup data
+## Creating and updating setup data
 
-Create functions read each new object back and stop with an error if it was not
-saved as sent. They never retry a request: if one fails, check SENAITE before
-running it again, or you may create a duplicate.
+`senaite_create()` and `senaite_update()` work on any writable type. Values use
+the workbook column names, references take a readable value (a title, a
+keyword, an email address), and `dry_run = TRUE` is the default: you see the
+payload before anything is sent.
 
-
-``` r
-manager <- senaite_create_lab_contact(
-  "Alex", "Example",
-  job_title = "Laboratory manager",
-  profile = "lab"
-)
-manager_uid <- manager$items[[1]]$uid
-
-senaite_create_department("Microbiology", "MICRO", manager_uid, profile = "lab")
+```r
+senaite_create("analysisservice", list(
+  title       = "C-reactive protein",
+  keyword     = "crp",                 # natural key; not updatable later
+  category    = "Chemistry",           # resolved by title
+  department  = "Chemistry",           # resolved by title
+  result_type = "numeric",
+  unit        = "mg/L",
+  price       = "8.50",
+  precision   = 1L,
+  default_result = "<0.5"
+), profile = "lab", dry_run = FALSE)
 ```
 
-To set up a whole instance from a spreadsheet, use the workbook engine: check
-every row offline with `senaite_check_workbook()`, then plan with
-`senaite_import_workbook(dry_run = TRUE)` before importing. Read the workbook
-cells as text so phone numbers and postcodes keep leading zeros.
+Run the same call again: every value is compared, the object reports
+`unchanged`, and only real differences are written. Create functions read each
+new object back and stop with an error if it was not saved as sent. They never
+retry a request: if one fails, check SENAITE before running it again, or you
+may create a duplicate.
 
-## Setting up a blank instance from scratch
+Deactivate instead of deleting when an object is no longer needed
+(`senaite_deactivate()` and `senaite_activate()`); the API cannot delete content.
 
-This is the end-to-end path sen8r is building toward. Steps marked **manual**
-cannot be done through the API. The workbook import (steps 3–5) is implemented;
-the remaining end-to-end work is the Phase 6 build.
+## Setting up a new instance
 
-1. **Install SENAITE and the add-ons — manual.** Set up the instance (buildout /
-   installer) and install the add-ons you need: `senaite.patient`, `senaite.ast`,
-   `senaite.abx`, `senaite.microorganism`, `senaite.diagnosis`. Create the Zope
-   admin account. sen8r detects which add-ons are present with
-   `senaite_addons(profile)`; rows for an absent add-on are reported as
-   `blocked` and the rest of the import continues.
-2. **Connect.** `senaite_set_profile()` then `senaite_check_connection()`.
-3. **Fill the workbook.** `senaite_write_template()` produces an Excel template
-   with a `Settings` sheet, one sheet per metadata type in creation order, and
-   the child-table sheets (`ResultOptions`, `SpecRanges`, `TemplateServices`,
-   `TemplatePartitions`, `Breakpoints`). Fill in the sheets your lab needs;
-   reference columns take a readable value (e.g. a manager's email, an
-   antibiotic abbreviation) and are resolved to UIDs on import.
-4. **Check and dry-run.** `senaite_check_workbook()` validates offline;
-   `senaite_import_workbook(dry_run = TRUE)` shows what would be created or
-   changed.
-5. **Import.** `senaite_import_workbook(dry_run = FALSE)` applies the `Settings`
-   sheet first, then creates/updates objects in dependency order, verifying each
-   by reading it back. Child-table rows are attached to their parent by natural
-   key. Re-running is idempotent: unchanged rows report `unchanged`. Lab users
-   are created with `senaite_create_lab_user()` and initial passwords shown once.
-6. **Manual steps.** A few things are not writable through the API: Laboratory
-   and Client address records and the Laboratory Supervisor; Calculations
-   (a SENAITE `setFormula` bug); an analysis profile's analyses; an analysis
-   service's Department; populated SampleTemplate partition references;
-   report templates; dynamic analysis specs (file upload). Set these in the web
-   interface. Applying an AST panel to a sample uses a browser view (automated
-   in Phase 7).
-7. **Verify.** `senaite_export_setup()` writes the instance's setup back to the
-   workbook format so you can compare or back it up. Use
-   `senaite_export_setup(path, complete = TRUE)` to export all available
-   metadata for moving to a new instance: every field, the current Settings
-   values and the lab user accounts (the import generates new passwords).
+The recommended path is a spreadsheet:
 
-The metadata creation order (laboratory → contacts → users → departments →
-clients → sample types → services → AMR types → profiles/templates) is handled
-for you by the import; see the plan for the full order.
+```r
+senaite_write_template("lab-setup.xlsx")       # one sheet per type, in order
+# fill it in, then:
+issues <- senaite_check_workbook("lab-setup.xlsx")   # offline; fix every row
+plan   <- senaite_import_workbook("lab-setup.xlsx", dry_run = TRUE)
+senaite_import_workbook("lab-setup.xlsx", dry_run = FALSE, profile = "lab")
+```
 
-### Testing a fresh instance end to end
+The import applies the `Settings` sheet first, then creates or updates objects
+in dependency order, attaching child rows by their parent's natural key. It is
+idempotent: a second run reports `unchanged`. Lab users are created with
+`senaite_create_lab_user()` and their initial passwords are shown once.
 
-The complete acceptance run - snapshot, profile, offline check, dry run,
-import, idempotency re-run, export comparison - is scripted in
-`dev/e2e-build.R` and described step by step in
-[`dev/e2e-walkthrough.md`](dev/e2e-walkthrough.md). The example laboratory
-workbook is `inst/extdata/example-setup.xlsx`.
+A few low-volume steps are not writable through the API: the laboratory
+supervisor, sample-point sample types, calculations, report templates and
+dynamic analysis specs, and editing the AST add-on's own services. The
+[setup guide](https://prcleary.github.io/sen8r/articles/setup-from-scratch.html)
+lists each one with the exact web-interface steps, and the
+[workbook guide](https://prcleary.github.io/sen8r/articles/workbook-import.html)
+covers the dry run, the run log, export and comparison.
+
+`senaite_export_setup()` writes an instance's setup back to the workbook format
+for a backup or a migration. Use `complete = TRUE` to include every available
+field, the current settings and the lab user accounts.
 
 ## Test data on a disposable instance
 
 Test-data functions write to an instance, so they refuse any profile not
 marked as disposable (`test_instance = TRUE`):
 
-```{r}
+```r
 senaite_create_patient("MRN-001", firstname = "Ada", surname = "Lovelace",
                        profile = "sandbox")
 
@@ -222,12 +198,12 @@ The package website is <https://prcleary.github.io/sen8r/>. Seven guides ship
 with the package (also available offline with
 `vignette(package = "sen8r")`):
 
-- **Setting up a new instance from scratch** - the blank-instance walkthrough,
-  with every manual step marked.
-- **Day-to-day administration** - creating/updating metadata, users, passwords,
-  profiles and lookups.
+- **Setting up a new instance from scratch** - the spreadsheet approach, the
+  creation order, the full type reference and every manual step.
+- **Day-to-day administration** - creating and updating metadata, users,
+  passwords, profiles, lookups and deactivation.
 - **Workbook import** (implementers) - template, check, dry run, import, re-run,
-  export and compare.
+  export, compare and legacy conversion.
 - **Every type, with a realistic example** - one generated example per writable
   type, in creation order, with the field reference and the child tables.
 - **Extracting data for analysis** - samples, results, patients, decoding, the
@@ -238,8 +214,10 @@ with the package (also available offline with
   API quirks.
 
 Deep, phase-by-phase developer notes are in
-`vignettes/articles/senaite-api-notes.Rmd`.
+`vignettes/articles/senaite-api-notes.Rmd`, and `CONTRIBUTING.md` explains the
+development loop, the live tests and the generated files.
 
 ## Getting help
 
-Please report bugs and suggest features at <https://github.com/prcleary/sen8r/issues>.
+Please report bugs and suggest features at
+<https://github.com/prcleary/sen8r/issues>.
