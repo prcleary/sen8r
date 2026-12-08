@@ -97,18 +97,19 @@ of the few manual steps.
   - `@returns`;
   - runnable examples guarded with `@examplesIf` for a configured profile.
 - **Emphasis (user, 7 December):** comprehensive coverage of every function, richly illustrated with **realistic examples** - the initial import is rarely the end of the story, so day-to-day use matters as much as setup.
-- `senaite_create()`/`senaite_update()` get one example per writable type, in creation order and showing every field. They also get a field table generated from the registry, so the help never drifts from the code.
+- ✅ `senaite_create()`/`senaite_update()` now point at the generated guide *Every type, with a realistic example*, which has one example per workbook sheet and writable type, in creation order, showing every registry field and the example values, plus the child-table sheets and day-to-day updates. The guide is built from `senaite_example_workbook()` + `senaite_fields()` at vignette build time, so it cannot drift from the code.
 - The 67 getters get one family page with examples.
 
 **Phase 16 – README and vignettes.** (In progress.) Six package vignettes created (`eval=FALSE`, build on CI), wired into the pkgdown navbar and README. The workbook-import vignette is written as "everything in one go" with the short manual checklist, per the Phase 11 verdict.
 - The README covers installation, a profile, a five-minute read example, and links to the guides.
-- Six vignettes:
+- Seven vignettes:
   1. **Setting up a new instance from scratch** – the spreadsheet approach: creation order, a full type-registry reference generated from `senaite_fields()`, and the short checklist of manual steps (numbered web-UI instructions). ✅ created.
   2. **Day-to-day administration** – adding or updating metadata, deactivating, users, groups and passwords, profiles, lookups. Rich realistic examples. ✅ created (to be enriched).
   3. **Workbook import** (implementers) – template, offline check, dry run, import, re-run, export and compare, legacy conversion. Written as "everything in one go" with the manual steps listed. ✅ created.
   4. **Extracting data for analysis** (analysts) – samples, results, patients, decoding, AST long table, isolate line list. ✅ created.
   5. **Pipelines** (data engineers) – service accounts, headless keyrings, `senaite_refresh()`, incremental extracts, scheduling, logging and failure handling (absorbs the scheduling article). ✅ created.
   6. **The SENAITE API: what we learned** (data engineers) – the API notes reorganised by topic, with the Phase 11 evidence table and the resolved contradictions. ✅ created.
+  7. **Every type, with a realistic example** – one generated example per workbook sheet and writable type, in creation order, with the registry field table and the child tables; generated from `senaite_example_workbook()`/`senaite_fields()` so it cannot drift. ✅ created.
 
 **Phase 17 – Acceptance.**
 - Roll the instance back to its snapshot and follow vignette 1 exactly, then vignette 3 on a second rollback.

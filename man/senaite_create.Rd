@@ -41,6 +41,11 @@ A blank value leaves an existing field unchanged. Reference columns take a
 readable value (a manager's email, an antibiotic abbreviation) which is
 resolved to a UID; multi-valued references are \verb{;}-separated. Re-running with
 the same values reports \code{unchanged}.
+
+The guide \emph{Every type, with a realistic example}
+(\code{vignette("type-examples")}) has one call for every writable type, generated
+from \code{\link[=senaite_example_workbook]{senaite_example_workbook()}}, and \code{\link[=senaite_import_workbook]{senaite_import_workbook()}} applies a
+whole workbook in dependency order.
 }
 \examples{
 \dontrun{
@@ -68,4 +73,8 @@ senaite_create("analysisservice", list(
 senaite_fields("analysisservice")
 senaite_types(writable_only = TRUE)
 }
+}
+\seealso{
+\code{\link[=senaite_update]{senaite_update()}}, \code{\link[=senaite_import_workbook]{senaite_import_workbook()}},
+\code{\link[=senaite_example_workbook]{senaite_example_workbook()}}, \code{\link[=senaite_fields]{senaite_fields()}}, \code{\link[=senaite_types]{senaite_types()}}
 }

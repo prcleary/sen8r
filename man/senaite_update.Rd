@@ -37,3 +37,6 @@ senaite_update("department", list(
   profile = "lab", dry_run = FALSE)
 }
 }
+\seealso{
+\code{\link[=senaite_create]{senaite_create()}}, \code{\link[=senaite_deactivate]{senaite_deactivate()}}, \code{\link[=senaite_activate]{senaite_activate()}}
+}

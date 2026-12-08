@@ -219,8 +219,9 @@ Applying an AST panel to a sample is still a browser step.
 
 ## Documentation
 
-The package website is <https://prcleary.github.io/sen8r/>. Six guides ship with
-the package (also available offline with `vignette(package = "sen8r")`):
+The package website is <https://prcleary.github.io/sen8r/>. Seven guides ship
+with the package (also available offline with
+`vignette(package = "sen8r")`):
 
 - **Setting up a new instance from scratch** - the blank-instance walkthrough,
   with every manual step marked.
@@ -228,6 +229,8 @@ the package (also available offline with `vignette(package = "sen8r")`):
   profiles and lookups.
 - **Workbook import** (implementers) - template, check, dry run, import, re-run,
   export and compare.
+- **Every type, with a realistic example** - one generated example per writable
+  type, in creation order, with the field reference and the child tables.
 - **Extracting data for analysis** - samples, results, patients, decoding, the
   AST long table and the isolate line list.
 - **Pipelines** - the daily refresh, service accounts, headless keyrings and

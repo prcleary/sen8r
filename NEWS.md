@@ -32,13 +32,18 @@
   result, precision, sort key, price, bulk price, VAT, commercial and protocol
   ids, detection limits, exponential precision, required verifications, the
   accreditation/attachment/hidden/scientific-name flags, manual/instrument
-  entry, uncertainty and detection-limit flags, and remarks. `default_result`
-  and the booleans are set by a JSON follow-up because the AT form create drops
-  them.
+  entry, uncertainty and detection-limit flags, and remarks. `default_result`,
+  the booleans and the detection limits are set by a JSON follow-up: the AT
+  form create drops the first two and errors after creating the object when a
+  detection limit is in the create body. Price, bulk price and VAT are written
+  as numbers, so `20` and `20.00` are the same value.
 * Documentation: the setup guide now renders the full type-registry reference
   from `senaite_types()`/`senaite_fields()` at build time; the workbook guide
   covers comparison, the example workbook, qualified settings and the legacy
-  converter; the extraction guide gains a worked AMR example.
+  converter; the extraction guide gains a worked AMR example. A new guide,
+  *Every type, with a realistic example*, generates one `senaite_create()` call
+  per workbook sheet and writable type, in creation order, from the example
+  workbook, with the registry field table and the child-table sheets.
 
 ## Bug fixes
 
@@ -51,6 +56,15 @@
   normalised on import, and `senaite_check_workbook()` reports other values.
 * `senaite_search()` examples used a catalog id instead of a type; corrected to
   `"analysisrequest"`.
+* A create that returns no UID (some SENAITE types report a spurious error yet
+  still make the object) now adopts the object found by its natural key and
+  applies the skipped follow-ups, instead of failing and leaving an orphan.
+* An integer field that SENAITE stores as `NULL` when the value is `0`
+  (`Precision` is the common case) is verified as `0`, matching what the API can
+  represent.
+* The example workbook no longer edits the AST add-on's identification service;
+  the add-on creates it, and editing add-on services stays a documented manual
+  step.
 
 # sen8r 0.1.0
 

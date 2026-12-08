@@ -485,27 +485,33 @@ senaite_import_workbook <- function(wb, sheets = NULL,
       entity <- senaite_entity(spec$entity)
       df <- wb[[spec$sheet]]
       if (is.null(df) || !nrow(df)) next
+      real <- tryCatch(cached_records(entity$type, profile), error = function(e) list())
+      key_field <- if (!is.na(entity$key)) field_by_column(entity, entity$key) else NULL
       recs <- lapply(seq_len(nrow(df)), function(i) {
         rec <- list(uid = paste0("planned:", i))
         for (f in entity$fields) {
           if (f$column %in% names(df)) rec[[f$read]] <- df[[f$column]][i]
         }
+        # A row that matches a real object is a planned update. Project it onto
+        # the real record (same UID, new values) so a later row can reference a
+        # value this update will write, e.g. an antibiotic abbreviation.
+        if (!is.null(key_field)) {
+          key_value <- df[[key_field$column]][i]
+          hit <- if (!is_blank_value(key_value)) {
+            Filter(function(x) same_text(x[[key_field$read]] %||% "", key_value), real)
+          } else list()
+          if (length(hit)) {
+            merged <- hit[[1L]]
+            for (f in entity$fields) {
+              if (!(f$column %in% names(df))) next
+              value <- df[[f$column]][i]
+              if (!is_blank_value(value)) merged[[f$read]] <- value
+            }
+            rec <- merged
+          }
+        }
         rec
       })
-      # Skip rows that already match a real object, so a planned record never
-      # duplicates an existing one (which would look ambiguous).
-      real <- tryCatch(cached_records(entity$type, profile), error = function(e) list())
-      if (length(real)) {
-        key_field <- if (!is.na(entity$key)) field_by_column(entity, entity$key) else NULL
-        if (!is.null(key_field)) {
-          keep <- vapply(recs, function(r) {
-            !any(vapply(real, function(x)
-              same_text(x[[key_field$read]] %||% "", r[[key_field$read]] %||% ""),
-              logical(1)))
-          }, logical(1))
-          recs <- recs[keep]
-        }
-      }
       if (length(recs)) set_ref_fallback(entity$type, recs)
     }
   }

@@ -309,3 +309,43 @@ test_that("service booleans and default_result are set by a jsonapi follow-up", 
   expect_identical(upd[[1]]$body$Accredited, FALSE)
   expect_identical(upd[[1]]$body$DefaultResult, "<0.5")
 })
+
+test_that("a create without a UID adopts the object it made", {
+  state <- new.env(parent = emptyenv())
+  state$departments <- list()
+  get <- function(path, query) {
+    if (path == "department") return(collection_response(state$departments))
+    hit <- Filter(function(r) identical(r$uid, path), state$departments)
+    if (length(hit)) return(hit[[1L]])
+    stop("Unexpected GET: ", path, call. = FALSE)
+  }
+  rest <- function(method, url, body, encoding) {
+    if (method == "POST") {
+      rec <- body
+      rec[["@type"]] <- NULL
+      rec$uid <- "dddddddddddddddddddddddddddddddd"
+      rec$id <- "department-1"
+      rec$url <- "https://lims.example.org/senaite/setup/departments/department-1"
+      rec$manager <- list(uid = rec$manager)
+      state$departments <- list(rec)
+      # The object was made, but the response carries no UID.
+      return(list(success = FALSE, message = "spurious error"))
+    }
+    stop("Unexpected rest method: ", method, call. = FALSE)
+  }
+  srv <- fake_write_server(contacts = list(mgr_contact))
+  # The manager must resolve; reuse the contact collection from the fake server.
+  local_fake_senaite(
+    get = function(path, query) {
+      if (path == "labcontact") return(srv$get(path, query))
+      get(path, query)
+    },
+    rest = rest, post = function(...) NULL)
+
+  r <- senaite_create("department",
+                      list(title = "Micro", department_id = "MIC",
+                           manager = "mgr@example.org"),
+                      dry_run = FALSE)
+  expect_identical(r$action, "create")
+  expect_identical(r$uid, "dddddddddddddddddddddddddddddddd")
+})

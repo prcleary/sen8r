@@ -1,0 +1,268 @@
+---
+title: "Every type, with a realistic example"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Every type, with a realistic example}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = FALSE)
+```
+
+This guide gives one realistic example for every type the workbook and
+`senaite_create()` can write, in creation order. The values come from the
+shipped example laboratory ([senaite_example_workbook()]), and the field lists
+come from the type registry ([senaite_fields()]), so both always match the
+code. Use [senaite_write_example_workbook()] to save an editable copy.
+
+## How to read the examples
+
+Each section shows the workbook sheet, the registry's natural key and
+dependencies, the fields the sheet accepts, and the values from the example
+workbook as a `senaite_create()` call. Three rules apply throughout:
+
+- **References are readable values**, not UIDs: a service's category is
+  `"Microbiology"`, a department's manager is an email address, an antibiotic
+  class is a title. `;` separates multiple references.
+- **A blank field leaves the existing value unchanged.** The snippets show only
+  the fields the example fills.
+- **Order matters.** Tables are in creation order; a reference target must exist
+  first. `senaite_import_workbook()` handles the order for you.
+
+```{r helpers, include = FALSE, eval = TRUE}
+library(sen8r)
+
+example_wb <- senaite_example_workbook()
+specs <- sen8r:::workbook_sheets()
+child_specs <- sen8r:::child_sheet_specs()
+child_columns <- unique(unlist(lapply(child_specs, function(cs) cs$columns)))
+
+# One sheet's field reference, limited to the columns that sheet accepts.
+sheet_field_table <- function(spec) {
+  if (identical(spec$mode, "user")) {
+    return(data.frame(
+      column = c("username", "fullname", "email", "groups", "contact"),
+      kind = "text",
+      required = c("yes", "yes", "", "", ""),
+      updatable = "",
+      reference = "",
+      help = c("Login name (natural key)", "Display name",
+               "Email address", "Group titles, ';'-separated",
+               "Contact email address (optional)"),
+      stringsAsFactors = FALSE))
+  }
+  f <- as.data.frame(senaite_fields(spec$entity))
+  cols <- sen8r:::sheet_columns(spec)
+  address <- f$kind == "address" &
+    vapply(f$column, function(col) any(grepl(paste0("^", col, "_"), cols)), logical(1))
+  f <- f[f$column %in% cols | address, , drop = FALSE]
+  reference <- vapply(seq_len(nrow(f)), function(i) {
+    if (!is.null(f$to[[i]]) && !is.na(f$to[[i]])) {
+      return(paste0(f$to[[i]], " (", f$match[[i]], ")"))
+    }
+    x <- f$choices[[i]]
+    if (is.null(x) || !length(x) || all(is.na(x))) "" else
+      paste(x, collapse = ", ")
+  }, character(1))
+  data.frame(
+    column = f$column,
+    kind = f$kind,
+    required = ifelse(f$required, "yes", ""),
+    updatable = ifelse(f$updatable, "", "no"),
+    reference = reference,
+    help = f$help,
+    stringsAsFactors = FALSE)
+}
+
+# A drop-in senaite_create()/senaite_update() call for one workbook row.
+row_call <- function(type, row, fun = "senaite_create") {
+  row <- as.list(row)
+  keep <- vapply(row, function(v) {
+    !is.null(v) && length(v) == 1L && !is.na(v) &&
+      nzchar(trimws(as.character(v)))
+  }, logical(1))
+  row <- row[keep]
+  if (!length(row)) return("")
+  args <- sprintf("  %s = %s", names(row),
+                  vapply(row, function(v) deparse(as.character(v)), character(1)))
+  sprintf('%s("%s", list(\n%s\n), profile = "lab", dry_run = FALSE)',
+          fun, type, paste(args, collapse = ",\n"))
+}
+
+# A compact, non-empty value table for a sheet.
+sheet_values <- function(df) {
+  df <- df[, setdiff(names(df), ".row"), drop = FALSE]
+  long <- do.call(rbind, lapply(seq_len(nrow(df)), function(i) {
+    vals <- vapply(df[i, ], function(v) trimws(as.character(v)), character(1))
+    keep <- nzchar(vals)
+    if (!any(keep)) return(NULL)
+    data.frame(row = i, field = names(vals)[keep], value = unname(vals[keep]),
+               stringsAsFactors = FALSE)
+  }))
+  if (is.null(long)) return(NULL)
+  if (length(unique(long$row)) == 1L) long$row <- NULL
+  long
+}
+
+print_table <- function(x, ...) {
+  if (is.null(x) || !nrow(x)) return(invisible(NULL))
+  print(knitr::kable(x, ...))
+  cat("\n")
+}
+
+print_code <- function(code) {
+  if (!nzchar(code)) return(invisible(NULL))
+  cat("```r\n", code, "\n```\n\n", sep = "")
+}
+```
+
+## Workbook sheets, in creation order
+
+```{r types, results = "asis", echo = FALSE, eval = TRUE}
+for (spec in specs) {
+  df <- example_wb[[spec$sheet]]
+  cat("\n### ", spec$sheet, "\n\n", sep = "")
+  if (identical(spec$mode, "settings")) {
+    cat("Site settings. Friendly names and `<target>:<key>` names are both ",
+        "accepted; a blank value leaves the setting unchanged. See the ",
+        "workbook-import guide for the qualified form.\n\n", sep = "")
+    print_table(sheet_values(df))
+    next
+  }
+  if (identical(spec$mode, "user")) {
+    cat("Laboratory user accounts. Each row creates the account and adds it to ",
+        "the named groups; new passwords are generated and returned once. ",
+        "The example leaves this sheet empty so no accounts are created.\n\n",
+        sep = "")
+    print_table(sheet_field_table(spec))
+    print_code(paste0(
+      'senaite_create_lab_user("analyst1", fullname = "Laboratory Analyst",\n',
+      '  email = "analyst1@example.org",\n',
+      '  groups = c("LabManager", "Analyst"), profile = "lab")'))
+    next
+  }
+  entity <- sen8r:::senaite_entity(spec$entity)
+  cat("Portal type `", entity$portal_type, "`; natural key ",
+      if (is.na(entity$key)) "none (singleton)" else paste0("`", entity$key, "`"),
+      "; depends on ",
+      if (!length(entity$depends_on)) "nothing" else
+        paste0("`", paste(entity$depends_on, collapse = "`, `"), "`"),
+      "; write method `", entity$write_method, "`.\n\n", sep = "")
+  print_table(sheet_field_table(spec))
+  # Fields the sheet does not carry: refgrids and child tables.
+  if (is.null(spec$only)) {
+    extra <- as.data.frame(senaite_fields(spec$entity))
+    carried <- sen8r:::sheet_columns(spec)
+    extra <- extra[!extra$column %in% c(carried, child_columns) &
+                     !extra$kind %in% c("child", "address"), , drop = FALSE]
+    if (nrow(extra)) {
+      cat("Not on this sheet: ",
+          paste0("`", extra$column, "` (", extra$kind, ")", collapse = ", "),
+          ". See the other sheets and the manual steps below.\n\n", sep = "")
+    }
+  }
+  if (!is.null(df) && nrow(df)) {
+    fun <- if (identical(spec$sheet, "LabContactDepartments")) "senaite_update" else "senaite_create"
+    type <- if (identical(spec$sheet, "LabContactDepartments")) "labcontact" else spec$entity
+    for (i in seq_len(nrow(df))) {
+      key <- if (!is.na(entity$key) && entity$key %in% names(df)) {
+        paste0("# ", df[[entity$key]][i])
+      } else paste0("# ", entity$portal_type, " (singleton)")
+      cat(key, "\n", sep = "")
+      print_code(row_call(type, df[i, setdiff(names(df), ".row")], fun))
+    }
+  }
+}
+```
+
+## Child tables
+
+Child rows live on their own sheet, keyed by the parent's natural key. The
+engine attaches them to the parent and writes them as a list. In
+`senaite_create()` the same rows are passed as a list under the child field.
+
+```{r children, results = "asis", echo = FALSE, eval = TRUE}
+for (cs in child_specs) {
+  cat("\n### ", cs$sheet, "\n\n", sep = "")
+  fields <- as.data.frame(do.call(rbind, lapply(cs$field$child_fields, function(f) {
+    data.frame(column = f$column, kind = f$kind,
+               required = ifelse(f$required, "yes", ""),
+               reference = if (!is.null(f$to) && !is.na(f$to)) {
+                 paste0(f$to, " (", f$match, ")")
+               } else "",
+               help = f$help, stringsAsFactors = FALSE)
+  })))
+  cat("Keyed by `", cs$field$child_key, "` on the parent sheet (`",
+      cs$field$column, "`).\n\n", sep = "")
+  print_table(fields)
+  df <- example_wb[[cs$sheet]]
+  if (!is.null(df) && nrow(df)) {
+    cat("Example rows:\n\n")
+    print_table(sheet_values(df))
+  }
+}
+```
+
+The equivalent nested call, for a service with two result options:
+
+```{r child-call}
+senaite_create("analysisservice", list(
+  title = "Blood culture", keyword = "blood_culture",
+  category = "Microbiology", result_type = "select",
+  result_options = list(
+    list(result_value = "positive", result_text = "Positive growth"),
+    list(result_value = "negative", result_text = "No growth")
+  )
+), profile = "lab", dry_run = FALSE)
+```
+
+## Day-to-day updates
+
+Updates match the object by its natural key and change only the fields you
+name. These are the calls you will write most often after setup.
+
+```{r updates}
+# Change a price and a department's manager.
+senaite_update("analysisservice", list(keyword = "colony_count", price = 7.50),
+               profile = "lab", dry_run = FALSE)
+senaite_update("department", list(department_id = "MICRO",
+                                  manager = "bob.chemist@example.org"),
+               profile = "lab", dry_run = FALSE)
+
+# Retire an object (the API cannot delete content) and bring it back.
+senaite_deactivate("analysisservice", "colony_count", profile = "lab")
+senaite_activate("analysisservice", "colony_count", profile = "lab")
+
+# User accounts: create once, then reset the password when needed.
+senaite_create_lab_user("analyst1", fullname = "Laboratory Analyst",
+                        email = "analyst1@example.org",
+                        groups = c("LabManager", "Analyst"), profile = "lab")
+senaite_set_password("analyst1", profile = "lab")
+```
+
+Each call reads the saved object back and verifies the change. A re-run with the
+same values reports `unchanged`, so these examples are safe to put in a script.
+
+## What is not in the workbook
+
+- **Calculations** (`calculation`). SENAITE ships calculation formulas as
+  Python code; the API does not expose a safe write route. Create them in the
+  web UI (low volume).
+- **AnalysisProfile services.** The profile's analyses grid cannot be set
+  through the API; add the services in the web UI after importing the profile.
+- **SamplePoint sample types.** The link is a reference list the API does not
+  persist; set it in the web UI.
+- **The laboratory supervisor** and the laboratory's physical address.
+- **Editing the AST add-on's services.** `senaite.ast` creates its own services
+  (identification, zone, MIC, breakpoints, report); edit them in the web UI if
+  you must. The workbook does not list them.
+- **Report templates and dynamic analysis specs.** These are instance-specific
+  and are better created in the web UI.
+
+Everything else in this guide is covered by the workbook engine. See the
+[setting up a new instance](setup-from-scratch.html) guide for the full
+walkthrough and the manual-steps checklist, and the
+[workbook import](workbook-import.html) guide for dry runs, re-runs, export and
+comparison.

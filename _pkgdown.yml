@@ -20,6 +20,8 @@ navbar:
         href: articles/day-to-day.html
       - text: Workbook import
         href: articles/workbook-import.html
+      - text: Every type, with an example
+        href: articles/type-examples.html
       - text: Extracting data
         href: articles/extracting-data.html
       - text: Pipelines and scheduling

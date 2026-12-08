@@ -291,3 +291,25 @@ test_that("the check reports a child sheet without its parent key", {
   expect_true(any(issues$issue == "Missing parent key column" &
                     issues$column == "service"))
 })
+
+test_that("a dry run resolves a reference an earlier row will update", {
+  real <- list(
+    list(uid = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", title = "Ceftriaxone",
+         abbreviation = "Cax", review_state = "active"),
+    list(uid = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", title = "Cefotaxime",
+         abbreviation = "Cft", review_state = "active"))
+  get <- function(path, query) {
+    if (path == "antibiotic") return(collection_response(real))
+    stop("Unexpected GET: ", path, call. = FALSE)
+  }
+  local_fake_senaite(get = get)
+  local_mocked_bindings(senaite_has_addon = function(...) TRUE, .package = "sen8r")
+
+  wb <- list(Antibiotics = data.frame(
+    title = c("Ceftriaxone", "Cefotaxime"),
+    abbreviation = c("CRO", "CTX"),
+    extrapolated_antibiotics = c("", "CRO"),
+    .row = 2:3, stringsAsFactors = FALSE))
+  res <- senaite_import_workbook(wb, sheets = "Antibiotics", dry_run = TRUE)
+  expect_identical(res$action, c("update", "update"))
+})

@@ -292,7 +292,9 @@ verify_field <- function(field, saved, expect) {
   got <- saved[[field$read]]
   switch(field$kind,
     boolean = identical(isTRUE(got), isTRUE(expect)),
-    integer = ,
+    # SENAITE stores a few integer fields (notably Precision) as NULL when the
+    # value is 0, so the API cannot distinguish "0" from "unset".
+    integer = isTRUE(all.equal(as.numeric(got %||% 0), as.numeric(expect))),
     number = !is.null(got) && isTRUE(all.equal(as.numeric(got), as.numeric(expect))),
     ref = {
       got_uid <- if (is.list(got)) got$uid else got
@@ -602,24 +604,31 @@ write_entity <- function(entity, values, profile, if_exists = "update",
   uid <- tryCatch(
     send_write(entity, auth, payload, NULL, entity_parent_path(entity, auth, values, profile)),
     error = function(e) e)
-  if (inherits(uid, "error")) {
-    # Some types (e.g. AnalysisProfile) report a spurious error yet still create
-    # the object. Re-check by natural key before trusting the error (Phase 1).
+  if (is.null(uid) || inherits(uid, "error")) {
+    # Some types (e.g. AnalysisProfile, AnalysisService with a field the create
+    # adapter mishandles) report an error or no UID yet still create the
+    # object. Re-check by natural key before trusting the response (Phase 1).
     write_cache_clear()
     made <- find_existing(entity, values, profile)
-    if (is.null(made)) stop(uid)
+    if (is.null(made)) {
+      if (inherits(uid, "error")) stop(uid)
+      stop("Create of '", entity$type, "' returned no UID. Check SENAITE before retrying.",
+           call. = FALSE)
+    }
     uid <- made$uid
-    # The interrupted create skipped the grid follow-up; apply it now.
+    # The interrupted create skipped the follow-ups; apply them now.
     kind_of <- setNames(vapply(entity$fields, function(f) f$kind, character(1)),
                         vapply(entity$fields, function(f) f$write, character(1)))
     gk <- intersect(names(payload), names(kind_of)[kind_of %in% c("child", "refgrid")])
     if (length(gk)) {
       senaite_post_json(paste0("update/", uid), auth, payload[gk], encoding = "json")
     }
-  }
-  if (is.null(uid)) {
-    stop("Create of '", entity$type, "' returned no UID. Check SENAITE before retrying.",
-         call. = FALSE)
+    via_json_of <- setNames(vapply(entity$fields, function(f) isTRUE(f$via_json), logical(1)),
+                            vapply(entity$fields, function(f) f$write, character(1)))
+    jk <- names(payload)[which(via_json_of[names(payload)])]
+    if (length(jk)) {
+      senaite_post_json(paste0("update/", uid), auth, payload[jk], encoding = "json")
+    }
   }
   saved <- senaite_get_record(uid, profile)
   bad <- names(expected)[!vapply(names(expected), function(k) {
@@ -658,6 +667,13 @@ write_entity <- function(entity, values, profile, if_exists = "update",
 #' readable value (a manager's email, an antibiotic abbreviation) which is
 #' resolved to a UID; multi-valued references are `;`-separated. Re-running with
 #' the same values reports `unchanged`.
+#'
+#' The guide *Every type, with a realistic example*
+#' (`vignette("type-examples")`) has one call for every writable type, generated
+#' from [senaite_example_workbook()], and [senaite_import_workbook()] applies a
+#' whole workbook in dependency order.
+#' @seealso [senaite_update()], [senaite_import_workbook()],
+#'   [senaite_example_workbook()], [senaite_fields()], [senaite_types()]
 #' @export
 #' @examples
 #' \dontrun{
@@ -702,6 +718,7 @@ senaite_create <- function(type, values, profile = senaite_default_profile(),
 #'
 #' @inheritParams senaite_create
 #' @returns A list with `action`, `uid` and `payload` (dry run).
+#' @seealso [senaite_create()], [senaite_deactivate()], [senaite_activate()]
 #' @export
 #' @examples
 #' \dontrun{
