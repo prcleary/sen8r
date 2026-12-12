@@ -11,6 +11,30 @@ test_that("a dry run plans the converted value", {
   expect_false(r$value)
 })
 
+test_that("a dry run reports an unchanged setting without writing", {
+  log <- local_fake_senaite(
+    rest = function(method, url, body, encoding) {
+      if (method == "GET") return(list(SelfVerificationEnabled = TRUE))
+      NULL
+    })
+  r <- senaite_apply_setting("self_verification", "true", dry_run = TRUE)
+  expect_identical(r$action, "unchanged")
+  expect_true(r$value)
+  expect_length(log$rest, 1L)
+})
+
+test_that("a dry run still plans a changed setting", {
+  log <- local_fake_senaite(
+    rest = function(method, url, body, encoding) {
+      if (method == "GET") return(list(SelfVerificationEnabled = TRUE))
+      NULL
+    })
+  r <- senaite_apply_setting("self_verification", "false", dry_run = TRUE)
+  expect_identical(r$action, "update")
+  expect_false(r$value)
+  expect_length(log$rest, 1L)
+})
+
 test_that("an unknown setting is an error", {
   expect_error(senaite_apply_setting("not_a_setting", "1", dry_run = TRUE),
                "Unknown setting")

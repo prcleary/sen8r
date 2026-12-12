@@ -101,11 +101,10 @@ senaite_apply_setting <- function(name, value, profile = senaite_default_profile
   current <- tryCatch(senaite_setting_value(spec, profile), error = function(e) NULL)
   kind <- setting_value_kind(spec, value, current)
   v <- convert_value(list(kind = kind, column = spec$name), value)
-  if (dry_run) return(list(action = "update", setting = spec$name, value = v))
-
   if (!is.null(current) && identical(current, v)) {
     return(list(action = "unchanged", setting = spec$name, value = v))
   }
+  if (dry_run) return(list(action = "update", setting = spec$name, value = v))
 
   auth <- senaite_credentials(profile)
   body <- setNames(list(v), spec$key)

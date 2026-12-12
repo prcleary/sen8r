@@ -124,12 +124,16 @@ stopped import resumes where it left off.
 
 ```{r}
 u <- senaite_create_lab_user(
-  username = "jdoe", fullname = "Jane Doe", email = "jdoe@example.org",
-  groups = "Analysts", contact = "jdoe@example.org",
+  username = "carol", fullname = "Carol Analyst",
+  email = "carol.analyst@example.org",
+  groups = "Analysts", contact = "carol.analyst@example.org",
   profile = "lab", dry_run = FALSE
 )
 u$password  # generated once; store it now
 ```
+
+`carol.analyst@example.org` is one of the contacts in the example workbook; use
+an email that already exists as a lab or client contact on your instance.
 
 A contact can be a lab contact or a client contact (both get a login). For an
 existing account the password is left alone unless `reset_password = TRUE`.

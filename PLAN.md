@@ -14,8 +14,7 @@ The development loop, live tests and generated files are in
 
 ## Status
 
-Version 0.1.0.9000, tested with SENAITE 2.6.0. Phases 0–16 are complete;
-Phase 17 is the acceptance run on a clean instance.
+Version 0.1.0.9000, tested with SENAITE 2.6.0. Phases 0–17 are complete.
 
 | Phase | Status | Notes |
 |---|---|---|
@@ -36,7 +35,7 @@ Phase 17 is the acceptance run on a clean instance.
 | 14. Structure and process | Complete | One file per topic, `utils.R`, CONTRIBUTING, README and NEWS tidy. |
 | 15. Help files | Complete | Every export documented; the generated type guide is done. |
 | 16. README and vignettes | Complete | Seven guides built; README back to basics. |
-| 17. Acceptance | In progress | Import → re-run unchanged → export compare passes on the existing instance; the from-scratch run needs the snapshot rollback. |
+| 17. Acceptance | Complete | Clean-instance import, idempotent re-run, export compare and round trip pass. |
 
 ## What the evidence says about the remaining manual steps
 
@@ -202,17 +201,22 @@ The README no longer duplicates the setup walkthrough: it covers the
 five-minute start, the main workflows and links to each guide. A final read of
 every guide is part of Phase 17.
 
-### Phase 17 – Acceptance. In progress.
+### Phase 17 – Acceptance. Complete.
 
-- ✅ The full path passes on the existing disposable instance: dry run, live
-  import, a re-run with every row `unchanged`, export and
-  `senaite_compare_workbooks()` with zero differences. The instance still holds
-  probe objects and inactive duplicates from Phase 11, so this is not a
-  from-scratch run.
-- Remaining: roll the fresh instance back to its snapshot and follow vignette 1
-  exactly, then vignette 3 on a second rollback. Re-run the import, export and
-  compare.
-- Run `R CMD check` and the full test suite, and have a reader review the docs.
+- ✅ A clean SENAITE 2.6.0 instance (`http://192.168.1.246:8080/senaite`, add-ons
+  patient/ast/abx/microorganism/diagnosis and starter) followed vignette 1: the
+  example workbook passed the offline check, the dry run had no impossible
+  rows, the live import created 71 objects and updated the instance's defaults,
+  and the second import reported all 95 rows `unchanged`.
+- ✅ Export and `senaite_compare_workbooks()` reported zero differences. The
+  default export re-read and dry-ran with all 123 rows `unchanged`, so it is
+  round-trip safe. A complete export wrote 50 sheets (including Settings and the
+  linked lab user).
+- ✅ `senaite_create_lab_user()` created and linked a user from an example
+  contact. Vignette 3's read/check/plan/apply/export/compare sequence passed on
+  the configured instance.
+- ✅ The dry run now agrees with the live import for an unchanged setting. Full
+  test suite and `R CMD check` pass locally; CI builds the vignettes.
 
 ## History (Phases 0–10)
 

@@ -75,6 +75,11 @@
 * `senaite_compare_workbooks()` treats an integer `0` and a boolean `FALSE` as
   equal to SENAITE's blank read-back for those fields, so a verified import no
   longer reports a false difference for `Precision` or a false flag.
+* A dry run of the `Settings` sheet reports `unchanged` when the instance
+  already has the workbook value. Previously it always planned an update, so a
+  dry run on a configured instance disagreed with the live import.
+* The setup and day-to-day guides now create users from contacts that exist in
+  the example workbook, so the documented commands run after the example setup.
 
 # sen8r 0.1.0
 

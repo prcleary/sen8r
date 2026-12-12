@@ -129,17 +129,20 @@ Roles come from group membership (`LabManagers`, `Analysts`, `LabClerks`,
 contact.
 
 ```{r}
-u <- senaite_create_lab_user("jdoe", "Jane Doe", "jdoe@example.org",
-                             groups = "Analysts", contact = "jdoe@example.org",
+u <- senaite_create_lab_user("bob", "Bob Chemist", "bob.chemist@example.org",
+                             groups = "Analysts", contact = "bob.chemist@example.org",
                              profile = "lab", dry_run = FALSE)
 u$password   # generated once for a new account - store it now
 ```
+
+`bob.chemist@example.org` is one of the contacts from the setup guide's example
+workbook; use an email that already exists as a lab or client contact.
 
 For an existing account the password is left alone (`password = NA`). To reset
 it:
 
 ```{r}
-u <- senaite_create_lab_user("jdoe", "Jane Doe", "jdoe@example.org",
+u <- senaite_create_lab_user("bob", "Bob Chemist", "bob.chemist@example.org",
                              reset_password = TRUE, profile = "lab",
                              dry_run = FALSE)
 u$password   # the new password
