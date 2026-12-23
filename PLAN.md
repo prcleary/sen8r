@@ -67,16 +67,36 @@ read back.
 either writable by sen8r (and documented) or explicitly documented as not
 writable, with evidence.
 
-1. **Audit, automated.** A new `dev/audit-field-coverage.R` reads each
+1. **Audit, automated.** `dev/audit-field-coverage.R` (done) reads each
    writable type's edit form from a test instance, extracts its field/widget
    names, and compares them with `senaite_fields()` plus the expanded
-   address/duration/child columns. It also compares `bika_setup`/`setup`
-   keys and registry keys (from the control-panel schemas) with the settings
-   documentation. Output: one table per type (`field | widget | sen8r column |
-   covered | manual | not a setting`).
-2. **Triage every gap.** Probe create and update through the existing probe
-   harness. Classify: *automatable* (add it), *blocked* (record the exact error,
-   add the UI step), or *not metadata* (workflow, security, file).
+   address/duration/child columns. Output: `dev/spikes/results/field-coverage.csv`
+   (git-ignored), one row per form field with `covered`, `covered (subfield)` or
+   `MISSING`. First run on SENAITE 2.6.0: 42 types audited, 354 form fields,
+   159 not covered. The meaningful gaps, grouped for triage:
+   - accounting and addresses: `client` (bank/account fields, billing address,
+     discounts, decimal marks), `contact` (salutation, middle names, department,
+     phones, addresses), `laboratory` (tax, fax, billing, bank, accreditation
+     block), `supplier` (tax, bank, IBAN/SWIFT), `labproduct` (volume, unit, VAT);
+   - methods and instruments: `method` (method ID, accredited, instructions,
+     document, instruments, calculations), `instrument` (asset/serial/model,
+     data interfaces, procedures, installation), `worksheettemplate`
+     (restrict-to-method, instrument, layout, services);
+   - sample metadata: `sampletype` (description, retention period, admitted
+     sticker templates), `samplepoint` (description, location, elevation,
+     sampling frequency), `sampletemplate` (sample point/type, composite,
+     sampling required, partitions), `storagelocation` (site/location/shelf);
+   - profiles and lists: `analysisprofile` (price/VAT fields, sample types),
+     `interpretationtemplate` (analysis templates, sample types),
+     `referencedefinition`, `astpanel`/`analysisspec`/`analysiscategory`
+     descriptions, `labcontact` default department.
+   The audit still needs a little polish (grid-cell names such as `0`/`count`
+   and `:record:int` suffixes are noise), and `calculation` is listed as
+   writable although it cannot be created - both are next.
+2. **Triage and batches.** Probe each meaningful gap for create and update,
+   then implement in reviewable batches (accounting/identity, methods and
+   instruments, sample metadata) with live read-back proof, or record the
+   exact error as a manual step.
 3. **Wire the automatable ones.** For each: registry spec (kind, transport
    flags, help), workbook column or child sheet, example row in
    `R/example.R`, a fake-server test plus a live read-back proof, regenerated

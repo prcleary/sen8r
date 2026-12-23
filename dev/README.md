@@ -16,6 +16,7 @@ these files.
 | `ci-live-profile.R` | Stores the CI test profile/secrets in a file keyring for the manual *Live SENAITE tests* workflow. | No (local keyring only). |
 | `regenerate-example-workbook.R` | Thin wrapper that rewrites `inst/extdata/example-setup.xlsx` from `senaite_example_workbook()` in `R/example.R`. Run after editing the example data. | No (writes the shipped `.xlsx`). |
 | `capture-test-fixtures.R` | Refreshes the JSON fixtures in `tests/testthat/fixtures/` from a test instance. Read-only; review fixtures for real personal data before committing. Uses `httr` (dev-only, not a package import). | No. |
+| `audit-field-coverage.R` | Compares every writable type's Web UI edit form with `senaite_fields()` and writes `dev/spikes/results/field-coverage.csv`. Read-only; the Phase 19 coverage audit. | No. |
 
 ## Evidence and probes (historical, kept for reproducibility)
 
