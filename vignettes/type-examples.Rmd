@@ -335,7 +335,8 @@ than updating it. Prefer `senaite_create()` for repeatable scripts.
   links its services.
 - **SamplePoint sample types.** The link is a reference list the API does not
   persist; set it in the web UI.
-- **The laboratory supervisor** and the laboratory's physical address.
+- **The laboratory supervisor**, and the `country` part of the laboratory
+  address (the other address parts save).
 - **Editing the AST add-on's services.** `senaite.ast` creates its own services
   (identification, zone, MIC, breakpoints, report); edit them in the web UI if
   you must. The workbook does not list them.

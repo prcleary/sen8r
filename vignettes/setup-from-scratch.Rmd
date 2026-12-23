@@ -197,7 +197,8 @@ groups and contact link are re-applied, and the password is left alone unless
 
 Set these in the web interface (all low-volume or optional):
 
-- The Laboratory **Supervisor** reference (one field).
+- The Laboratory **Supervisor** reference (one field), and the `country` part
+  of the Laboratory address (the API rejects it; the other parts save).
 - **Sample-point sample-types** (an optional filter; a point without it still works).
 - **Calculations** and linking a calculation to a service (a SENAITE
   `setFormula` bug; an advanced feature the AMR workflow does not require).

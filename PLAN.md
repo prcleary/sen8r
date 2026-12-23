@@ -37,7 +37,7 @@ Version 0.1.0.9000, tested with SENAITE 2.6.0. Phases 0–17 are complete.
 | 16. README and vignettes | Complete | Eight guides built; README back to basics. |
 | 17. Acceptance | Complete | Clean-instance import, idempotent re-run, export compare and round trip pass. |
 | 18. Safety guards and messages | Complete | List settings refused; manual-step notices; ignored-field warnings. |
-| 19. Complete metadata coverage | Planned | Every Web-UI metadata field covered or documented with evidence. |
+| 19. Complete metadata coverage | In progress | Audit built; batches done for client/contact/category, method, product, supplier, storage, sample point/type, instrument. |
 | 20. Comprehensive export | Planned | Export an instance into a workbook that populates a blank one. |
 | 21. Rich training workbook | Planned | Rationalised real export + GLASS/CLSI/LOINC, built into the tests. |
 | 22. Documentation completion | Planned | Every guide reviewed; worked data.table examples replace code artefacts. |
