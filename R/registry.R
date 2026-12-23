@@ -354,8 +354,14 @@ senaite_write_specs <- function() {
       key = "title", depends_on = character(), write_method = "restapi",
       singleton = FALSE,
       fields = list(
-        field("title", "title", kind = "text", required = TRUE)
-        # description does not persist through the API for this type.
+        field("title", "title", kind = "text", required = TRUE),
+        field("website", "website", kind = "text"),
+        field("remarks", "remarks", kind = "text"),
+        field("iban", "iban", kind = "text"),
+        field("swift_code", "swift_code", kind = "text")
+        # The remaining form fields (tax number, phones, e-mail, account/bank
+        # details, address, nib, description) do not persist through the API
+        # for this type (verified 2.6.0): set them in the web UI.
       )
     ),
     method = list(
