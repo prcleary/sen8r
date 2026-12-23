@@ -45,6 +45,11 @@ Creates an analysis request for a client with the given analyses, and
 optionally links or creates a patient. Refuses a profile that is not marked
 \code{test_instance = TRUE}.
 }
+\details{
+\strong{Not idempotent}: every call creates a new sample. Re-running with the
+same arguments creates another sample (the linked patient is reused by
+MRN). Store the returned UID/\code{getId} if you need to refer to this sample.
+}
 \examples{
 \dontrun{
 # A complete disposable workflow: patient, sample, results, verify.

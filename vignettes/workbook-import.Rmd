@@ -51,19 +51,28 @@ res <- senaite_import_workbook(wb, dry_run = FALSE, profile = "lab",
 ```
 
 Each row gets an action: `create`, `update`, `unchanged`, `blocked` (its add-on is
-absent) or `error`. A live run stops at the first failure; re-running resumes
-because already-written rows report `unchanged`. The run log records each row's
-UID. Generated lab-user passwords are returned on `attr(res, "passwords")`, never
-in the run log.
+absent) or `error`. Under the default `if_exists = "update"` the import is an
+**upsert by natural key**: absent key → `create`, identical row → `unchanged`,
+different values → `update` in place. Blank cells are omitted, never used to
+clear a stored value. A live run stops at the first failure with earlier rows
+already written; re-running resumes because already-written rows report
+`unchanged`. The run log records each row's UID. Generated lab-user passwords
+are returned on `attr(res, "passwords")`, never in the run log.
 
 Use `sheets = c("Departments", "AnalysisServices")` to import a subset, and
-`if_exists = "skip"` or `"error"` to change how existing natural keys are handled.
+`if_exists = "skip"` or `"error"` to change how existing natural keys are handled
+(`"skip"` reports `skip`, `"error"` stops). The same upsert engine backs
+individual `senaite_create()` calls, so a workbook row and the equivalent call
+behave identically — see `vignette("microbiology-ast", package = "sen8r")` for
+the breakpoints/panel version.
 
 ## Child tables
 
 `ResultOptions`, `SpecRanges`, `TemplateServices`, `TemplatePartitions` and
 `Breakpoints` are separate sheets keyed by the parent's natural key. The engine
-attaches the rows to their parent and writes them as a list of dicts. An
+attaches the rows to their parent and writes them as a list of dicts. When a
+child sheet supplies rows for a parent they replace that parent's grid (supply
+the complete list); a parent with no child rows keeps its existing rows. An
 `AnalysisSpec` is keyed by its **title**, so a sample type may have more than one
 spec; `SpecRanges` uses that title too.
 
@@ -86,9 +95,10 @@ A changed value is reported with both sides, for example
 the lab user accounts (without passwords), plus a `_meta` provenance sheet. The
 default export is round-trip-safe: re-importing it changes nothing.
 
-A scripted end-to-end run (import → re-run must be all `unchanged` → export and
-compare) is `dev/e2e-build.R`; the fresh-instance walkthrough is
-`dev/e2e-walkthrough.md`.
+In a source checkout, a scripted end-to-end run (import → re-run must be all
+`unchanged` → export and compare) is `dev/e2e-build.R`; the fresh-instance
+walkthrough is `dev/e2e-walkthrough.md` (see `CONTRIBUTING.md` for what lives
+in `dev/`).
 
 ## Start from the example
 
@@ -100,7 +110,10 @@ names(wb)
 
 The example is a fictional but plausible laboratory (GLASS/CLSI values). Edit a
 copy rather than building every sheet from scratch. `senaite_write_workbook()`
-writes a modified list back to disk.
+writes a modified list back to disk. Note the workbook is text throughout —
+booleans appear as `TRUE`/`FALSE` cells — while the equivalent direct
+`senaite_create()` calls in `vignette("type-examples")` and
+`vignette("microbiology-ast")` use logicals and numbers.
 
 ## Settings beyond the curated list
 

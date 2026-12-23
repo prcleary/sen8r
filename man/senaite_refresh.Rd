@@ -41,6 +41,11 @@ nanoparquet is not installed), each with an \code{extracted_at} timestamp. Files
 are written under a temporary name and renamed. Counts and timings are
 logged, and returned as a data.table.
 }
+\details{
+Safe to re-run and overwrite: each run replaces that table's file
+atomically (a failed extract leaves the previous file in place) and never
+writes to the instance.
+}
 \examples{
 \dontrun{
 # Everything, choosing Parquet or CSV from what is installed.

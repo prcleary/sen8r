@@ -472,6 +472,14 @@ senaite_check_workbook <- function(wb) {
 #' interactive session a live run asks you to confirm the instance URL before
 #' the first write.
 #'
+#' Under the default `if_exists = "update"` each row is an upsert by natural
+#' key (identical → `unchanged`, different → `update` in place); blank workbook
+#' cells leave the stored value alone and never clear it. Rows written before
+#' a failure stay written — a re-run is the resume mechanism, not a rollback.
+#' `if_exists = "skip"` leaves existing objects untouched and `"error"` stops
+#' on the first existing key. Lab-user rows reuse an existing account (groups
+#' and contact link re-applied; password untouched unless reset).
+#'
 #' @param wb A workbook from `senaite_read_workbook()`, or a path.
 #' @param sheets Optional character vector of sheet names to import.
 #' @param if_exists `"update"` (default), `"skip"` or `"error"`.

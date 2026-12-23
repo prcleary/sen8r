@@ -32,6 +32,11 @@ password that was sent (generated when \code{password} is \code{NULL}) and the o
 confirmation is that the request succeeded. Use
 \code{\link[=senaite_create_lab_user]{senaite_create_lab_user()}} to create an account.
 }
+\details{
+Not idempotent when \code{password} is \code{NULL}: every live call generates and
+sets a new password, invalidating the previous one. Passing the same
+password twice sets the same password twice. A dry run changes nothing.
+}
 \examples{
 \dontrun{
 r <- senaite_set_password("jdoe", profile = "lab", dry_run = FALSE)

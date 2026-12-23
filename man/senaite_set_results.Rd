@@ -35,6 +35,11 @@ field, which is what SENAITE uses for identification and multi-select
 services. With \code{submit = TRUE} the analysis is submitted only when that
 transition is currently available. The result reports each analysis's
 keyword, value and review state.
+
+Setting a result overwrites the previous one while the analysis is still
+editable. Once an analysis has been submitted/verified, SENAITE may refuse
+further result writes, so a workflow that submits should not expect to
+re-run this step unchanged afterwards.
 }
 \examples{
 \dontrun{

@@ -29,6 +29,11 @@ delete content). This performs the \code{deactivate} workflow transition on the
 object matched by its natural key. Deactivated objects stay referenced by
 historical samples but are hidden from new selection.
 }
+\details{
+This is a one-shot transition, not a no-op repeat: once the object is
+inactive, \code{deactivate} is no longer available and calling this again errors.
+Check the object's state first if a script may run twice.
+}
 \examples{
 \dontrun{
 senaite_deactivate("analysisservice", "old_test", profile = "lab")

@@ -41,6 +41,11 @@ Creates a patient in the \code{patients} folder, or returns the existing patient
 with the same medical record number. Refuses a profile that is not marked
 \code{test_instance = TRUE}.
 }
+\details{
+This is find-or-create by MRN and is safe to re-run: an existing patient is
+returned with \code{action = "unchanged"} and its stored fields are \strong{not}
+updated, even if the arguments differ.
+}
 \examples{
 \dontrun{
 senaite_create_patient("MRN-001", firstname = "Ada", surname = "Lovelace",

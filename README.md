@@ -108,6 +108,14 @@ isolates <- senaite_extract_isolates(
 )
 ```
 
+To *set up* the AST metadata those extracts depend on (antibiotic classes and
+antibiotics, microorganism categories and organisms, a CLSI-style breakpoints
+table and an AST panel), use ordinary `senaite_create()` calls — no
+spreadsheet required. The dedicated
+[microbiology/AST guide](https://prcleary.github.io/sen8r/articles/microbiology-ast.html)
+works through the complete sequence, including nested breakpoint rows; the
+workbook holds the same objects if you prefer Excel.
+
 ## Creating and updating setup data
 
 `senaite_create()` and `senaite_update()` work on any writable type. Values use
@@ -123,17 +131,23 @@ senaite_create("analysisservice", list(
   department  = "Chemistry",           # resolved by title
   result_type = "numeric",
   unit        = "mg/L",
-  price       = "8.50",
+  price       = 8.50,
   precision   = 1L,
   default_result = "<0.5"
 ), profile = "lab", dry_run = FALSE)
 ```
 
-Run the same call again: every value is compared, the object reports
-`unchanged`, and only real differences are written. Create functions read each
-new object back and stop with an error if it was not saved as sent. They never
-retry a request: if one fails, check SENAITE before running it again, or you
-may create a duplicate.
+These are **upserts by natural key**: run the same call again and every
+supplied value is compared — identical reports `unchanged`, differences update
+the same object in place, and nothing is duplicated (`senaite_update()` is the
+update-only variant and errors if the object is absent). Values are R values:
+`TRUE`/`FALSE` and numbers unquoted, whereas workbook cells hold the same
+values as text. Create functions read each object back and stop with an error
+if it was not saved as sent. They never retry a request: if one fails, check
+SENAITE before running it again, in case the write landed. Two convenience
+creators are exceptions and are *not* upserts: `senaite_create_lab_contact()`
+always posts a new contact, and `senaite_create_department()` errors if the
+title/code already exists — prefer `senaite_create()` in repeatable scripts.
 
 Deactivate instead of deleting when an object is no longer needed
 (`senaite_deactivate()` and `senaite_activate()`); the API cannot delete content.
@@ -152,8 +166,14 @@ senaite_import_workbook("lab-setup.xlsx", dry_run = FALSE, profile = "lab")
 
 The import applies the `Settings` sheet first, then creates or updates objects
 in dependency order, attaching child rows by their parent's natural key. It is
-idempotent: a second run reports `unchanged`. Lab users are created with
-`senaite_create_lab_user()` and their initial passwords are shown once.
+idempotent under the default `if_exists = "update"`: a second run reports
+`unchanged`. A failed live run stops at that row with earlier rows already
+written, so simply re-run it to resume. Individual `senaite_create()` calls
+(the microbiology/AST guide is a worked example) use exactly the same engine
+if you only need a small change. Lab users are created with
+`senaite_create_lab_user()` — an existing account is reused, its groups/link
+are re-applied and its password is left alone unless reset — and initial
+passwords are shown once.
 
 A few low-volume steps are not writable through the API: the laboratory
 supervisor, sample-point sample types, calculations, report templates and
@@ -190,11 +210,19 @@ senaite_set_results(sample$uid, list(colony_count = "42", gram_stain = "positive
 generated <- senaite_generate_test_data(n = 10, seed = 1, profile = "sandbox")
 ```
 
+Mind the exceptions in this section: `senaite_create_patient()` is
+find-or-create by MRN (an existing patient is returned unchanged, never
+updated), but `senaite_create_sample()` and `senaite_generate_test_data()`
+create a **new sample on every call** — re-running them duplicates samples by
+design. `senaite_do_transition()` performs the transition once (a repeat
+errors if it is no longer available), and `senaite_set_results()` overwrites
+the named results.
+
 Applying an AST panel to a sample is still a browser step.
 
 ## Documentation
 
-The package website is <https://prcleary.github.io/sen8r/>. Seven guides ship
+The package website is <https://prcleary.github.io/sen8r/>. Eight guides ship
 with the package (also available offline with
 `vignette(package = "sen8r")`):
 
@@ -206,6 +234,10 @@ with the package (also available offline with
   export, compare and legacy conversion.
 - **Every type, with a realistic example** - one generated example per writable
   type, in creation order, with the field reference and the child tables.
+- **Setting up microbiology and AST** - antibiotic classes/antibiotics,
+  microorganism categories/organisms, a CLSI breakpoints table and an AST
+  panel built with individual `senaite_create()` calls (no spreadsheet needed),
+  with the workbook equivalent.
 - **Extracting data for analysis** - samples, results, patients, decoding, the
   AST long table and the isolate line list.
 - **Pipelines** - the daily refresh, service accounts, headless keyrings and

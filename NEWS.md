@@ -47,6 +47,22 @@
   getter help page now maps every getter to its endpoint, and the main help
   pages explain the behaviour that is easy to get wrong (paging, complete
   records, keyring scope, import order and dry runs).
+* Documentation review: a new guide, *Setting up microbiology and AST with
+  individual commands*, works through a complete CLSI-style setup (antibiotic
+  classes/antibiotics, microorganism categories/organisms, a breakpoints table
+  with nested rows, and an AST panel) using `senaite_create()`, and makes
+  explicit that the spreadsheet is a bulk front-end to the same engine, not a
+  requirement. The per-type guide now nests child rows (e.g. `breakpoints`)
+  inside the generated calls and renders booleans/numbers as R values.
+  Write semantics are now stated in the README, the guides and the help pages:
+  which commands upsert/`unchanged`, which error on a re-run
+  (`senaite_create_department()`, the deactivate/activate transitions,
+  `senaite_update()` on a missing key), and which always create new objects
+  (`senaite_create_lab_contact()`, `senaite_create_sample()`,
+  `senaite_generate_test_data()`). Examples use `FALSE`/numbers rather than
+  `"FALSE"`/`"8.50"` outside workbook-cell contexts. `dev/README.md`
+  inventories the developer scripts: maintained tools vs historical spike
+  evidence vs shipped-file generators in `data-raw/`.
 
 ## Bug fixes
 

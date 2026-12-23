@@ -13,8 +13,30 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = FALSE)
 
 The initial import is rarely the end of the story. This guide covers the
 everyday tasks: adding or changing metadata, managing users and passwords, and
-looking things up. Every write is verified by reading the object back, and
-re-running with the same values reports `unchanged`.
+looking things up. Every write is verified by reading the object back.
+
+## Write semantics: read this first
+
+Not every "create" behaves the same way. The rule for the registry engine
+(`senaite_create()`/`senaite_update()` and the workbook import) is **upsert by
+natural key**; the exceptions are called out here and in their help pages.
+
+| Command | Re-running with the same values | Notes |
+|---|---|---|
+| `senaite_create()` (default `if_exists = "update"`) | `unchanged` — no duplicate | Absent → create; different supplied fields → update in place. `if_exists = "skip"`/`"error"` change existing-key behaviour. |
+| `senaite_update()` | `unchanged` | Update-only: errors if the natural key does not exist. |
+| `senaite_import_workbook()` | every row `unchanged` | Same upsert per row (Settings included). A live run that fails part-way has already written earlier rows; re-running resumes. |
+| `senaite_create_lab_user()` | same account, link and groups | Existing password is left alone unless `reset_password = TRUE`; groups are *added*, never removed. |
+| `senaite_create_department()` | **errors** | Refuses if the title/code already exists; it never updates. Prefer `senaite_create()`. |
+| `senaite_create_lab_contact()` | **creates a duplicate** | Always posts a new contact. Prefer `senaite_create()` (matched by email) in scripts. |
+| `senaite_deactivate()` / `senaite_activate()` | errors once already in that state | Workflow transitions: the second call fails because the transition is no longer available. Check the state with `senaite_get()` first if unsure. |
+| `senaite_set_password()` | sets the password again | With a generated password each live call changes it; the old one cannot be read back. |
+
+Direct calls take R values (`TRUE`/`FALSE`, numbers); workbook cells hold the
+same things as text. A field you omit or leave blank is left unchanged — it
+never clears the stored value. Child tables (result options, breakpoints,
+template services/partitions) are the exception in one direction: when you
+supply them they replace the parent's grid, so supply the complete list.
 
 ## Profiles
 
@@ -55,7 +77,7 @@ senaite_create("analysisservice", list(
   department  = "Chemistry",           # resolved by title
   result_type = "numeric",
   unit        = "mg/L",
-  price       = "8.50",
+  price       = 8.50,
   precision   = 1L,
   default_result = "<0.5"
 ), profile = "lab", dry_run = FALSE)
@@ -90,7 +112,7 @@ leaves the existing value unchanged.
 
 ```{r}
 # Raise the price of an existing service (matched by keyword).
-senaite_update("analysisservice", list(keyword = "crp", price = "9.00"),
+senaite_update("analysisservice", list(keyword = "crp", price = 9.00),
                profile = "lab", dry_run = FALSE)
 
 # Reassign a department's manager (matched by department_id).
@@ -115,12 +137,30 @@ senaite_create("analysisprofile", list(
 ), profile = "lab", dry_run = FALSE)
 
 senaite_create("sampletemplate", list(
-  title = "Stool culture", auto_partition = "FALSE",
-  services = list(list(service = "blood_culture", part_id = "1", hidden = "FALSE")),
+  title = "Stool culture", auto_partition = FALSE,
+  services = list(list(service = "blood_culture", part_id = "1", hidden = FALSE)),
   partitions = list(list(part_id = "1", sampletype = "Stool",
                          container = "Universal 50 mL", preservation = "None"))
 ), profile = "lab", dry_run = FALSE)
 ```
+
+## Microbiology and AST metadata
+
+Antibiotics, organisms, breakpoints tables and AST panels are ordinary
+registry types, so the same upsert rules apply (keyed by title; antibiotics are
+referred to by abbreviation in breakpoint rows and panels, breakpoint rows
+refer to microorganism *categories*). Create them in dependency order —
+classes → antibiotics → categories → organisms → breakpoints table → panel.
+The dedicated guide works through a complete CLSI-style example call by call:
+
+- `vignette("microbiology-ast", package = "sen8r")` — *Setting up microbiology
+  and AST with individual commands*.
+
+In short, a panel is one `senaite_create()` whose `antibiotics` and
+`microorganisms` fields are `;`-separated abbreviations/titles and whose
+`breakpoints_table` is the table title; the table's rows are nested under
+`breakpoints = list(...)`. No spreadsheet is required, although the workbook
+holds the same objects if you prefer to edit them in Excel.
 
 ## Users, groups and passwords
 
@@ -169,9 +209,19 @@ senaite_search("analysisrequest",
 ## Deactivating
 
 SENAITE setup objects are deactivated rather than deleted (the API cannot delete
-content as `admin`). Use the web interface, or a workflow transition where
-available. Removed services stay referenced by historical samples, so
-deactivation is preferred over deletion.
+content as `admin`). These perform the workflow transition on the object matched
+by its natural key and return the new review state. They are not no-ops on a
+repeat call: once an object is inactive, `deactivate` is no longer available
+and the call errors (and vice versa) — check the state first if a script may
+run twice.
+
+```{r}
+senaite_deactivate("analysisservice", "old_test", profile = "lab")
+senaite_activate("analysisservice", "old_test", profile = "lab")
+```
+
+Deactivated objects stay referenced by historical samples but are hidden from
+new selection, which is why deactivation is preferred over deletion.
 
 ## What still needs the web UI
 

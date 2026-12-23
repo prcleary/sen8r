@@ -8,6 +8,9 @@
 #' profile. Only URLs under the profile's base URL are accepted, so credentials
 #' are never sent to an unrelated host. Redirects are refused.
 #'
+#' Existing files are skipped unless `overwrite = TRUE`, so re-running is safe
+#' and only downloads what is missing.
+#'
 #' @param records_or_urls A character vector of report download URLs, or a list
 #'   of report records each holding a download URL in `url`.
 #' @param dir Directory to save the files into. Created if missing.

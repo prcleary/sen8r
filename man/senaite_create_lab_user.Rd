@@ -45,6 +45,13 @@ with \code{PATCH @groups}, and (optionally) links a lab or client contact by
 setting its \code{Username}. A strong initial password is generated and returned
 once in the result; it is never logged.
 }
+\details{
+This is an account \strong{upsert} and is safe to re-run: if the account already
+exists it is reused (\code{created = FALSE}), its groups and contact link are
+re-applied, and its password is left alone (the returned \code{password} is
+\code{NA}, since passwords cannot be read back) unless \code{reset_password = TRUE}.
+Groups are added; membership of other groups is never removed.
+}
 \examples{
 \dontrun{
 u <- senaite_create_lab_user("jdoe", "Jane Doe", "jdoe@example.org",

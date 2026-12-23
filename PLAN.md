@@ -3,7 +3,7 @@
 **Aim.** Make sen8r able to set up a *working* SENAITE 2.6 instance with as few
 manual steps as possible. Every manual step that remains must have proven
 evidence. The package structure, development process and documentation also
-need to stay tidy: the README goes back to basics, and seven vignettes walk
+need to stay tidy: the README goes back to basics, and eight vignettes walk
 users through every function and every manual step.
 
 This is the working roadmap. The phase-by-phase history and the raw API evidence
@@ -34,7 +34,7 @@ Version 0.1.0.9000, tested with SENAITE 2.6.0. Phases 0–17 are complete.
 | 13. Registry and engine | Complete | Proven service fields, qualified settings, title-keyed specs. Dynamic specs stay manual. |
 | 14. Structure and process | Complete | One file per topic, `utils.R`, CONTRIBUTING, README and NEWS tidy. |
 | 15. Help files | Complete | Every export documented; the generated type guide is done. |
-| 16. README and vignettes | Complete | Seven guides built; README back to basics. |
+| 16. README and vignettes | Complete | Eight guides built; README back to basics. |
 | 17. Acceptance | Complete | Clean-instance import, idempotent re-run, export compare and round trip pass. |
 
 ## What the evidence says about the remaining manual steps

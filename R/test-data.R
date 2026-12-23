@@ -65,6 +65,10 @@ resolve_or_match <- function(type, value, fields, profile) {
 #' with the same medical record number. Refuses a profile that is not marked
 #' `test_instance = TRUE`.
 #'
+#' This is find-or-create by MRN and is safe to re-run: an existing patient is
+#' returned with `action = "unchanged"` and its stored fields are **not**
+#' updated, even if the arguments differ.
+#'
 #' @param mrn Medical record number (the natural key).
 #' @param firstname,surname Patient names.
 #' @param sex,gender One of `"m"`, `"f"` or `""` (not specified).
@@ -122,6 +126,10 @@ senaite_create_patient <- function(mrn, firstname = "Test", surname = "Patient",
 #' Creates an analysis request for a client with the given analyses, and
 #' optionally links or creates a patient. Refuses a profile that is not marked
 #' `test_instance = TRUE`.
+#'
+#' **Not idempotent**: every call creates a new sample. Re-running with the
+#' same arguments creates another sample (the linked patient is reused by
+#' MRN). Store the returned UID/`getId` if you need to refer to this sample.
 #'
 #' @param client Client title, client ID or UID.
 #' @param sample_type Sample type title, prefix or UID.
@@ -230,6 +238,10 @@ object_url <- function(x, profile) {
 #' `published`. This is a test-data helper: it refuses a profile that is not
 #' marked `test_instance = TRUE`.
 #'
+#' The transition is performed once. Repeating the call errors if that
+#' transition is no longer available from the new state — check the object's
+#' review state before re-running a script that includes this step.
+#'
 #' @param x A UID, URL or record of the object (e.g. a sample or an analysis).
 #' @param action Transition id, e.g. `"receive"`, `"submit"` or `"verify"`.
 #' @param comment Optional transition comment.
@@ -263,6 +275,11 @@ senaite_do_transition <- function(x, action, comment = "",
 #' services. With `submit = TRUE` the analysis is submitted only when that
 #' transition is currently available. The result reports each analysis's
 #' keyword, value and review state.
+#'
+#' Setting a result overwrites the previous one while the analysis is still
+#' editable. Once an analysis has been submitted/verified, SENAITE may refuse
+#' further result writes, so a workflow that submits should not expect to
+#' re-run this step unchanged afterwards.
 #'
 #' @param sample A sample record or UID.
 #' @param results A named character vector or list, analysis keyword to result.
@@ -340,6 +357,10 @@ senaite_set_results <- function(sample, results, submit = FALSE,
 #' deterministic for a seed, but UIDs and object ids are assigned by SENAITE, so
 #' they differ between runs. It creates patients, samples, a `receive`
 #' transition and results, and refuses a profile that is not a test instance.
+#'
+#' **Not idempotent**: every run creates new samples (patients are reused by
+#' their deterministic MRN when the same `seed`/`prefix` is used). Bump the
+#' prefix or roll the instance back between runs if you need isolation.
 #'
 #' @param n Number of samples to create.
 #' @param seed Random seed.

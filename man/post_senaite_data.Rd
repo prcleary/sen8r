@@ -23,6 +23,12 @@ successful response. HTTP errors raise an error.
 Submits a named list to the SENAITE \code{create} endpoint using the
 connection settings for the selected profile.
 }
+\details{
+This always posts a new object: there is no natural-key matching, no
+de-duplication and no read-back verification. Prefer \code{\link[=senaite_create]{senaite_create()}}
+for repeatable work; if a post here fails, check SENAITE before retrying,
+as the object may still have been created.
+}
 \seealso{
 \code{\link[=senaite_set_profile]{senaite_set_profile()}}, \code{\link[=senaite_get]{senaite_get()}}
 }

@@ -63,6 +63,11 @@ This is a convenience wrapper for one object. The registry-driven
 \code{\link[=senaite_create]{senaite_create()}} covers the same type and supports \code{dry_run} and
 \code{if_exists}; use it for a workbook or a repeatable script. Either route
 reads the saved object back and compares it with what was sent.
+
+Unlike \code{\link[=senaite_create]{senaite_create()}}, this is \strong{not idempotent}: every call posts a
+new contact. Names are not unique and no existing contact is matched or
+updated, so re-running duplicates the contact. In a repeatable script use
+\code{\link[=senaite_create]{senaite_create()}} with the contact's \code{email_address} as the natural key.
 }
 \examples{
 \dontrun{

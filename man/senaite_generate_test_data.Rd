@@ -35,6 +35,10 @@ types, and its services. Every fifth sample is microbiology-themed and uses
 deterministic for a seed, but UIDs and object ids are assigned by SENAITE, so
 they differ between runs. It creates patients, samples, a \code{receive}
 transition and results, and refuses a profile that is not a test instance.
+
+\strong{Not idempotent}: every run creates new samples (patients are reused by
+their deterministic MRN when the same \code{seed}/\code{prefix} is used). Bump the
+prefix or roll the instance back between runs if you need isolation.
 }
 \examples{
 \dontrun{

@@ -35,12 +35,25 @@ by its natural key, then creates or updates and reads the result back to
 verify every field. Never retries a POST.
 }
 \details{
+This is an \strong{upsert}: with the default \code{if_exists = "update"}, an absent
+natural key is created, an identical object reports \code{unchanged}, and
+differing supplied fields update the same object in place — a re-run never
+duplicates. Use \code{if_exists = "skip"} to leave an existing object untouched
+or \code{"error"} to fail on one. If a create fails part-way (SENAITE sometimes
+persists an object while reporting an error), check the instance before
+re-running.
+
 Values use the workbook column names; see \code{\link[=senaite_fields]{senaite_fields()}} for every field
 of a type and \code{\link[=senaite_types]{senaite_types()}} for the writable types in creation order.
-A blank value leaves an existing field unchanged. Reference columns take a
+Pass R values — \code{TRUE}/\code{FALSE} for booleans, plain numbers for numeric and
+integer fields (the character forms \code{"FALSE"}, \code{"8.50"} are also accepted
+and converted, as workbook cells are text). A blank or omitted value leaves
+an existing field unchanged; it never clears it. Reference columns take a
 readable value (a manager's email, an antibiotic abbreviation) which is
-resolved to a UID; multi-valued references are \verb{;}-separated. Re-running with
-the same values reports \code{unchanged}.
+resolved to a UID; multi-valued references are one \verb{;}-separated string.
+Child tables (e.g. \code{result_options}, \code{breakpoints}) are lists of row lists;
+when supplied they replace the parent's grid, so pass the complete list.
+Re-running with the same values reports \code{unchanged}.
 
 The guide \emph{Every type, with a realistic example}
 (\code{vignette("type-examples")}) has one call for every writable type, generated

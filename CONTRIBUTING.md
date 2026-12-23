@@ -84,6 +84,15 @@ writes its export and run log under `tempdir()` unless you pass `--export` and
 `zz-probe-*` objects and a probe user, so run it only on a disposable instance.
 `dev/capture-test-fixtures.R` refreshes the JSON fixtures.
 
+`dev/` is development tooling only (excluded from the built package): the
+acceptance runner above, the CI profile helper, historical Phase 1 spikes and
+probes, and raw spike outputs (git-ignored). [`dev/README.md`](dev/README.md)
+inventories every script, says which are maintained and which are historical
+evidence, and explains the difference from `data-raw/` (the generators for
+files that ship). Do not add user-facing features there; the spikes use
+`httr` directly, which is a dev-only dependency and deliberately not in
+`DESCRIPTION` imports.
+
 ## Generated files
 
 Do not edit generated files by hand:
@@ -107,12 +116,21 @@ Every exported function needs a description, every argument documented, a
 because the package cannot assume a configured profile. Prefer realistic
 laboratory data (sample types, antibiotics, departments) over `foo`/`bar`.
 
+Document write semantics for every writing function: state whether a re-run
+creates a duplicate, updates in place (upsert by natural key), or errors, and
+say what a blank/omitted field means. Direct-call examples use R values
+(`TRUE`/`FALSE`, numbers unquoted); quoted `"FALSE"`/`"8.50"` belong in
+workbook-cell examples, where cells are text. All writing functions must
+read their write back and verify it (see R/write.R `verify_field()`).
+
 The guides are vignettes:
 
 - `setup-from-scratch` – the spreadsheet setup and the manual checklist;
 - `day-to-day` – the common administration tasks;
 - `workbook-import` – template, check, dry run, import, export, compare;
 - `type-examples` – one example per writable type, generated from the registry;
+- `microbiology-ast` – antibiotics, organisms, a CLSI breakpoints table and an
+  AST panel built with individual `senaite_create()` calls (the non-spreadsheet path);
 - `extracting-data` – samples, results, patients, AST and isolates;
 - `pipelines` – the refresh, service accounts and scheduling;
 - `senaite-api` – the API behaviour the package relies on.

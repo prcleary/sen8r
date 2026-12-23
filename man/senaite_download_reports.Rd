@@ -29,6 +29,10 @@ Downloads one or more report files (for example PDFs) using the connection
 profile. Only URLs under the profile's base URL are accepted, so credentials
 are never sent to an unrelated host. Redirects are refused.
 }
+\details{
+Existing files are skipped unless \code{overwrite = TRUE}, so re-running is safe
+and only downloads what is missing.
+}
 \examples{
 \dontrun{
 senaite_download_reports(report_urls, dir = "reports")

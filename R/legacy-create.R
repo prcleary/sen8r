@@ -42,6 +42,11 @@ senaite_create_body <- function(portal_type, parent_path, fields = list()) {
 #' Submits a named list to the SENAITE `create` endpoint using the
 #' connection settings for the selected profile.
 #'
+#' This always posts a new object: there is no natural-key matching, no
+#' de-duplication and no read-back verification. Prefer [senaite_create()]
+#' for repeatable work; if a post here fails, check SENAITE before retrying,
+#' as the object may still have been created.
+#'
 #' @param body A non-empty named list containing the create payload.
 #'   Field names and nested values are passed to the API without flattening.
 #' @param profile Name of the connection profile saved by [senaite_set_profile()].

@@ -31,10 +31,11 @@ key). Fields marked not updatable are left unchanged.
 }
 \details{
 The object is matched by its natural key; if it does not exist the call
-errors (use \code{\link[=senaite_create]{senaite_create()}} to create it). Only the values you supply are
-compared, and fields marked not updatable are left alone. A blank value
-leaves the field unchanged, and re-running the same values reports
-\code{unchanged}.
+errors (use \code{\link[=senaite_create]{senaite_create()}} to create it) — this is update-only, never a
+create. Only the values you supply are compared and written, and fields
+marked not updatable are left alone. A blank or omitted value leaves the
+field unchanged (it does not clear it), and re-running the same values
+reports \code{unchanged}.
 }
 \examples{
 \dontrun{

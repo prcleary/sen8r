@@ -1,5 +1,7 @@
 #!/usr/bin/env Rscript
-# Phase 11: live write-coverage probe.
+# Phase 11: live write-coverage probe (historical evidence script; see
+# dev/README.md). Its verdicts are folded into R/registry.R and the
+# senaite-api vignette — re-run only to re-verify a claim.
 #
 # Tries every write route for each item previously called "manual", and records
 # status, message and read-back. Run against a DISPOSABLE instance (it creates

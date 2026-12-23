@@ -664,6 +664,14 @@ write_entity <- function(entity, values, profile, if_exists = "update",
 #' by its natural key, then creates or updates and reads the result back to
 #' verify every field. Never retries a POST.
 #'
+#' This is an **upsert**: with the default `if_exists = "update"`, an absent
+#' natural key is created, an identical object reports `unchanged`, and
+#' differing supplied fields update the same object in place — a re-run never
+#' duplicates. Use `if_exists = "skip"` to leave an existing object untouched
+#' or `"error"` to fail on one. If a create fails part-way (SENAITE sometimes
+#' persists an object while reporting an error), check the instance before
+#' re-running.
+#'
 #' @param type A registry type with write support, e.g. `"department"`. The
 #'   portal type or plural getter name also works (`"Department"`,
 #'   `"departments"`), as does a singular alias (`"clientcontact"`).
@@ -676,10 +684,15 @@ write_entity <- function(entity, values, profile, if_exists = "update",
 #' @details
 #' Values use the workbook column names; see [senaite_fields()] for every field
 #' of a type and [senaite_types()] for the writable types in creation order.
-#' A blank value leaves an existing field unchanged. Reference columns take a
+#' Pass R values — `TRUE`/`FALSE` for booleans, plain numbers for numeric and
+#' integer fields (the character forms `"FALSE"`, `"8.50"` are also accepted
+#' and converted, as workbook cells are text). A blank or omitted value leaves
+#' an existing field unchanged; it never clears it. Reference columns take a
 #' readable value (a manager's email, an antibiotic abbreviation) which is
-#' resolved to a UID; multi-valued references are `;`-separated. Re-running with
-#' the same values reports `unchanged`.
+#' resolved to a UID; multi-valued references are one `;`-separated string.
+#' Child tables (e.g. `result_options`, `breakpoints`) are lists of row lists;
+#' when supplied they replace the parent's grid, so pass the complete list.
+#' Re-running with the same values reports `unchanged`.
 #'
 #' The guide *Every type, with a realistic example*
 #' (`vignette("type-examples")`) has one call for every writable type, generated
@@ -731,10 +744,11 @@ senaite_create <- function(type, values, profile = senaite_default_profile(),
 #'
 #' @details
 #' The object is matched by its natural key; if it does not exist the call
-#' errors (use [senaite_create()] to create it). Only the values you supply are
-#' compared, and fields marked not updatable are left alone. A blank value
-#' leaves the field unchanged, and re-running the same values reports
-#' `unchanged`.
+#' errors (use [senaite_create()] to create it) — this is update-only, never a
+#' create. Only the values you supply are compared and written, and fields
+#' marked not updatable are left alone. A blank or omitted value leaves the
+#' field unchanged (it does not clear it), and re-running the same values
+#' reports `unchanged`.
 #'
 #' @inheritParams senaite_create
 #' @returns A list with `action`, `uid` and `payload` (dry run).

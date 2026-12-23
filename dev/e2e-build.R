@@ -1,5 +1,5 @@
 #!/usr/bin/env Rscript
-# Phase 6 end-to-end build: import the example workbook, check counts and
+# End-to-end acceptance build: import the example workbook, check counts and
 # references, re-run (must change nothing), export and compare.
 #
 # Run from the package root with the keyring available:

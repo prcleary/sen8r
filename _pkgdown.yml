@@ -22,6 +22,8 @@ navbar:
         href: articles/workbook-import.html
       - text: Every type, with an example
         href: articles/type-examples.html
+      - text: Microbiology and AST
+        href: articles/microbiology-ast.html
       - text: Extracting data
         href: articles/extracting-data.html
       - text: Pipelines and scheduling

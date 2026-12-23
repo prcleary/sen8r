@@ -10,6 +10,12 @@
 #' `if_exists`; use it for a workbook or a repeatable script. Either route
 #' reads the saved object back and compares it with what was sent.
 #'
+#' Unlike [senaite_create()], this is **not an upsert**: it first checks for a
+#' department with the same title or code in `parent_path` and errors before
+#' posting if one exists. A re-run therefore fails rather than duplicating or
+#' updating — use [senaite_create()] (matched by `department_id`) to update an
+#' existing department.
+#'
 #' @param title Department title, for example `"Haematology"`.
 #' @param department_id Department code, for example `"Haem"`.
 #' @param manager_uid UID of the existing LabContact who manages the department.
@@ -101,6 +107,11 @@ senaite_create_department <- function(title, department_id, manager_uid,
 #' [senaite_create()] covers the same type and supports `dry_run` and
 #' `if_exists`; use it for a workbook or a repeatable script. Either route
 #' reads the saved object back and compares it with what was sent.
+#'
+#' Unlike [senaite_create()], this is **not idempotent**: every call posts a
+#' new contact. Names are not unique and no existing contact is matched or
+#' updated, so re-running duplicates the contact. In a repeatable script use
+#' [senaite_create()] with the contact's `email_address` as the natural key.
 #'
 #' @param firstname Contact's first name.
 #' @param surname Contact's surname.

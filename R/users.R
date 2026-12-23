@@ -31,6 +31,12 @@ generate_password <- function(n = 16L) {
 #' setting its `Username`. A strong initial password is generated and returned
 #' once in the result; it is never logged.
 #'
+#' This is an account **upsert** and is safe to re-run: if the account already
+#' exists it is reused (`created = FALSE`), its groups and contact link are
+#' re-applied, and its password is left alone (the returned `password` is
+#' `NA`, since passwords cannot be read back) unless `reset_password = TRUE`.
+#' Groups are added; membership of other groups is never removed.
+#'
 #' @param username Login name for the new account.
 #' @param fullname Display name.
 #' @param email Email address.
@@ -129,6 +135,10 @@ senaite_create_lab_user <- function(username, fullname, email,
 #' password that was sent (generated when `password` is `NULL`) and the only
 #' confirmation is that the request succeeded. Use
 #' [senaite_create_lab_user()] to create an account.
+#'
+#' Not idempotent when `password` is `NULL`: every live call generates and
+#' sets a new password, invalidating the previous one. Passing the same
+#' password twice sets the same password twice. A dry run changes nothing.
 #'
 #' @param username Login name of an existing account.
 #' @param password The new password, or `NULL` to generate a strong one.

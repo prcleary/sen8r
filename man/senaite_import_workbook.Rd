@@ -44,6 +44,14 @@ log when \code{run_log} is supplied; run the same workbook again to resume after
 the failure. Unchanged rows report \code{unchanged}, so a re-run is safe. In an
 interactive session a live run asks you to confirm the instance URL before
 the first write.
+
+Under the default \code{if_exists = "update"} each row is an upsert by natural
+key (identical → \code{unchanged}, different → \code{update} in place); blank workbook
+cells leave the stored value alone and never clear it. Rows written before
+a failure stay written — a re-run is the resume mechanism, not a rollback.
+\code{if_exists = "skip"} leaves existing objects untouched and \code{"error"} stops
+on the first existing key. Lab-user rows reuse an existing account (groups
+and contact link re-applied; password untouched unless reset).
 }
 \examples{
 \dontrun{

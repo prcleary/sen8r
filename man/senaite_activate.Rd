@@ -26,7 +26,8 @@ natural key, returning it to service.
 If an active and a deactivated object share the natural key, this reactivates
 the deactivated one; otherwise it falls back to the active object so an
 unavailable transition is still reported clearly. The new review state is
-returned.
+returned. Like \code{\link[=senaite_deactivate]{senaite_deactivate()}}, a repeat call errors once the object
+is active again, because \code{activate} is no longer available.
 }
 \examples{
 \dontrun{

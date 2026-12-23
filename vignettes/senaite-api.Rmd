@@ -69,10 +69,14 @@ clearly-marked checklist, not a barrier to the spreadsheet approach.
   decimal (`5.0`), including inside nested child rows.
 - **AnalysisService** must be created by form (a JSON create leaves an orphan).
   Its `Keyword` is the natural key and is not updatable.
-- **AnalysisSpec** is named after its `SampleType`; match specs by sample type.
-- **Breakpoints** `microorganism` takes a microorganism **category** title.
+- **AnalysisSpec** is keyed by its own `title` (which may differ from the
+  sample type); `SpecRanges` is keyed by that title too.
+- **Breakpoints** `microorganism` takes a microorganism **category** title,
+  while an AST panel's `microorganisms` takes individual species titles.
+  Breakpoint rows refer to antibiotics by abbreviation.
 - **ASTPanel** choice lists (`antibiotics`, `microorganisms`) need a form `:list`
-  follow-up.
+  follow-up; in sen8r calls and workbook cells both are `;`-separated readable
+  values (abbreviations/titles), resolved by the engine.
 - **Workflow** uses plone.restapi `@workflow` GET/POST; submitting all analyses
   moves a sample to `to_be_verified` itself.
 - **A sample's `modified`** changes on analysis submit, not on result entry.
@@ -80,7 +84,10 @@ clearly-marked checklist, not a barrier to the spreadsheet approach.
 - **Content cannot be deleted** through the API as `admin` (401); remove it in the
   UI or roll back the instance.
 
-## Reproducing the evidence
+## Reproducing the evidence (source checkout only)
+
+`dev/` is not shipped with the installed package. In a clone of the
+repository:
 
 ```sh
 KEYRING_PASSPHRASE=... Rscript dev/probe-write-coverage.R --profile fresh
@@ -88,4 +95,5 @@ KEYRING_PASSPHRASE=... Rscript dev/probe-write-coverage.R --profile fresh
 
 It creates `zz-probe-*` objects on a disposable instance and writes
 `dev/spikes/results/write-coverage.csv`. Roll the instance back to its snapshot
-before an acceptance run.
+before an acceptance run. See `CONTRIBUTING.md` / `dev/README.md` for the
+script inventory.

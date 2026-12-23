@@ -218,8 +218,9 @@ senaite_example_workbook <- function() {
       list(title = "Stool", sampletype = "Stool")
     )),
     AnalysisProfiles = example_fill("AnalysisProfiles", list(
-      # The profile's analyses grid cannot be set through the API: set it in
-      # the web UI after the import (see the developer article).
+      # `services` left blank in the example: linking profile services is
+      # automatable via the `services` field (';'-separated keywords); add
+      # services here if you want the example profile pre-linked.
       list(title = "Example Microbiology profile", profile_key = "EXMICRO",
            description = "Microbiology profile for the example lab")
     )),

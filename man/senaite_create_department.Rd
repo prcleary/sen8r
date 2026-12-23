@@ -36,6 +36,12 @@ This is a convenience wrapper for one object. The registry-driven
 \code{\link[=senaite_create]{senaite_create()}} covers the same type and supports \code{dry_run} and
 \code{if_exists}; use it for a workbook or a repeatable script. Either route
 reads the saved object back and compares it with what was sent.
+
+Unlike \code{\link[=senaite_create]{senaite_create()}}, this is \strong{not an upsert}: it first checks for a
+department with the same title or code in \code{parent_path} and errors before
+posting if one exists. A re-run therefore fails rather than duplicating or
+updating — use \code{\link[=senaite_create]{senaite_create()}} (matched by \code{department_id}) to update an
+existing department.
 }
 \examples{
 \dontrun{

@@ -48,6 +48,10 @@ resolve_by_key <- function(entity, key, profile, prefer_inactive = FALSE) {
 #' object matched by its natural key. Deactivated objects stay referenced by
 #' historical samples but are hidden from new selection.
 #'
+#' This is a one-shot transition, not a no-op repeat: once the object is
+#' inactive, `deactivate` is no longer available and calling this again errors.
+#' Check the object's state first if a script may run twice.
+#'
 #' @param type A registry type, e.g. `"analysisservice"`.
 #' @param key The natural-key value (e.g. a service keyword, a department code).
 #' @param profile Connection profile.
@@ -77,7 +81,8 @@ senaite_deactivate <- function(type, key, profile = senaite_default_profile(),
 #' If an active and a deactivated object share the natural key, this reactivates
 #' the deactivated one; otherwise it falls back to the active object so an
 #' unavailable transition is still reported clearly. The new review state is
-#' returned.
+#' returned. Like [senaite_deactivate()], a repeat call errors once the object
+#' is active again, because `activate` is no longer available.
 #'
 #' @inheritParams senaite_deactivate
 #' @returns The resulting review state (e.g. `"active"`).

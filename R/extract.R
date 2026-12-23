@@ -299,6 +299,10 @@ write_table_atomic <- function(dt, path, format) {
 #' are written under a temporary name and renamed. Counts and timings are
 #' logged, and returned as a data.table.
 #'
+#' Safe to re-run and overwrite: each run replaces that table's file
+#' atomically (a failed extract leaves the previous file in place) and never
+#' writes to the instance.
+#'
 #' @param dir Output directory (created if needed).
 #' @param profile Connection profile.
 #' @param tables Tables to write: any of `"samples"`, `"results"`,

@@ -33,6 +33,10 @@ request; an unavailable action fails with the list of valid ids. The new
 review state is returned, so a pipeline can assert \code{received}, \code{verified} or
 \code{published}. This is a test-data helper: it refuses a profile that is not
 marked \code{test_instance = TRUE}.
+
+The transition is performed once. Repeating the call errors if that
+transition is no longer available from the new state — check the object's
+review state before re-running a script that includes this step.
 }
 \examples{
 \dontrun{

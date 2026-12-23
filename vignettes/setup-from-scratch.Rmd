@@ -12,9 +12,13 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = FALSE)
 ```
 
 This guide takes a **blank** SENAITE 2.6 instance to a working laboratory using
-sen8r. Steps the API cannot do are marked **manual**. The metadata itself lives
-in a workbook; sen8r is agnostic to it (the type registry + workbook drive
-everything).
+sen8r. Steps the API cannot do are marked **manual**. The recommended route is
+a workbook, but it is not the only one: individual `senaite_create()` calls use
+exactly the same registry and write engine (see
+`vignette("microbiology-ast", package = "sen8r")` for a complete
+command-by-command example, and `vignette("day-to-day", package = "sen8r")` for
+one-off changes). sen8r is agnostic to the metadata — the type registry plus
+your workbook or calls drive everything.
 
 For the full field reference of every writable type, use `senaite_types()` and
 `senaite_fields(type)`; they are generated from the registry, so they never drift
@@ -117,8 +121,10 @@ senaite_import_workbook("setup.xlsx", dry_run = FALSE, profile = "lab")
 ```
 
 Objects are created/updated in dependency order and each is read back to verify
-it was saved as sent. Re-running is safe: unchanged rows report `unchanged`, so a
-stopped import resumes where it left off.
+it was saved as sent. Under the default `if_exists = "update"` this is an
+upsert by natural key: re-running is safe, unchanged rows report `unchanged`,
+and a stopped import resumes where it left off (rows before the failure are
+already written).
 
 ## 6. Lab users
 
@@ -136,7 +142,9 @@ u$password  # generated once; store it now
 an email that already exists as a lab or client contact on your instance.
 
 A contact can be a lab contact or a client contact (both get a login). For an
-existing account the password is left alone unless `reset_password = TRUE`.
+existing account this is still safe to re-run: the account is reused, its
+groups and contact link are re-applied, and the password is left alone unless
+`reset_password = TRUE`.
 
 ## 7. Manual steps (the API cannot do these)
 
@@ -171,4 +179,6 @@ available for moving to a new instance (all fields, current Settings, lab user
 accounts).
 
 See also `vignette("workbook-import", package = "sen8r")` for the implementer's
-view, and `dev/e2e-walkthrough.md` for the scripted acceptance run.
+view, `vignette("microbiology-ast", package = "sen8r")` for the same setup with
+individual commands, and (in a source checkout) `dev/e2e-walkthrough.md` for
+the scripted acceptance run.
