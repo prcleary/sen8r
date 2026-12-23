@@ -621,6 +621,21 @@ send_write <- function(entity, auth, payload, existing, parent_path = NULL) {
   uid
 }
 
+# Fill a field that another field requires (a service's available methods
+# default to its default method) when it is blank. Only for a new object: on
+# update a blank field means "leave unchanged", and synthesizing it would
+# shrink an existing grid.
+default_required_values <- function(entity, values) {
+  for (f in entity$fields) {
+    if (is.null(f$requires_in)) next
+    if (!is_blank_value(values[[f$column]]) &&
+        is_blank_value(values[[f$requires_in]])) {
+      values[[f$requires_in]] <- values[[f$column]]
+    }
+  }
+  values
+}
+
 # The create-or-update engine for one row.
 write_entity <- function(entity, values, profile, if_exists = "update",
                          dry_run = TRUE, force_partial = FALSE) {
@@ -659,6 +674,7 @@ write_entity <- function(entity, values, profile, if_exists = "update",
     stop("No existing '", entity$type, "' matches; supply its natural key ('",
          entity$key, "') to update it.", call. = FALSE)
   }
+  if (is.null(existing)) values <- default_required_values(entity, values)
   entries <- prepare_row(entity, values, profile, partial = partial)
   if (!is.null(existing) && !is.na(entity$key)) {
     # The natural key is not updatable anyway; drop it from a partial update.

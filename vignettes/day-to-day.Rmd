@@ -94,7 +94,8 @@ Always specify `method` **and** include it in `methods` (the `;`-separated list
 of available methods): SENAITE only offers the available methods in the
 service's default-method selector, so a method that is not in `methods` is
 stored but shows as "None" in the Web UI (and analyses inherit the service's
-method). sen8r rejects a `method` that is not among the supplied `methods`.
+method). sen8r rejects a `method` that is not among the supplied `methods`,
+and on create it defaults `methods` to `method` when you omit `methods`.
 Methods are ordinary `Method` objects - create them first
 (`senaite_create("method", ...)`) or in the workbook's `Methods` sheet.
 

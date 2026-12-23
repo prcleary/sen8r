@@ -553,3 +553,22 @@ test_that("a default method must be among the supplied methods", {
       method = "Disk diffusion", methods = "Disk diffusion;MIC dilution")),
       dry_run = TRUE))
 })
+
+test_that("methods defaults to method on create but not on update", {
+  methods <- list(list(uid = "11111111111111111111111111111111",
+                       title = "Disk diffusion", review_state = "active"))
+  local_fake_senaite(
+    get = function(path, query) {
+      if (identical(path, "method")) return(collection_response(methods))
+      if (identical(path, "analysiscategory")) {
+        return(collection_response(list(list(
+          uid = "cccccccccccccccccccccccccccccccc", title = "Microbiology",
+          review_state = "active"))))
+      }
+      collection_response(list())
+    })
+  base <- list(title = "T", keyword = "svc_a", category = "Microbiology",
+               method = "Disk diffusion")
+  plan <- senaite_create("analysisservice", base, dry_run = TRUE)
+  expect_identical(plan$payload$Methods, list("11111111111111111111111111111111"))
+})
