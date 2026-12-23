@@ -320,6 +320,7 @@ senaite_write_specs <- function() {
       singleton = FALSE,
       fields = list(
         field("title", "title", kind = "text", required = TRUE),
+        field("description", "description", kind = "text"),
         field("prefix", "prefix", kind = "text", required = TRUE,
               updatable = FALSE, help = "Unique sample-type prefix (natural key)"),
         field("min_volume", "min_volume", kind = "text", required = TRUE),
