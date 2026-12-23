@@ -77,6 +77,13 @@ clearly-marked checklist, not a barrier to the spreadsheet approach.
 - **ASTPanel** choice lists (`antibiotics`, `microorganisms`) need a form `:list`
   follow-up; in sen8r calls and workbook cells both are `;`-separated readable
   values (abbreviations/titles), resolved by the engine.
+- **AnalysisService durations** (`MaxTimeAllowed`, `MaxHoldingTime`) are
+  day/hour/minute records: a JSON dict or form `:record` subfields both save;
+  sen8r sends the form record. A few plain AT fields (DuplicateVariation,
+  limits of quantification, result-options sorting) are silently dropped by
+  JSON updates and poison the delegated form create if included in its body,
+  so sen8r sends them as a form follow-up. `SelfVerification` is an integer
+  (`-1` default, `0` no — reads back as null — `1` yes).
 - **Workflow** uses plone.restapi `@workflow` GET/POST; submitting all analyses
   moves a sample to `to_be_verified` itself.
 - **A sample's `modified`** changes on analysis submit, not on result entry.

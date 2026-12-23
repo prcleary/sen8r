@@ -352,8 +352,22 @@ Notes on the blocked items:
   object may still be created. Both routes need a server-side fix
   (senaite.starter) or a form post that puts `InterimFields` in `request.form`.
 - **Value formats.** A few service fields need specific formats to read back:
-  `SelfVerification` (vocabulary value), `DuplicateVariation` (fixed-point),
-  `MaxTimeAllowed` (timedelta). FALSE booleans read back as absent.
+  `SelfVerification` (integer: -1 system default, 0 no — reads back as null —
+  1 yes), `DuplicateVariation` (fixed-point; form-sent, a JSON update is
+  silently dropped), `MaxTimeAllowed`/`MaxHoldingTime` (day/hour/minute
+  records; a JSON dict or form `:record` subfields save, sen8r sends the form
+  record and models them as composite `duration` fields). The same
+  JSON-dropped plain fields include the limits of quantification and
+  `ResultOptionsSorting`; they also poison the delegated form create if put
+  in its body (object made, no UID returned), so they follow up by form.
+  Verified live through `senaite_create()` and the workbook on 2.6.0:
+  `Method`/`Methods`, `Instrument`/`Instruments`, `description`,
+  `DetectionLimitSelector`, and the `UnitChoices`, `Uncertainties`,
+  `InterimFields` and `Conditions` record grids (all JSON-updateable).
+  Linking an existing `Calculation` to a service saves by UID, but sen8r does
+  not expose it: the registry has no calculation-reference field because
+  `resolve_ref()` needs a write spec for the target type — set it in the Web
+  UI together with the calculation itself. FALSE booleans read back as absent.
 
 ## Testing sen8r
 ### Offline tests

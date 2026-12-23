@@ -31,11 +31,13 @@ workbook_sheets <- function() {
     list(sheet = "InstrumentTypes", entity = "instrumenttype", mode = "write"),
     list(sheet = "InstrumentLocations", entity = "instrumentlocation", mode = "write"),
     list(sheet = "AnalysisCategories", entity = "analysiscategory", mode = "write"),
+    # Instruments precede AnalysisServices so a service can reference its
+    # default/available instruments in the same import.
+    list(sheet = "Instruments", entity = "instrument", mode = "write"),
     list(sheet = "AnalysisServices", entity = "analysisservice", mode = "write"),
     list(sheet = "AnalysisSpecs", entity = "analysisspec", mode = "write"),
     list(sheet = "AnalysisProfiles", entity = "analysisprofile", mode = "write"),
     list(sheet = "SampleTemplates", entity = "sampletemplate", mode = "write"),
-    list(sheet = "Instruments", entity = "instrument", mode = "write"),
     list(sheet = "SubGroups", entity = "subgroup", mode = "write"),
     list(sheet = "SampleConditions", entity = "samplecondition", mode = "write"),
     list(sheet = "SamplingDeviations", entity = "samplingdeviation", mode = "write"),
@@ -61,6 +63,13 @@ workbook_sheets <- function() {
 
 address_part_names <- function(prefix) {
   paste(prefix, c("address", "city", "district", "state", "zip", "country"), sep = "_")
+}
+
+# Workbook columns for a duration field: <column>_days, <column>_hours, ...
+duration_part_names <- function(field) {
+  paste(field$column,
+        vapply(field$child_fields, function(cf) cf$column, character(1)),
+        sep = "_")
 }
 
 # Child-table sheets (ResultOptions, SpecRanges, TemplatePartitions, ...). Each
@@ -118,6 +127,7 @@ sheet_columns <- function(spec, complete = FALSE) {
   cols <- character()
   for (f in fields) {
     if (identical(f$kind, "address")) cols <- c(cols, address_part_names(f$column))
+    else if (identical(f$kind, "duration")) cols <- c(cols, duration_part_names(f))
     else cols <- c(cols, f$column)
   }
   cols
@@ -676,6 +686,13 @@ records_to_sheet <- function(records, spec, profile, complete = FALSE) {
         if (is.list(addr)) {
           for (p in c("address", "city", "district", "state", "zip", "country")) {
             out[i, paste(f$column, p, sep = "_")] <- addr[[p]] %||% ""
+          }
+        }
+      } else if (identical(f$kind, "duration")) {
+        dur <- r[[f$read]]
+        if (is.list(dur)) {
+          for (p in vapply(f$child_fields, function(cf) cf$column, character(1))) {
+            out[i, paste(f$column, p, sep = "_")] <- dur[[p]] %||% ""
           }
         }
       } else if (identical(f$kind, "ref")) {

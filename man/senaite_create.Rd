@@ -53,7 +53,10 @@ readable value (a manager's email, an antibiotic abbreviation) which is
 resolved to a UID; multi-valued references are one \verb{;}-separated string.
 Child tables (e.g. \code{result_options}, \code{breakpoints}) are lists of row lists;
 when supplied they replace the parent's grid, so pass the complete list.
-Re-running with the same values reports \code{unchanged}.
+Duration fields (an analysis service's \code{max_time_allowed} /
+\code{max_holding_time}) take \code{list(days = , hours = , minutes = )} or a bare day
+count; in a workbook they are the \verb{<field>_days}/\verb{_hours}/\verb{_minutes}
+columns. Re-running with the same values reports \code{unchanged}.
 
 The guide \emph{Every type, with a realistic example}
 (\code{vignette("type-examples")}) has one call for every writable type, generated

@@ -321,9 +321,15 @@ than updating it. Prefer `senaite_create()` for repeatable scripts.
 
 ## What is not in the workbook
 
-- **Calculations** (`calculation`). SENAITE ships calculation formulas as
-  Python code; the API does not expose a safe write route. Create them in the
-  web UI (low volume).
+- **Calculations** (`calculation`) and the service-to-calculation link.
+  SENAITE ships calculation formulas as Python code; the API does not expose a
+  safe write/expose route, and the registry has no calculation-reference field
+  on services. Create calculations and link them in the web UI (low volume).
+- **AnalysisService fields not in the registry.** Everything else on the
+  service form is covered (method(s), instrument(s), turn-around/holding
+  durations, limits of quantification, duplicate variation, self-verification,
+  unit choices, uncertainties, interim fields, conditions); the remaining
+  record keys are not Web-UI fields.
 - **AnalysisProfile services are automatable**: pass `services` as
   `;`-separated service keywords (see the day-to-day guide). The example
   profile leaves the field blank, so importing it does not link services.

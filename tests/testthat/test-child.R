@@ -32,3 +32,14 @@ test_that("child verification matches rows on every subfield", {
   saved_bad <- list(ResultOptions = list(list(ResultValue = "1", ResultText = "WRONG")))
   expect_false(verify_field(f, saved_bad, expect_rows))
 })
+test_that("a child list field splits ';'-separated strings into a string list", {
+  f <- field_by_column(senaite_entity("analysisservice"), "interim_fields")
+  row <- prepare_child_row(f, list(keyword = "dil", title = "Dilution",
+                                   choices = "a; b"), "default")
+  expect_identical(row$choices, list("a", "b"))
+  row2 <- prepare_child_row(f, list(keyword = "dil", title = "Dilution",
+                                    choices = c("x", "y")), "default")
+  expect_identical(row2$choices, list("x", "y"))
+  row3 <- prepare_child_row(f, list(keyword = "dil", title = "Dilution"), "default")
+  expect_identical(row3$choices, list())
+})

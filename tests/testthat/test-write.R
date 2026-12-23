@@ -371,3 +371,89 @@ test_that("a create without a UID adopts the object it made", {
   expect_identical(r$action, "create")
   expect_identical(r$uid, "dddddddddddddddddddddddddddddddd")
 })
+
+test_that("duration fields prepare from a list, workbook columns, or a day count", {
+  entity <- senaite_entity("analysisservice")
+  get_dur <- function(values) {
+    entries <- prepare_row(entity, values, "default", partial = TRUE)
+    hit <- Filter(function(e) identical(e$field$column, "max_time_allowed"), entries)
+    if (!length(hit)) return(NULL)
+    hit[[1L]]$write
+  }
+  expect_identical(
+    get_dur(list(keyword = "svc", max_time_allowed = list(days = 5, hours = 2))),
+    list(days = 5L, hours = 2L))
+  expect_identical(
+    get_dur(list(keyword = "svc", max_time_allowed_days = "3",
+                 max_time_allowed_minutes = "30")),
+    list(days = 3L, minutes = 30L))
+  expect_identical(get_dur(list(keyword = "svc", max_time_allowed = 7)),
+                   list(days = 7L))
+  expect_null(get_dur(list(keyword = "svc")))
+  expect_error(get_dur(list(keyword = "svc",
+                            max_time_allowed_days = "soon")),
+               "whole number")
+})
+
+test_that("duration verification compares only the supplied parts, numerically", {
+  f <- field_by_column(senaite_entity("analysisservice"), "max_time_allowed")
+  expect_true(verify_field(f, list(MaxTimeAllowed = list(days = "5", hours = 2L)),
+                           list(days = 5L, hours = 2L)))
+  expect_true(verify_field(f, list(MaxTimeAllowed = list(days = "5", minutes = "45")),
+                           list(days = 5L)))
+  expect_false(verify_field(f, list(MaxTimeAllowed = list(days = "4")),
+                            list(days = 5L)))
+  expect_false(verify_field(f, list(MaxTimeAllowed = NULL), list(days = 5L)))
+})
+
+test_that("via_form plain fields are sent by form on update, not JSON", {
+  state <- new.env(parent = emptyenv())
+  state$rec <- list(
+    uid = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", id = "analysisservice-1",
+    url = "https://lims.example.org/senaite/bika_setup/bika_analysisservices/analysisservice-1",
+    title = "Old title", Keyword = "svc1", review_state = "active",
+    Category = list(uid = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"),
+    DuplicateVariation = "0.00",
+    MaxTimeAllowed = list(days = "0", hours = "0", minutes = "0"))
+  apply_post <- function(body) {
+    if (!is.null(body$title)) state$rec$title <- body$title
+    if (!is.null(body$DuplicateVariation)) {
+      state$rec$DuplicateVariation <- sprintf("%.2f", as.numeric(body$DuplicateVariation))
+    }
+    dn <- "MaxTimeAllowed.days:record"
+    if (dn %in% names(body)) state$rec$MaxTimeAllowed$days <- body[[dn]]
+    hn <- "MaxTimeAllowed.hours:record"
+    if (hn %in% names(body)) state$rec$MaxTimeAllowed$hours <- body[[hn]]
+    list()
+  }
+  log <- local_fake_senaite(
+    get = function(path, query) {
+      if (identical(path, state$rec$uid)) return(state$rec)
+      if (identical(path, "analysisservice")) return(collection_response(list(state$rec)))
+      if (identical(path, "analysiscategory")) {
+        return(collection_response(list(list(
+          uid = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", title = "Microbiology",
+          review_state = "active"))))
+      }
+      collection_response(list())
+    },
+    post = function(path, body, encoding) apply_post(body))
+  r <- senaite_create("analysisservice", list(
+    title = "New title", keyword = "svc1", category = "Microbiology",
+    duplicate_variation = 2.5,
+    max_time_allowed = list(days = 5, hours = 2)), dry_run = FALSE)
+  expect_identical(r$action, "update")
+  json_posts <- Filter(function(x) identical(x$encoding, "json"), log$post)
+  form_posts <- Filter(function(x) identical(x$encoding, "form"), log$post)
+  expect_true(any(vapply(json_posts, function(x) identical(x$body$title, "New title"),
+                         logical(1))))
+  expect_false(any(vapply(json_posts,
+                          function(x) "DuplicateVariation" %in% names(x$body),
+                          logical(1))))
+  expect_true(any(vapply(form_posts,
+                         function(x) identical(as.numeric(x$body$DuplicateVariation), 2.5),
+                         logical(1))))
+  expect_true(any(vapply(form_posts,
+                         function(x) identical(as.character(x$body[["MaxTimeAllowed.days:record"]]), "5"),
+                         logical(1))))
+})

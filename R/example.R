@@ -148,7 +148,10 @@ senaite_example_workbook <- function() {
     )),
     Methods = example_fill("Methods", list(
       list(title = "Disk diffusion (CLSI)", description = "Kirby-Bauer, CLSI M02"),
-      list(title = "MIC broth dilution", description = "CLSI M07")
+      list(title = "MIC broth dilution", description = "CLSI M07"),
+      list(title = "Blood culture incubation", description = "Automated bottle incubation"),
+      list(title = "Manual microscopy", description = "Gram stain by light microscopy"),
+      list(title = "Plate culture", description = "Semi-quantitative plate culture")
     )),
     InstrumentTypes = example_fill("InstrumentTypes", list(
       list(title = "Automated AST reader", description = "Reads disk zones")
@@ -179,7 +182,14 @@ senaite_example_workbook <- function() {
            allow_manual_detection_limit = "FALSE",
            allow_manual_uncertainty = "FALSE",
            precision_from_uncertainty = "FALSE",
-           remarks = "Incubate for 5 days."),
+           remarks = "Incubate for 5 days.",
+           description = "Aerobic and anaerobic blood culture bottles, incubated and examined for growth.",
+           self_verification = "1",
+           detection_limit_selector = "FALSE",
+           result_options_sorting = "ResultValue-asc",
+           method = "Blood culture incubation",
+           methods = "Blood culture incubation;Disk diffusion (CLSI)",
+           max_time_allowed_days = "5", max_time_allowed_hours = "0"),
       list(title = "Gram stain", keyword = "gram_stain",
            category = "Microbiology", department = "Microbiology",
            point_of_capture = "lab", result_type = "select",
@@ -194,7 +204,14 @@ senaite_example_workbook <- function() {
            allow_manual_detection_limit = "FALSE",
            allow_manual_uncertainty = "FALSE",
            precision_from_uncertainty = "FALSE",
-           remarks = "Report morphology and arrangement."),
+           remarks = "Report morphology and arrangement.",
+           description = "Gram stain of the clinical specimen, reported by morphology and arrangement.",
+           self_verification = "0",
+           detection_limit_selector = "FALSE",
+           result_options_sorting = "ResultValue-asc",
+           method = "Manual microscopy",
+           methods = "Manual microscopy",
+           max_time_allowed_days = "1", max_time_allowed_hours = "0"),
       list(title = "Colony count", keyword = "colony_count",
            category = "Microbiology", department = "Microbiology",
            point_of_capture = "lab", result_type = "numeric",
@@ -212,7 +229,19 @@ senaite_example_workbook <- function() {
            allow_manual_detection_limit = "TRUE",
            allow_manual_uncertainty = "FALSE",
            precision_from_uncertainty = "FALSE",
-           remarks = "Report as CFU/mL after 24 h.")
+           remarks = "Report as CFU/mL after 24 h.",
+           description = "Semi-quantitative colony count from cultured urine or wound specimens.",
+           duplicate_variation = "10",
+           self_verification = "-1",
+           lower_limit_of_quantification = "10",
+           upper_limit_of_quantification = "1000000",
+           detection_limit_selector = "TRUE",
+           method = "Plate culture",
+           methods = "Plate culture;MIC broth dilution",
+           instrument = "Example AST reader",
+           instruments = "Example AST reader",
+           max_time_allowed_days = "2", max_time_allowed_hours = "0",
+           max_holding_time_days = "1", max_holding_time_hours = "0")
     )),
     AnalysisSpecs = example_fill("AnalysisSpecs", list(
       list(title = "Stool", sampletype = "Stool")
@@ -333,6 +362,21 @@ senaite_example_workbook <- function() {
       list(service = "blood_culture", result_value = "negative", result_text = "No growth"),
       list(service = "gram_stain", result_value = "positive", result_text = "Gram positive"),
       list(service = "gram_stain", result_value = "negative", result_text = "Gram negative")
+    )),
+    UnitChoices = example_child("UnitChoices", list(
+      list(service = "colony_count", value = "CFU/mL"),
+      list(service = "colony_count", value = "10^3 CFU/mL")
+    )),
+    Uncertainties = example_child("Uncertainties", list(
+      list(service = "colony_count", intercept_min = "0",
+           intercept_max = "1000", errorvalue = "10%")
+    )),
+    InterimFields = example_child("InterimFields", list(
+      # Result variable recorded with the colony count (the dilution plated).
+      list(service = "colony_count", keyword = "dilution",
+           title = "Dilution factor", value = "1", choices = "",
+           result_type = "numeric", hidden = "FALSE",
+           allow_empty = "TRUE", unit = "", report = "TRUE", wide = "FALSE")
     )),
     SpecRanges = example_child("SpecRanges", list(
       list(title = "Stool", keyword = "colony_count", min = "0", max = "100")

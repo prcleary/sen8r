@@ -2,6 +2,19 @@
 
 ## New features
 
+* Analysis services gain the remaining Web-UI fields the API can write,
+  verified live on SENAITE 2.6.0: `description`, `method`/`methods`
+  (default/available methods — set at least `method`), `instrument`/
+  `instruments`, the turn-around and holding-time limits
+  (`max_time_allowed`/`max_holding_time` as day/hour/minute durations, with
+  matching workbook columns), `duplicate_variation`, `self_verification`,
+  limits of quantification, `detection_limit_selector`,
+  `result_options_sorting`, and the `UnitChoices`, `Uncertainties`,
+  `InterimFields` and `Conditions` child grids (workbook sheets keyed by
+  service keyword). Still not supported: creating a calculation or linking
+  one to a service (Web UI), and editing most fields of the add-on-created
+  AST services (SENAITE 401) — both now stated in the service documentation.
+
 * `senaite_deactivate()` and `senaite_activate()` perform the workflow
   transitions on a setup object matched by its natural key. Deactivation is the
   supported alternative to deletion (the API cannot delete content).
@@ -79,6 +92,13 @@
   normalised on import, and `senaite_check_workbook()` reports other values.
 * `senaite_search()` examples used a catalog id instead of a type; corrected to
   `"analysisrequest"`.
+* Multi-valued reference fields flagged `via_form` (e.g. a service's
+  `methods`) are excluded from the form-create body and sent as a `:list`
+  follow-up; including them broke the delegated AnalysisService create
+  adapter (the object was made but no UID returned). Plain `via_form` fields
+  (duplicate variation, limits of quantification, result-options sorting)
+  likewise follow up by form instead of riding the create body or a JSON
+  update, where SENAITE silently drops them.
 * A create that returns no UID (some SENAITE types report a spurious error yet
   still make the object) now adopts the object found by its natural key and
   applies the skipped follow-ups, instead of failing and leaving an orphan.

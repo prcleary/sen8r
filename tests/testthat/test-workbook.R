@@ -10,9 +10,9 @@ test_that("the template has one sheet per entity plus README and _meta", {
                                 "SampleTypes", "SamplePoints", "Manufacturers",
                                 "Suppliers", "Methods", "InstrumentTypes",
                                 "InstrumentLocations", "AnalysisCategories",
-                                "AnalysisServices", "AnalysisSpecs",
+                                "Instruments", "AnalysisServices", "AnalysisSpecs",
                                 "AnalysisProfiles", "SampleTemplates",
-                                "Instruments", "SubGroups", "SampleConditions",
+                                "SubGroups", "SampleConditions",
                                 "SamplingDeviations", "AttachmentTypes",
                                 "BatchLabels", "Labels", "StorageLocations",
                                 "LabProducts", "EtiologicAgents", "Diseases",
@@ -20,7 +20,9 @@ test_that("the template has one sheet per entity plus README and _meta", {
                                 "WorksheetTemplates", "ReferenceDefinitions",
                                 "AntibioticClasses", "Antibiotics",
                                 "MicroorganismCategories", "Microorganisms",
-                                "BreakpointsTables", "ASTPanels", "ResultOptions",
+                                "BreakpointsTables", "ASTPanels", "UnitChoices",
+                                "Uncertainties", "InterimFields", "Conditions",
+                                "ResultOptions",
                                 "SpecRanges", "TemplateServices",
                                 "TemplatePartitions", "Breakpoints"))
   # The settings sheet lists the curated settings, ready to fill.
@@ -30,6 +32,12 @@ test_that("the template has one sheet per entity plus README and _meta", {
   expect_false("result_options" %in% names(wb$AnalysisServices))
   expect_false("breakpoints" %in% names(wb$BreakpointsTables))
   expect_true("antibiotic" %in% names(wb$Breakpoints))
+  # Duration fields expand into day/hour/minute parts, and the service
+  # sheet carries method/instrument references.
+  expect_true(all(c("max_time_allowed_days", "max_time_allowed_hours",
+                    "max_holding_time_minutes", "method", "methods",
+                    "instrument", "duplicate_variation",
+                    "self_verification") %in% names(wb$AnalysisServices)))
   # Address fields expand into their parts.
   expect_true(all(c("physical_address", "physical_city", "postal_zip") %in%
                     names(wb$LabContacts)))

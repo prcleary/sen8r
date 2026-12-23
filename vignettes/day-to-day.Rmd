@@ -75,17 +75,61 @@ senaite_create("analysisservice", list(
   keyword     = "crp",                 # natural key; not updatable later
   category    = "Chemistry",           # resolved by title
   department  = "Chemistry",           # resolved by title
+  method      = "Default",             # default method title — always set one
   result_type = "numeric",
   unit        = "mg/L",
+  description = "C-reactive protein by immunoturbidimetry.",
   price       = 8.50,
   precision   = 1L,
-  default_result = "<0.5"
+  default_result = "<0.5",
+  max_time_allowed = list(days = 1, hours = 0, minutes = 0)  # turn-around limit
 ), profile = "lab", dry_run = FALSE)
 ```
 
 Plan first by omitting `dry_run = FALSE` (the default is a dry run). References
-take a readable value (a category/department title, a manager's email) and are
-resolved to UIDs.
+take a readable value (a category/department title, a manager's email, a method
+title) and are resolved to UIDs.
+
+Always specify `method` (and `methods`, the `;`-separated list of available
+methods): sen8r does not force one through the raw API, but SENAITE's Web UI
+complains when a service is saved without a method, and analyses inherit the
+service's method. Methods are ordinary `Method` objects — create them first
+(`senaite_create("method", ...)`) or in the workbook's `Methods` sheet.
+
+### The rest of the service form
+
+The registry covers the Web UI fields that the API can write, including the
+ones that are easy to miss:
+
+- **Turn-around and holding limits**: `max_time_allowed` (maximum
+  turn-around time) and `max_holding_time` (maximum holding/stability time)
+  take `list(days = , hours = , minutes = )` in a direct call, or a bare day
+  count (`max_time_allowed = 5`). In the workbook they are the
+  `max_time_allowed_days/_hours/_minutes` (and `max_holding_time_*`) columns.
+  Supply the complete parts you care about: a part you omit is left unset,
+  not preserved.
+- **Quality settings**: `duplicate_variation` (alert threshold %),
+  `self_verification` (`-1` system default, `0` no, `1` yes),
+  `number_of_required_verifications`, `accredited`, `attachment_required`.
+- **Limits**: `lower_detection_limit`/`upper_detection_limit` (set by a
+  follow-up, like the boolean flags), `lower_limit_of_quantification` /
+  `upper_limit_of_quantification` (LLOQ/ULOQ), `detection_limit_selector`,
+  `allow_manual_detection_limit`, `allow_manual_uncertainty`,
+  `precision_from_uncertainty`.
+- **Instruments**: `instrument` (default instrument title) and `instruments`
+  (`;`-separated available titles), like `method`/`methods`.
+- **Child grids** (direct call: a list of rows; workbook: their own sheets
+  keyed by service keyword): `result_options`, `unit_choices`,
+  `uncertainties`, `interim_fields` (result variables; `choices` is a
+  `;`-separated string or character vector) and `conditions` (registration
+  questions). See the type guide for the subfields of each.
+
+What sen8r still cannot do for a service: create or link a **Calculation**
+(calculations cannot be created through the API at all — see the manual-steps
+list in the setup guide — and the registry has no calculation-reference field,
+so link an existing calculation in the Web UI), and edit most fields of the
+**add-on-created AST services** (SENAITE returns 401; services sen8r creates
+are fully writable). Everything above is in `senaite_fields("analysisservice")`.
 
 ### With result options (a select test)
 

@@ -168,6 +168,44 @@ address_parts <- function(prefix, values) {
   out
 }
 
+# Collect duration parts (days/hours/minutes) from the direct form
+# `list(days = 1, hours = 2)`, from workbook columns `<column>_days` etc., or
+# from a bare number (interpreted as days). Supplied parts only; each is
+# converted to an integer.
+duration_parts <- function(field, values) {
+  parts <- vapply(field$child_fields, function(cf) cf$column, character(1))
+  raw <- values[[field$column]]
+  out <- list()
+  if (is.list(raw) && length(raw)) {
+    for (pt in parts) {
+      v <- raw[[pt]]
+      if (is.null(v) || (length(v) == 1L && (is.na(v) || !nzchar(trimws(as.character(v)))))) next
+      iv <- suppressWarnings(as.integer(v))
+      if (is.na(iv)) stop("Duration part `", pt, "` of `", field$column,
+                          "` must be a whole number.", call. = FALSE)
+      out[[pt]] <- iv
+    }
+    return(out)
+  }
+  for (pt in parts) {
+    v <- values[[paste(field$column, pt, sep = "_")]]
+    if (is.null(v) || (length(v) == 1L && (is.na(v) || !nzchar(trimws(as.character(v)))))) next
+    iv <- suppressWarnings(as.integer(v))
+    if (is.na(iv)) stop("Duration part `", pt, "` of `", field$column,
+                        "` must be a whole number.", call. = FALSE)
+    out[[pt]] <- iv
+  }
+  if (!length(out) && !is.null(raw) && length(raw) == 1L && !is.na(raw) &&
+      nzchar(trimws(as.character(raw)))) {
+    iv <- suppressWarnings(as.integer(raw))
+    if (is.na(iv)) stop("Duration `", field$column,
+                        "` must be a day count or list(days, hours, minutes).",
+                        call. = FALSE)
+    out$days <- iv
+  }
+  out
+}
+
 # Prepare one row: validate required fields, convert values, resolve references.
 # Returns a list of per-field entries with the write value and the read-back
 # expectation. Blank optional fields are omitted.
@@ -182,6 +220,15 @@ prepare_row <- function(entity, values, profile, partial = FALSE) {
         next
       }
       entries[[length(entries) + 1L]] <- list(field = f, write = addr, expect = addr)
+      next
+    }
+    if (identical(f$kind, "duration")) {
+      dur <- duration_parts(f, values)
+      if (!length(dur)) {
+        if (f$required && !partial) stop("Missing required duration '", f$column, "'.", call. = FALSE)
+        next
+      }
+      entries[[length(entries) + 1L]] <- list(field = f, write = dur, expect = dur)
       next
     }
 
@@ -238,8 +285,9 @@ prepare_child_row <- function(field, row, profile) {
         stop("Missing required child field '", cf$column, "' in '",
              field$child_sheet, "'.", call. = FALSE)
       }
-      # DX grids need every column present; references use an empty collection.
-      out[[cf$write]] <- if (cf$kind %in% c("ref", "refs", "refgrid")) list() else NULL
+      # DX grids need every column present; references and string lists use
+      # an empty collection.
+      out[[cf$write]] <- if (cf$kind %in% c("ref", "refs", "refgrid", "list")) list() else NULL
       next
     }
     if (identical(cf$kind, "ref")) {
@@ -249,6 +297,13 @@ prepare_child_row <- function(field, row, profile) {
       items <- items[nzchar(items)]
       out[[cf$write]] <- as.list(vapply(items, function(x) resolve_ref(x, cf, profile),
                                         character(1)))
+    } else if (identical(cf$kind, "list")) {
+      # A list of plain strings (e.g. interim-field choices): a character
+      # vector, or one ';'-separated workbook string.
+      items <- trimws(unlist(strsplit(
+        if (is.list(v)) as.character(unlist(v)) else as.character(v),
+        ";", fixed = TRUE)))
+      out[[cf$write]] <- as.list(items[nzchar(items)])
     } else {
       out[[cf$write]] <- convert_value(cf, v)
     }
@@ -324,6 +379,15 @@ verify_field <- function(field, saved, expect) {
       if (!is.list(got)) return(FALSE)
       all(vapply(names(expect), function(p) identical(got[[p]], expect[[p]]), logical(1)))
     },
+    duration = {
+      if (!is.list(got)) return(FALSE)
+      # Only the supplied parts are compared; SENAITE may store them as
+      # strings or ints, and omit untouched parts.
+      all(vapply(names(expect), function(p) {
+        gv <- suppressWarnings(as.numeric(got[[p]] %||% NA))
+        !is.na(gv) && isTRUE(all.equal(gv, as.numeric(expect[[p]])))
+      }, logical(1)))
+    },
     refgrid = {
       got_uids <- if (is.list(got)) {
         vapply(got, function(x) if (is.list(x)) (x$uid %||% NA_character_) else as.character(x),
@@ -374,7 +438,7 @@ send_write <- function(entity, auth, payload, existing, parent_path = NULL) {
   restapi_values <- payload[restapi_keys]
   ref_keys <- setdiff(keys_in(c("ref", "refs")), restapi_keys)
   grid_keys <- keys_in(c("child", "refgrid"))
-  record_keys <- keys_in(c("address"))
+  record_keys <- keys_in(c("address", "duration"))
   json_keys <- names(payload)[which(via_json_of[names(payload)])]
   json_values <- payload[json_keys]
   # References flagged via_form (e.g. ASTPanel choice lists) always use a form
@@ -391,6 +455,14 @@ send_write <- function(entity, auth, payload, existing, parent_path = NULL) {
   grids <- payload[grid_keys]
   records <- payload[record_keys]
   plain <- payload[plain_keys]
+  # Plain fields flagged `via_form` (e.g. AnalysisService DuplicateVariation,
+  # limits of quantification, result-options sorting) are silently dropped by
+  # a JSON update and must not ride the delegated form-create body either
+  # (the adapter errors after creating the object when they are present);
+  # they are sent by a form follow-up instead of JSON.
+  plain_form_keys <- intersect(names(plain), names(payload)[via_form_of[names(payload)]])
+  plain_form <- plain[plain_form_keys]
+  plain_json <- plain[setdiff(names(plain), plain_form_keys)]
 
   set_form_refs <- function(uid) {
     if (!length(form_refs)) return(invisible(NULL))
@@ -418,6 +490,10 @@ send_write <- function(entity, auth, payload, existing, parent_path = NULL) {
       }
     }
     senaite_post_json(paste0("update/", uid), auth, form, encoding = "form")
+  }
+  set_plain_form <- function(uid) {
+    if (!length(plain_form)) return(invisible(NULL))
+    senaite_post_json(paste0("update/", uid), auth, plain_form, encoding = "form")
   }
   set_grids <- function(uid) {
     if (!length(grids)) return(invisible(NULL))
@@ -489,21 +565,24 @@ send_write <- function(entity, auth, payload, existing, parent_path = NULL) {
     }
     if (identical(entity$write_method, "form")) {
       # AT types with a delegated create adapter (AnalysisService): form create
-      # with plain fields + references; grids follow as JSON.
+      # with plain fields + references; grids follow as JSON. `via_form` plain
+      # fields are NOT put in the create body (the adapter errors after
+      # creating the object when they are present, returning no UID); they
+      # follow by form update like the grids.
       body <- c(list(portal_type = entity$portal_type, parent_path = parent),
-                plain, body_refs)
+                plain_json, body_refs)
       res <- senaite_post_json("create", auth, body, encoding = "form")
       uid <- new_uid(res)
-      if (!is.null(uid)) { set_grids(uid); set_form_refs(uid); set_records(uid); set_json_values(uid); set_restapi_values(uid) }
+      if (!is.null(uid)) { set_grids(uid); set_form_refs(uid); set_records(uid); set_json_values(uid); set_plain_form(uid); set_restapi_values(uid) }
       return(uid)
     }
     # jsonapi: AT references save in the JSON body; DX references are dropped and
     # reset by form. Grids save in the JSON body.
     body <- c(list(portal_type = entity$portal_type, parent_path = parent),
-              plain, grids, body_refs)
+              plain_json, grids, body_refs)
     res <- senaite_post_json("create", auth, body, encoding = "json")
     uid <- new_uid(res)
-    if (!is.null(uid)) { set_body_refs(uid); set_form_refs(uid); set_records(uid); set_json_values(uid); set_restapi_values(uid) }
+    if (!is.null(uid)) { set_body_refs(uid); set_form_refs(uid); set_records(uid); set_json_values(uid); set_plain_form(uid); set_restapi_values(uid) }
     return(uid)
   }
 
@@ -515,11 +594,11 @@ send_write <- function(entity, auth, payload, existing, parent_path = NULL) {
     set_grids(uid); set_form_refs(uid); set_records(uid); set_json_values(uid); set_restapi_values(uid)
     return(uid)
   }
-  if (length(plain) || length(grids) || length(body_refs)) {
+  if (length(plain_json) || length(grids) || length(body_refs)) {
     senaite_post_json(paste0("update/", uid), auth,
-                      c(plain, grids, body_refs), encoding = "json")
+                      c(plain_json, grids, body_refs), encoding = "json")
   }
-  set_body_refs(uid); set_form_refs(uid); set_records(uid); set_json_values(uid); set_restapi_values(uid)
+  set_body_refs(uid); set_form_refs(uid); set_records(uid); set_json_values(uid); set_plain_form(uid); set_restapi_values(uid)
   uid
 }
 
@@ -692,7 +771,10 @@ write_entity <- function(entity, values, profile, if_exists = "update",
 #' resolved to a UID; multi-valued references are one `;`-separated string.
 #' Child tables (e.g. `result_options`, `breakpoints`) are lists of row lists;
 #' when supplied they replace the parent's grid, so pass the complete list.
-#' Re-running with the same values reports `unchanged`.
+#' Duration fields (an analysis service's `max_time_allowed` /
+#' `max_holding_time`) take `list(days = , hours = , minutes = )` or a bare day
+#' count; in a workbook they are the `<field>_days`/`_hours`/`_minutes`
+#' columns. Re-running with the same values reports `unchanged`.
 #'
 #' The guide *Every type, with a realistic example*
 #' (`vignette("type-examples")`) has one call for every writable type, generated

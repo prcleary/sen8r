@@ -129,11 +129,13 @@ senaite_create("analysisservice", list(
   keyword     = "crp",                 # natural key; not updatable later
   category    = "Chemistry",           # resolved by title
   department  = "Chemistry",           # resolved by title
+  method      = "Default",             # default method (always set one)
   result_type = "numeric",
   unit        = "mg/L",
   price       = 8.50,
   precision   = 1L,
-  default_result = "<0.5"
+  default_result = "<0.5",
+  max_time_allowed = list(days = 1, hours = 0, minutes = 0)
 ), profile = "lab", dry_run = FALSE)
 ```
 
