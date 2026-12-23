@@ -96,11 +96,11 @@ senaite_example_workbook <- function() {
       list(email_address = "carol.analyst@example.org", departments = "Microbiology;Chemistry")
     )),
     Clients = example_fill("Clients", list(
-      list(title = "Example Hospital", client_id = "EXH", name = "Example Hospital",
+      list(title = "Example Hospital", client_id = "EXH",
            email_address = "hospital@example.org", phone = "+44 20 7946 1000",
            physical_address = "2 Hospital Way", physical_city = "London",
            physical_zip = "SW1A 2BB", physical_country = "United Kingdom"),
-      list(title = "Example Clinic", client_id = "EXC", name = "Example Clinic",
+      list(title = "Example Clinic", client_id = "EXC",
            email_address = "clinic@example.org", phone = "+44 20 7946 2000")
     )),
     ClientContacts = example_fill("ClientContacts", list(

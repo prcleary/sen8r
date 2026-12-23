@@ -97,6 +97,15 @@ writable, with evidence.
    then implement in reviewable batches (accounting/identity, methods and
    instruments, sample metadata) with live read-back proof, or record the
    exact error as a manual step.
+   - ✅ Batch 1 (identity): `client` accounting/bank fields, billing address,
+     discounts and decimal marks; `contact` salutation, middle names,
+     department, fax/home/mobile phones and both addresses; `analysiscategory`
+     comments. Verified live by creating probe objects (every field read back)
+     and deactivating them. `client.name` was removed: it is a getter that
+     returns the title, so writing it had no effect (the title names a client).
+   - Next batches: laboratory accreditation/accounting, method/instrument,
+     sample type/point/template/storage, supplier/lab product, profile/
+     interpretation template.
 3. **Wire the automatable ones.** For each: registry spec (kind, transport
    flags, help), workbook column or child sheet, example row in
    `R/example.R`, a fake-server test plus a live read-back proof, regenerated

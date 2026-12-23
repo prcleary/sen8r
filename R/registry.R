@@ -222,12 +222,26 @@ senaite_write_specs <- function() {
         field("title", "title", kind = "text", required = TRUE),
         field("client_id", "ClientID", kind = "text", required = TRUE,
               updatable = FALSE, help = "Unique client code (natural key)"),
-        field("name", "Name", kind = "text"),
+        # `Name` is a getter returning the title: the client is named by title.
         field("email_address", "EmailAddress", kind = "text"),
         field("phone", "Phone", kind = "text"),
         field("fax", "Fax", kind = "text"),
         field("physical", "PhysicalAddress", kind = "address"),
-        field("postal", "PostalAddress", kind = "address")
+        field("postal", "PostalAddress", kind = "address"),
+        field("billing", "BillingAddress", kind = "address",
+              help = "Invoicing address"),
+        field("tax_number", "TaxNumber", kind = "text"),
+        field("bulk_discount", "BulkDiscount", kind = "boolean"),
+        field("member_discount_applies", "MemberDiscountApplies", kind = "boolean"),
+        field("account_type", "AccountType", kind = "text"),
+        field("account_name", "AccountName", kind = "text"),
+        field("account_number", "AccountNumber", kind = "text"),
+        field("bank_name", "BankName", kind = "text"),
+        field("bank_branch", "BankBranch", kind = "text"),
+        field("cc_emails", "CCEmails", kind = "text",
+              help = "Report e-mail CC addresses"),
+        field("default_decimal_mark", "DefaultDecimalMark", kind = "boolean"),
+        field("decimal_mark", "DecimalMark", kind = "choice")
       )
     ),
     contact = list(
@@ -242,7 +256,16 @@ senaite_write_specs <- function() {
         field("surname", "Surname", kind = "text", required = TRUE),
         field("email_address", "EmailAddress", kind = "text"),
         field("job_title", "JobTitle", kind = "text"),
-        field("business_phone", "BusinessPhone", kind = "text")
+        field("business_phone", "BusinessPhone", kind = "text"),
+        field("salutation", "Salutation", kind = "text"),
+        field("middle_initial", "Middleinitial", kind = "text"),
+        field("middle_name", "Middlename", kind = "text"),
+        field("department", "Department", kind = "text"),
+        field("business_fax", "BusinessFax", kind = "text"),
+        field("home_phone", "HomePhone", kind = "text"),
+        field("mobile_phone", "MobilePhone", kind = "text"),
+        field("physical", "PhysicalAddress", kind = "address"),
+        field("postal", "PostalAddress", kind = "address")
       )
     ),
     containertype = list(
@@ -366,6 +389,7 @@ senaite_write_specs <- function() {
         field("department", "department", kind = "ref", to = "department",
               match = "title", required = TRUE),
         field("description", "description", kind = "text"),
+        field("comments", "comments", kind = "text"),
         field("sort_key", "sort_key", kind = "number")
       )
     ),
