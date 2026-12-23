@@ -321,3 +321,39 @@ test_that("a dry run resolves a reference an earlier row will update", {
   res <- senaite_import_workbook(wb, sheets = "Antibiotics", dry_run = TRUE)
   expect_identical(res$action, c("update", "update"))
 })
+
+test_that("exported cell text round-trips through the import converters", {
+  bool <- list(kind = "boolean", column = "flag")
+  expect_true(convert_value(bool, cell_text(bool, TRUE, "default")))
+  expect_false(convert_value(bool, cell_text(bool, NULL, "default")))
+
+  # A string-list child field exports ';'-joined and imports as a list.
+  lst <- list(kind = "list", column = "choices")
+  expect_identical(prepare_child_row(
+    list(kind = "child", child_sheet = "X",
+         child_fields = list(list(column = "choices", write = "choices", kind = "list",
+                                  required = FALSE))),
+    list(choices = cell_text(lst, list("a", "b"), "default")), "default")$choices,
+    list("a", "b"))
+
+  # References export readable values, and multi-valued ones ';'-separated.
+  local_fake_senaite(
+    get = function(path, query) {
+      if (path == "labcontact") {
+        return(collection_response(list(list(
+          uid = "abc", EmailAddress = "mgr@example.org", review_state = "active"))))
+      }
+      if (path == "department") {
+        return(collection_response(list(
+          list(uid = "u1", title = "Micro", review_state = "active"),
+          list(uid = "u2", title = "Chem", review_state = "active"))))
+      }
+      collection_response(list())
+    })
+  ref <- list(kind = "ref", column = "manager", read = "manager", to = "labcontact",
+              match = "email_address")
+  expect_identical(cell_text(ref, list(uid = "abc"), "default"), "mgr@example.org")
+  refs <- list(kind = "refs", column = "depts", read = "depts", to = "department",
+               match = "title")
+  expect_identical(cell_text(refs, list("u1", "u2"), "default"), "Micro;Chem")
+})

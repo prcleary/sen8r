@@ -673,6 +673,40 @@ uid_to_readable <- function(uid, to, match, profile) {
   as.character(hit[[1L]][[match_field$read]] %||% NA_character_)
 }
 
+# The UIDs from a saved reference value (a list of dicts, a dict, or a list
+# of UID strings), in order, without missing values.
+ref_uids <- function(v) {
+  uids <- if (is.list(v)) {
+    vapply(v, function(x) if (is.list(x)) as.character(x$uid %||% NA_character_)
+           else as.character(x), character(1))
+  } else {
+    as.character(v %||% character())
+  }
+  uids[!is.na(uids)]
+}
+
+# One saved value as workbook/readable text: the inverse of prepare_row()'s
+# conversions for single-cell kinds. Shared by the parent and child export
+# loops so both agree with what the import reads.
+cell_text <- function(f, v, profile) {
+  switch(f$kind,
+    ref = {
+      uid <- if (is.list(v)) v$uid else v
+      if (is.null(uid)) "" else uid_to_readable(uid, f$to, f$match, profile)
+    },
+    refs = ,
+    refgrid = {
+      vals <- vapply(ref_uids(v), function(u) uid_to_readable(u, f$to, f$match, profile),
+                     character(1))
+      paste(vals[!is.na(vals)], collapse = ";")
+    },
+    # A FALSE boolean is stored as absent, so read it as an explicit FALSE.
+    boolean = if (is.null(v)) "FALSE" else as.character(isTRUE(v)),
+    list = if (is.null(v)) "" else paste(unlist(v), collapse = ";"),
+    if (is.null(v)) "" else as.character(v)
+  )
+}
+
 # Map instance records onto a sheet's columns (read keys -> workbook columns).
 records_to_sheet <- function(records, spec, profile, complete = FALSE) {
   entity <- senaite_entity(spec$entity)
@@ -692,7 +726,8 @@ records_to_sheet <- function(records, spec, profile, complete = FALSE) {
       if (identical(f$kind, "address")) {
         addr <- r[[f$read]]
         if (is.list(addr)) {
-          for (p in c("address", "city", "district", "state", "zip", "country")) {
+          parts <- sub(paste0("^", f$column, "_"), "", address_part_names(f$column))
+          for (p in parts) {
             out[i, paste(f$column, p, sep = "_")] <- addr[[p]] %||% ""
           }
         }
@@ -703,38 +738,15 @@ records_to_sheet <- function(records, spec, profile, complete = FALSE) {
             out[i, paste(f$column, p, sep = "_")] <- dur[[p]] %||% ""
           }
         }
-      } else if (identical(f$kind, "ref")) {
-        got <- r[[f$read]]
-        uid <- if (is.list(got)) got$uid else got
-        # A nested entity's parent is implied by its folder, not stored on the
-        # record: export it from parent_uid so the export can be re-imported.
-        if (is.null(uid) && isTRUE(f$transient) && !is.null(r$parent_uid)) {
-          uid <- r$parent_uid
-        }
-        out[i, f$column] <- if (is.null(uid)) "" else uid_to_readable(uid, f$to, f$match, profile)
-      } else if (identical(f$kind, "refs")) {
-        got <- r[[f$read]]
-        uids <- if (is.list(got)) vapply(got, function(x) if (is.list(x)) x$uid else x, character(1)) else got
-        vals <- vapply(uids, function(u) uid_to_readable(u, f$to, f$match, profile), character(1))
-        out[i, f$column] <- paste(vals[!is.na(vals)], collapse = ";")
-      } else if (identical(f$kind, "refgrid")) {
-        # A refgrid exports like a multi-valued reference: readable values,
-        # ';'-separated, so the sheet can be re-imported.
-        got <- r[[f$read]]
-        uids <- if (is.list(got)) {
-          vapply(got, function(x) if (is.list(x)) (x$uid %||% NA_character_) else as.character(x),
-                 character(1))
-        } else character()
-        uids <- uids[!is.na(uids)]
-        vals <- vapply(uids, function(u) uid_to_readable(u, f$to, f$match, profile), character(1))
-        out[i, f$column] <- paste(vals[!is.na(vals)], collapse = ";")
-      } else if (identical(f$kind, "boolean")) {
-        # A FALSE boolean is stored as absent, so read it as an explicit FALSE.
-        v <- r[[f$read]]
-        out[i, f$column] <- if (is.null(v)) "FALSE" else as.character(isTRUE(v))
       } else {
         v <- r[[f$read]]
-        out[i, f$column] <- if (is.null(v)) "" else as.character(v)
+        # A nested entity's parent is implied by its folder, not stored on the
+        # record: export it from parent_uid so the export can be re-imported.
+        if (identical(f$kind, "ref") && is.null(v) && isTRUE(f$transient) &&
+            !is.null(r$parent_uid)) {
+          v <- r$parent_uid
+        }
+        out[i, f$column] <- cell_text(f, v, profile)
       }
     }
   }
@@ -806,23 +818,7 @@ senaite_export_setup <- function(path, profile = senaite_default_profile(),
         row <- setNames(rep("", length(cs$columns)), cs$columns)
         row[[cs$key]] <- key_val
         for (cf in f$child_fields) {
-          v <- k[[cf$write]]
-          if (is.null(v)) {
-            row[[cf$column]] <- ""
-          } else if (identical(cf$kind, "ref")) {
-            uid <- if (is.list(v)) v$uid else v
-            row[[cf$column]] <- if (is.null(uid)) "" else
-              uid_to_readable(uid, cf$to, cf$match, profile)
-          } else if (identical(cf$kind, "refs")) {
-            uids <- if (is.list(v))
-              vapply(v, function(x) if (is.list(x)) x$uid else x, character(1)) else v
-            vals <- vapply(uids, function(u) uid_to_readable(u, cf$to, cf$match, profile),
-                           character(1))
-            row[[cf$column]] <- paste(vals[!is.na(vals)], collapse = ";")
-          } else {
-            row[[cf$column]] <- if (is.list(v))
-              paste(unlist(v), collapse = ";") else as.character(v)
-          }
+          row[[cf$column]] <- cell_text(cf, k[[cf$write]], profile)
         }
         rows[[length(rows) + 1L]] <- as.data.frame(as.list(row), stringsAsFactors = FALSE)
       }

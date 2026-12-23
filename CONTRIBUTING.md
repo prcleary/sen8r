@@ -141,6 +141,13 @@ site is built by the workflow on `main`.
 
 ## Code style
 
+- The workbook import and export must reuse the same pieces as the individual
+  functions: import rows go through `write_entity()`/`senaite_apply_setting()`/
+  `senaite_create_lab_user()`, and export values go through the shared
+  `cell_text()` converter. Do not grow a second implementation of a field kind
+  in `R/workbook.R`; extend the registry or the shared helper instead, so a
+  field behaves identically whichever route the user takes.
+
 - One R file per topic; small shared helpers live in `R/utils.R`.
 - Functions and arguments use `snake_case`; exported functions start with
   `senaite_`.
