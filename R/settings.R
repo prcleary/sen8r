@@ -99,6 +99,12 @@ senaite_apply_setting <- function(name, value, profile = senaite_default_profile
     return(list(action = "unchanged", setting = spec$name))
   }
   current <- tryCatch(senaite_setting_value(spec, profile), error = function(e) NULL)
+  # A list/dict value cannot be represented by one sheet cell. Refuse instead
+  # of writing a string that SENAITE would store as a one-element list.
+  if (!is.null(current) && is.list(current) && !is.data.frame(current)) {
+    stop("Setting '", spec$name, "' holds a list/dict value; the Settings sheet ",
+         "only writes scalar settings. Set it in the SENAITE web UI.", call. = FALSE)
+  }
   kind <- setting_value_kind(spec, value, current)
   v <- convert_value(list(kind = kind, column = spec$name), value)
   if (!is.null(current) && identical(current, v)) {

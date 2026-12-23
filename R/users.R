@@ -124,6 +124,10 @@ senaite_create_lab_user <- function(username, fullname, email,
   # The contact's cached record now has a stale Username.
   write_cache_clear()
 
+  if (!is.na(password)) {
+    cli::cli_alert_info(
+      "Password for {.val {username}} is shown once in the result; store it now (it cannot be read back).")
+  }
   list(username = username, password = password, groups = groups,
        contact_uid = contact_uid, created = is.null(existing), dry_run = FALSE)
 }
@@ -177,6 +181,8 @@ senaite_set_password <- function(username, password = NULL,
   if (!dry_run) {
     senaite_request("PATCH", paste0(auth$base_url, "/@users/", username), auth,
                     body = list(password = password), encoding = "json")
+    cli::cli_alert_info(
+      "Password for {.val {username}} was changed and is shown once in the result; store it now (it cannot be read back).")
   }
   list(username = username, password = password, changed = !dry_run,
        dry_run = dry_run)

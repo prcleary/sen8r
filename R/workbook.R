@@ -585,6 +585,7 @@ senaite_import_workbook <- function(wb, sheets = NULL,
 
   rows <- list()
   passwords <- character()
+  manual_types <- character()
   for (spec in specs) {
     sn <- spec$sheet
     df <- wb[[sn]]
@@ -641,6 +642,10 @@ senaite_import_workbook <- function(wb, sheets = NULL,
         rows[[length(rows) + 1L]] <- data.frame(sheet = sn, row = row$.row,
           action = res$action %||% "ok", uid = res$uid %||% NA_character_,
           message = "", stringsAsFactors = FALSE)
+        if (!dry_run && !spec$mode %in% c("user", "settings") &&
+            (res$action %||% "") %in% c("create", "update")) {
+          manual_types <- c(manual_types, spec$entity)
+        }
       }
     }
   }
@@ -651,6 +656,8 @@ senaite_import_workbook <- function(wb, sheets = NULL,
   # Generated passwords are returned once, separately from the report, so they
   # never reach the run log.
   attr(report, "passwords") <- passwords
+  # Manual follow-up for the types that were actually written (once each).
+  for (type in unique(manual_types)) notify_manual_steps(type)
   report
 }
 

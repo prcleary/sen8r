@@ -36,6 +36,121 @@ Version 0.1.0.9000, tested with SENAITE 2.6.0. Phases 0–17 are complete.
 | 15. Help files | Complete | Every export documented; the generated type guide is done. |
 | 16. README and vignettes | Complete | Eight guides built; README back to basics. |
 | 17. Acceptance | Complete | Clean-instance import, idempotent re-run, export compare and round trip pass. |
+| 18. Safety guards and messages | Complete | List settings refused; manual-step notices; ignored-field warnings. |
+| 19. Complete metadata coverage | Planned | Every Web-UI metadata field covered or documented with evidence. |
+| 20. Comprehensive export | Planned | Export an instance into a workbook that populates a blank one. |
+| 21. Rich training workbook | Planned | Rationalised real export + GLASS/CLSI/LOINC, built into the tests. |
+| 22. Documentation completion | Planned | Every guide reviewed; worked data.table examples replace code artefacts. |
+
+## Next roadmap (Phases 18–22)
+
+The four steps are sequential in intent (each depends on the one before), but
+19 and 20 can run partly in parallel. Each phase keeps the package's rule: a
+manual remainder is acceptable only with live evidence, and every write is
+read back.
+
+### Phase 18 – Safety guards and manual-step messages. Complete.
+
+- The Settings sheet refuses a list/dict-valued setting before writing (a text
+  cell has no list form; SENAITE used to store it as a one-element list).
+  Verified live on 2.6.0: `bika_setup:Workdays` is refused and keeps its seven
+  values. Tests cover the refusal in a dry run and a live run.
+- A successful live write announces the manual steps that remain for its type
+  (Laboratory Supervisor, SamplePoint sample types, applying an AST panel to a
+  sample), once per type per import. Unknown value names are reported as
+  ignored instead of being dropped silently. Generated passwords are flagged as
+  shown once.
+
+### Phase 19 – Complete metadata coverage (step i)
+
+**Goal:** every field the SENAITE Web UI exposes for metadata creation is
+either writable by sen8r (and documented) or explicitly documented as not
+writable, with evidence.
+
+1. **Audit, automated.** A new `dev/audit-field-coverage.R` reads each
+   writable type's edit form from a test instance, extracts its field/widget
+   names, and compares them with `senaite_fields()` plus the expanded
+   address/duration/child columns. It also compares `bika_setup`/`setup`
+   keys and registry keys (from the control-panel schemas) with the settings
+   documentation. Output: one table per type (`field | widget | sen8r column |
+   covered | manual | not a setting`).
+2. **Triage every gap.** Probe create and update through the existing probe
+   harness. Classify: *automatable* (add it), *blocked* (record the exact error,
+   add the UI step), or *not metadata* (workflow, security, file).
+3. **Wire the automatable ones.** For each: registry spec (kind, transport
+   flags, help), workbook column or child sheet, example row in
+   `R/example.R`, a fake-server test plus a live read-back proof, regenerated
+   template and example, and the generated type guide. Manual items go into
+   the setup guide's checklist and the API notes.
+4. **Acceptance:** the audit table has no unexplained row; every *manual* row
+   cites evidence and a UI instruction; the full import → re-run → export
+   compare passes on a snapshot instance; suite and check are clean.
+
+### Phase 20 – Comprehensive export for a blank instance (step ii)
+
+**Goal:** one call exports everything accessible from an existing instance in
+a workbook that can populate a blank instance.
+
+1. **Inventory the sources.** Registry types and child tables (already
+   exported), curated Settings (already), `bika_setup`/`setup` scalars, and
+   registry scalars (about 300 of ~1900 keys are likely meaningful; the rest
+   are volatile or system keys).
+2. **Extend `senaite_export_setup(complete = TRUE)`** (keep the current
+   default): export every scalar setting with its qualified name, plus a
+   documented denylist of per-instance/volatile keys (IDs, timestamps,
+   installation keys) in `_meta`. Decide and document what a *list*-valued
+   setting does on export (it cannot be re-imported; record it in `_meta` or
+   skip it).
+3. **Robust registry listing.** `GET @registry` fails at a page boundary on
+   2.6.0; the lister must page, skip/bisect the failing key and still yield
+   every other key.
+4. **Round-trip acceptance:** export A → check → import into a snapshot-blank B
+   → export B → compare A with B after normalisation (ignore `_meta`, UIDs,
+   server-assigned ids). Add a migration section to the setup guide.
+
+### Phase 21 – Rich training workbook (step iii)
+
+**Input needed:** an export of the existing instance (from Phase 20) and the
+rationalisation decisions.
+
+1. **Rationalise.** Drop probes/duplicates/site-specific objects, resolve
+   references to readable values, and keep a coherent laboratory.
+2. **AMR depth.** All GLASS priority organisms, CLSI M100 breakpoints per
+   organism group, matching AST panels, and antibiotics with WHONET codes and
+   classes.
+3. **LOINC.** SENAITE core has no LOINC field. Map service titles/short
+   titles to LOINC long common names and units to UCUM, and ship a documented
+   mapping table (`inst/extdata/loinc-mapping.csv`: keyword → LOINC code, name,
+   unit). Decide whether any text field carries the code (and document that it
+   is a convention, not a SENAITE field).
+4. **Ship and test.** Add `inst/extdata/training-lab.xlsx` (keep the small
+   example) and build it into the tests: offline check, comparison with the
+   source export, and the live e2e (import → re-run unchanged → export
+   compare) in the manual live workflow.
+
+### Phase 22 – Documentation completion (step iv)
+
+1. **Sweep for artefacts.** Remove internal calls and generator code
+   (`vapply` loops, `sen8r:::` helpers, registry internals) from user-facing
+   vignette chunks and help examples.
+2. **Worked data.table examples.** Replace them with the pattern a user needs:
+   ```r
+   rows <- data.table::fread("services.csv")
+   for (i in seq_len(nrow(rows))) {
+     senaite_create("analysisservice", as.list(rows[i]))
+   }
+   ```
+   with error handling, a dry run first, and a note on idempotence; the same
+   for the workbook sheets.
+3. **Review every guide** against behaviour (README, eight guides, articles),
+   and every help page for a realistic example and current details.
+4. **Acceptance:** no internal-only call in user-facing documentation, all
+   guides build, a reader review passes, and `R CMD check` is clean.
+
+**Inputs I will need from you when we reach them:** which instance to export
+(Phase 20/21), whether the LOINC mapping should live only in the mapping file
+(Phase 21), and whether the training workbook replaces or sits beside the
+small example.
 
 ## What the evidence says about the remaining manual steps
 

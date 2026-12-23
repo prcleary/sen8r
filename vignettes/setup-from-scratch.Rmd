@@ -102,7 +102,7 @@ those three targets. Examples: `bika_setup:Currency`,
 
 | Setting | Examples | Why |
 |---|---|---|
-| List or dict values | `bika_setup`: `Workdays`, `RejectionReasons`, `IDFormatting`, `DefaultSampleLifetime`, `DefaultTurnaroundTime`, `EmailBodySample*` (rich text). `registry`: `plone.markdown_extensions`, `plone.allowed_types`, navigation `displayed_types`, language `available_languages`, date/time `available_timezones`. | One text value per row. **Do not put these in the sheet**: SENAITE accepts the text and stores a one-element list (e.g. `Workdays` becomes `["0;1;2"]`, silently wrong) or fails with HTTP 500. |
+| List or dict values | `bika_setup`: `Workdays`, `RejectionReasons`, `IDFormatting`, `DefaultSampleLifetime`, `DefaultTurnaroundTime`, `EmailBodySample*` (rich text). `registry`: `plone.markdown_extensions`, `plone.allowed_types`, navigation `displayed_types`, language `available_languages`, date/time `available_timezones`. | One text value per row has no list form. The sheet **refuses these with an error before writing** (nothing is changed), so set them in the web UI. |
 | Server-validated choice values | Some registry keys reject a value outside their vocabulary (a bad date format returns HTTP 500). | The value must be one SENAITE accepts; the error is reported and nothing changes. |
 | Password-like values | `registry:plone.smtp_pass` | Can be written, but not read back to compare. |
 | Files | Site logo, control panel logo, skins/themes | Uploads, not text settings. |

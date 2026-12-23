@@ -2,6 +2,17 @@
 
 ## New features
 
+* The Settings sheet refuses a setting whose value is a list or dict (for
+  example `bika_setup:Workdays` or `registry:plone.allowed_types`) with a
+  message pointing to the web UI, instead of writing text that SENAITE stores
+  as a one-element list. Nothing is changed.
+* A successful live `senaite_create()`/`senaite_update()`/import announces the
+  manual steps the API cannot do for the type it wrote (the Laboratory
+  Supervisor, SamplePoint sample types, applying an AST panel to a sample), and
+  a value name that no field reads is reported as ignored instead of being
+  dropped silently. Creating or resetting a user password reminds you it is
+  shown once.
+
 * Analysis-profile services now link from the workbook as well as from
   `senaite_create()`: a refgrid field (e.g. `services`, `;`-separated service
   keywords) is a normal sheet column and exports back to readable values. This

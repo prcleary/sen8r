@@ -822,7 +822,10 @@ senaite_create <- function(type, values, profile = senaite_default_profile(),
     stop(no_write_support_message(type), call. = FALSE)
   }
   if (!is.list(values)) stop("`values` must be a named list.", call. = FALSE)
-  write_entity(entity, values, profile, match.arg(if_exists), dry_run)
+  warn_unknown_values(entity, values)
+  res <- write_entity(entity, values, profile, match.arg(if_exists), dry_run)
+  if (!dry_run && res$action %in% c("create", "update")) notify_manual_steps(entity$type)
+  res
 }
 
 #' Update one SENAITE object from readable values
@@ -856,10 +859,13 @@ senaite_update <- function(type, values, profile = senaite_default_profile(),
     stop(no_write_support_message(type), call. = FALSE)
   }
   auth <- senaite_credentials(profile)
+  warn_unknown_values(entity, values)
   existing <- find_existing(entity, values, profile)
   if (is.null(existing)) {
     stop("No existing '", type, "' matches the natural key; use senaite_create().",
          call. = FALSE)
   }
-  write_entity(entity, values, profile, if_exists = "update", dry_run = dry_run)
+  res <- write_entity(entity, values, profile, if_exists = "update", dry_run = dry_run)
+  if (!dry_run && res$action %in% c("create", "update")) notify_manual_steps(entity$type)
+  res
 }

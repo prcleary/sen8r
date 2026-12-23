@@ -475,3 +475,48 @@ test_that("a refgrid payload serializes as a JSON array, not an object", {
   expect_match(as.character(jsonlite::toJSON(plan$payload$services, auto_unbox = TRUE)),
                '^\\[\\{"uid":"a+', fixed = FALSE)
 })
+
+test_that("unknown value names are reported as ignored", {
+  local_fake_senaite(
+    get = function(path, query) {
+      if (identical(path, "laboratory")) {
+        return(collection_response(list(list(
+          uid = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", id = "laboratory",
+          url = "https://lims.example.org/senaite/bika_setup/laboratory",
+          Name = "Lab", review_state = "active"))))
+      }
+      collection_response(list())
+    },
+    rest = function(method, url, body, encoding) list())
+  expect_message(
+    senaite_create("laboratory", list(name = "Lab", supervisor = "admin"),
+                   dry_run = FALSE),
+    "Ignoring")
+})
+
+test_that("a manual step left by a successful write is announced", {
+  existing <- list(
+    uid = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", id = "samplepoint-1",
+    url = "https://lims.example.org/senaite/setup/samplepoints/samplepoint-1",
+    title = "Ward", review_state = "active")
+  created <- list(
+    uid = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", id = "samplepoint-2",
+    url = "https://lims.example.org/senaite/setup/samplepoints/samplepoint-2",
+    title = "Ward B", review_state = "active")
+  local_fake_senaite(
+    get = function(path, query) {
+      if (identical(path, "samplepoint")) return(collection_response(list(existing)))
+      if (identical(path, created$uid)) return(created)
+      collection_response(list())
+    },
+    rest = function(method, url, body, encoding) {
+      if (identical(method, "POST")) return(list(UID = created$uid))
+      list()
+    })
+  expect_message(
+    senaite_create("samplepoint", list(title = "Ward B", composite = FALSE),
+                   dry_run = FALSE),
+    "Sample-point sample types")
+  # Nothing is announced in a dry run.
+  expect_silent(senaite_create("samplepoint", list(title = "Ward"), dry_run = TRUE))
+})

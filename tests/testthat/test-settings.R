@@ -150,3 +150,18 @@ test_that("the check accepts qualified setting names", {
   expect_equal(sum(issues$issue == "Unknown setting"), 1L)
   expect_equal(nrow(issues), 1L)
 })
+
+test_that("a list-valued setting is refused instead of corrupted", {
+  log <- local_fake_senaite(
+    rest = function(method, url, body, encoding) {
+      if (method == "GET") return(list(Workdays = list("0", "1", "2")))
+      NULL
+    })
+  expect_error(senaite_apply_setting("bika_setup:Workdays", "0;1", dry_run = TRUE),
+               "list/dict")
+  expect_error(senaite_apply_setting("bika_setup:Workdays", "0;1", dry_run = FALSE),
+               "Set it in the SENAITE web UI")
+  # Only the two reads; nothing was patched.
+  expect_length(log$rest, 2L)
+  expect_true(all(vapply(log$rest, function(x) identical(x$method, "GET"), logical(1))))
+})
