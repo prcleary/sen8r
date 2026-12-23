@@ -465,7 +465,12 @@ senaite_write_specs <- function() {
       key = "title", depends_on = character(), write_method = "restapi",
       singleton = FALSE,
       fields = list(field("title", "title", kind = "text", required = TRUE),
-                    field("labproduct_price", "labproduct_price", kind = "text"))
+                    field("description", "description", kind = "text"),
+                    field("labproduct_price", "labproduct_price", kind = "text"),
+                    field("labproduct_volume", "labproduct_volume", kind = "text"),
+                    field("labproduct_unit", "labproduct_unit", kind = "text"),
+                    field("labproduct_vat", "labproduct_vat", kind = "text",
+                          help = "VAT % as text"))
     ),
     etiologicagent = list(
       sheet = "EtiologicAgents", folder = "bika_setup/etiologic_agents",
