@@ -123,7 +123,8 @@ sheet_columns <- function(spec, complete = FALSE) {
     fields <- Filter(function(f) !f$column %in% spec$drop, fields)
   }
   # Child-table fields have their own sheet, keyed by the parent natural key.
-  fields <- Filter(function(f) !f$kind %in% c("child", "refgrid"), fields)
+  # A refgrid (e.g. a profile's services) stays a normal `;`-separated column.
+  fields <- Filter(function(f) !f$kind %in% c("child"), fields)
   cols <- character()
   for (f in fields) {
     if (identical(f$kind, "address")) cols <- c(cols, address_part_names(f$column))
@@ -141,7 +142,7 @@ sheet_required <- function(spec) {
   fields <- entity$fields
   if (!is.null(spec$only)) fields <- Filter(function(f) f$column %in% spec$only, fields)
   if (!is.null(spec$drop)) fields <- Filter(function(f) !f$column %in% spec$drop, fields)
-  fields <- Filter(function(f) !f$kind %in% c("child", "refgrid"), fields)
+  fields <- Filter(function(f) !f$kind %in% c("child"), fields)
   req <- character()
   for (f in fields) {
     if (!f$required) next
@@ -680,7 +681,7 @@ records_to_sheet <- function(records, spec, profile, complete = FALSE) {
   for (i in seq_along(records)) {
     r <- records[[i]]
     for (f in fields) {
-      if (f$kind %in% c("child", "refgrid")) next
+      if (identical(f$kind, "child")) next
       if (identical(f$kind, "address")) {
         addr <- r[[f$read]]
         if (is.list(addr)) {
@@ -707,6 +708,17 @@ records_to_sheet <- function(records, spec, profile, complete = FALSE) {
       } else if (identical(f$kind, "refs")) {
         got <- r[[f$read]]
         uids <- if (is.list(got)) vapply(got, function(x) if (is.list(x)) x$uid else x, character(1)) else got
+        vals <- vapply(uids, function(u) uid_to_readable(u, f$to, f$match, profile), character(1))
+        out[i, f$column] <- paste(vals[!is.na(vals)], collapse = ";")
+      } else if (identical(f$kind, "refgrid")) {
+        # A refgrid exports like a multi-valued reference: readable values,
+        # ';'-separated, so the sheet can be re-imported.
+        got <- r[[f$read]]
+        uids <- if (is.list(got)) {
+          vapply(got, function(x) if (is.list(x)) (x$uid %||% NA_character_) else as.character(x),
+                 character(1))
+        } else character()
+        uids <- uids[!is.na(uids)]
         vals <- vapply(uids, function(u) uid_to_readable(u, f$to, f$match, profile), character(1))
         out[i, f$column] <- paste(vals[!is.na(vals)], collapse = ";")
       } else if (identical(f$kind, "boolean")) {

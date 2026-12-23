@@ -2,6 +2,22 @@
 
 ## New features
 
+* Analysis-profile services now link from the workbook as well as from
+  `senaite_create()`: a refgrid field (e.g. `services`, `;`-separated service
+  keywords) is a normal sheet column and exports back to readable values. This
+  also fixed a bug where the refgrid UID list was named, so it serialized as a
+  JSON object and SENAITE stored a single malformed row (the example profile
+  had the field blank, which hid it).
+* Client and laboratory address record fields are in the registry again
+  (`physical_address`/`postal_address` and their parts). Client addresses
+  save fully; the Laboratory address saves via restapi PATCH except the
+  `country` part, which SENAITE rejects with HTTP 500.
+* Documentation: the setup guide now classifies every settings surface
+  (`bika_setup`, `setup`, the Plone registry and the control panels): any
+  scalar key can be set as `<target>:<key>`, while list/dict values, files,
+  add-ons, users/groups and ZODB operations cannot, with the observed failure
+  modes (a list setting stored as a one-element list, choice validation).
+
 * Analysis services gain the remaining Web-UI fields the API can write,
   verified live on SENAITE 2.6.0: `description`, `method`/`methods`
   (default/available methods — set at least `method`), `instrument`/

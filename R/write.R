@@ -253,14 +253,16 @@ prepare_row <- function(entity, values, profile, partial = FALSE) {
       items <- items[nzchar(items)]
       uids <- vapply(items, function(x) resolve_ref(x, f, profile), character(1))
       entries[[length(entries) + 1L]] <- list(field = f,
-        write = as.list(uids), expect = uids)
+        write = as.list(unname(uids)), expect = unname(uids))
     } else if (identical(f$kind, "refgrid")) {
       # A grid of references, e.g. a profile's services: [{uid, hidden}].
       items <- trimws(strsplit(as.character(raw), ";", fixed = TRUE)[[1L]])
       items <- items[nzchar(items)]
       uids <- vapply(items, function(x) resolve_ref(x, f, profile), character(1))
-      grid <- lapply(uids, function(u) list(uid = u, hidden = FALSE))
-      entries[[length(entries) + 1L]] <- list(field = f, write = grid, expect = uids)
+      # Unname: a named list serializes as a JSON object, not an array, and
+      # SENAITE then stores a single malformed grid row.
+      grid <- lapply(unname(uids), function(u) list(uid = u, hidden = FALSE))
+      entries[[length(entries) + 1L]] <- list(field = f, write = grid, expect = unname(uids))
     } else if (identical(f$kind, "child")) {
       # A child table: `raw` is a list of rows (named lists of child columns).
       rows <- lapply(raw, function(row) prepare_child_row(f, row, profile))
@@ -295,8 +297,8 @@ prepare_child_row <- function(field, row, profile) {
     } else if (identical(cf$kind, "refs")) {
       items <- trimws(strsplit(as.character(v), ";", fixed = TRUE)[[1L]])
       items <- items[nzchar(items)]
-      out[[cf$write]] <- as.list(vapply(items, function(x) resolve_ref(x, cf, profile),
-                                        character(1)))
+      out[[cf$write]] <- as.list(unname(vapply(items, function(x) resolve_ref(x, cf, profile),
+                                        character(1))))
     } else if (identical(cf$kind, "list")) {
       # A list of plain strings (e.g. interim-field choices): a character
       # vector, or one ';'-separated workbook string.
@@ -545,7 +547,11 @@ send_write <- function(entity, auth, payload, existing, parent_path = NULL) {
 
   if (is.null(existing)) {
     if (identical(entity$write_method, "restapi")) {
-      body <- c(list(`@type` = entity$portal_type), plain, body_ref_values())
+      # Record (address) fields ride the restapi body as nested dicts: the
+      # jsonapi form follow-up used for AT types is rejected by some objects
+      # (e.g. the Laboratory singleton), while a restapi PATCH with the dict
+      # saves (Phase 11).
+      body <- c(list(`@type` = entity$portal_type), plain, records, body_ref_values())
       if (is.null(body$description)) body$description <- ""
       # restapi rejects populated grid rows at create but accepts empty grids;
       # send them empty (satisfies required fields), then fill via JSON update.
@@ -560,7 +566,7 @@ send_write <- function(entity, auth, payload, existing, parent_path = NULL) {
       res <- senaite_request("POST", paste0(auth$base_url, "/", entity$folder),
                              auth, body = body, encoding = "json")
       uid <- res$UID %||% res$uid
-      if (!is.null(uid)) { set_grids(uid); set_form_refs(uid); set_records(uid); set_json_values(uid); set_restapi_values(uid) }
+      if (!is.null(uid)) { set_grids(uid); set_form_refs(uid); set_json_values(uid); set_restapi_values(uid) }
       return(uid)
     }
     if (identical(entity$write_method, "form")) {
@@ -589,9 +595,9 @@ send_write <- function(entity, auth, payload, existing, parent_path = NULL) {
   uid <- existing$uid
   if (identical(entity$write_method, "restapi")) {
     url <- existing$url %||% paste0(auth$base_url, "/", entity$folder, "/", existing$id)
-    body <- c(plain, body_ref_values())
+    body <- c(plain, records, body_ref_values())
     if (length(body)) senaite_request("PATCH", url, auth, body = body, encoding = "json")
-    set_grids(uid); set_form_refs(uid); set_records(uid); set_json_values(uid); set_restapi_values(uid)
+    set_grids(uid); set_form_refs(uid); set_json_values(uid); set_restapi_values(uid)
     return(uid)
   }
   if (length(plain_json) || length(grids) || length(body_refs)) {

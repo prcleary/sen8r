@@ -64,7 +64,9 @@ senaite_example_workbook <- function() {
     )),
     Laboratory = example_fill("Laboratory", list(
       list(name = "Example Laboratory", email_address = "lab@example.org",
-           phone = "+44 20 7946 0000", lab_url = "https://lims.example.org")
+           phone = "+44 20 7946 0000", lab_url = "https://lims.example.org",
+           physical_address = "1 Example Road", physical_city = "London",
+           physical_zip = "SW1A 1AA")
     )),
     LabContacts = example_fill("LabContacts", list(
       list(firstname = "Alice", surname = "Microbe",
@@ -95,7 +97,9 @@ senaite_example_workbook <- function() {
     )),
     Clients = example_fill("Clients", list(
       list(title = "Example Hospital", client_id = "EXH", name = "Example Hospital",
-           email_address = "hospital@example.org", phone = "+44 20 7946 1000"),
+           email_address = "hospital@example.org", phone = "+44 20 7946 1000",
+           physical_address = "2 Hospital Way", physical_city = "London",
+           physical_zip = "SW1A 2BB", physical_country = "United Kingdom"),
       list(title = "Example Clinic", client_id = "EXC", name = "Example Clinic",
            email_address = "clinic@example.org", phone = "+44 20 7946 2000")
     )),
@@ -247,11 +251,9 @@ senaite_example_workbook <- function() {
       list(title = "Stool", sampletype = "Stool")
     )),
     AnalysisProfiles = example_fill("AnalysisProfiles", list(
-      # `services` left blank in the example: linking profile services is
-      # automatable via the `services` field (';'-separated keywords); add
-      # services here if you want the example profile pre-linked.
       list(title = "Example Microbiology profile", profile_key = "EXMICRO",
-           description = "Microbiology profile for the example lab")
+           description = "Microbiology profile for the example lab",
+           services = "blood_culture;gram_stain;colony_count")
     )),
     SampleTemplates = example_fill("SampleTemplates", list(
       list(title = "Example Stool template", description = "Stool culture template",

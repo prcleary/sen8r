@@ -166,9 +166,14 @@ senaite_write_specs <- function() {
         field("name", "Name", kind = "text", help = "Laboratory name"),
         field("email_address", "EmailAddress", kind = "text"),
         field("phone", "Phone", kind = "text"),
-        field("lab_url", "LabURL", kind = "text")
-        # Supervisor (a user reference) and PhysicalAddress (a record field)
-        # cannot be saved through the API yet; set them in the web UI.
+        field("lab_url", "LabURL", kind = "text"),
+        field("physical", "PhysicalAddress", kind = "address",
+              help = "Via restapi PATCH; supply complete parts (a PATCH replaces the record)"),
+        field("postal", "PostalAddress", kind = "address",
+              help = "Via restapi PATCH; supply complete parts (a PATCH replaces the record)")
+        # Supervisor (a user reference) is accepted by the API but not saved;
+        # set it in the web UI. The Laboratory address `country` part returns
+        # HTTP 500 via restapi PATCH in every format tried (2.6.0); omit it.
       )
     ),
     labcontact = list(
@@ -220,9 +225,9 @@ senaite_write_specs <- function() {
         field("name", "Name", kind = "text"),
         field("email_address", "EmailAddress", kind = "text"),
         field("phone", "Phone", kind = "text"),
-        field("fax", "Fax", kind = "text")
-        # PhysicalAddress/PostalAddress record fields cannot be saved through
-        # the API yet (HTTP 500); set them in the web UI.
+        field("fax", "Fax", kind = "text"),
+        field("physical", "PhysicalAddress", kind = "address"),
+        field("postal", "PostalAddress", kind = "address")
       )
     ),
     contact = list(

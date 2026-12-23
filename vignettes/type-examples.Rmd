@@ -330,9 +330,9 @@ than updating it. Prefer `senaite_create()` for repeatable scripts.
   durations, limits of quantification, duplicate variation, self-verification,
   unit choices, uncertainties, interim fields, conditions); the remaining
   record keys are not Web-UI fields.
-- **AnalysisProfile services are automatable**: pass `services` as
-  `;`-separated service keywords (see the day-to-day guide). The example
-  profile leaves the field blank, so importing it does not link services.
+- **AnalysisProfile services** are a normal sheet column (`services`,
+  `;`-separated service keywords) and are linked on import; the example profile
+  links its services.
 - **SamplePoint sample types.** The link is a reference list the API does not
   persist; set it in the web UI.
 - **The laboratory supervisor** and the laboratory's physical address.

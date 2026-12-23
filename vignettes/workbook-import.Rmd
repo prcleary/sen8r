@@ -174,7 +174,11 @@ settings <- data.frame(
 
 Targets are `bika_setup`, `setup` and `registry`. An untyped value is converted
 using the current value's type (boolean, integer, number or text), so a boolean
-key never receives the string `"true"`.
+key never receives the string `"true"`. Only **scalar** settings can be set:
+list/dict values (workdays, e-mail bodies, navigation types, ...) must stay in
+the web UI (a text value silently becomes a one-element list or fails), and
+files, add-ons, users/roles and ZODB operations are not settings. The
+[setup guide](setup-from-scratch.html) has the target-by-target coverage table.
 
 ## Converting a legacy export
 

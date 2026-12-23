@@ -457,3 +457,21 @@ test_that("via_form plain fields are sent by form on update, not JSON", {
                          function(x) identical(as.character(x$body[["MaxTimeAllowed.days:record"]]), "5"),
                          logical(1))))
 })
+
+test_that("a refgrid payload serializes as a JSON array, not an object", {
+  svcs <- list(
+    list(uid = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", Keyword = "svc_a",
+         review_state = "active"),
+    list(uid = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", Keyword = "svc_b",
+         review_state = "active"))
+  local_fake_senaite(
+    get = function(path, query) {
+      if (identical(path, "analysisservice")) return(collection_response(svcs))
+      collection_response(list())
+    })
+  plan <- senaite_create("analysisprofile", list(
+    title = "P", profile_key = "P1", services = "svc_a;svc_b"), dry_run = TRUE)
+  expect_null(names(plan$payload$services))
+  expect_match(as.character(jsonlite::toJSON(plan$payload$services, auto_unbox = TRUE)),
+               '^\\[\\{"uid":"a+', fixed = FALSE)
+})

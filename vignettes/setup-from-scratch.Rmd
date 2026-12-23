@@ -72,6 +72,47 @@ The creation order is handled for you: laboratory → contacts → users →
 departments → clients → sample types → services → AMR types → profiles/templates.
 See `senaite_types(writable_only = TRUE)`.
 
+### Settings: what the sheet can configure
+
+The `Settings` sheet has one row per setting. A name is either a curated name
+(`self_verification`, `auto_log_off`, `immediate_results_entry`,
+`auto_verify_samples`, `show_lab_name_in_login`, `categorize_sample_analyses`,
+`patient_gender_visible`, `patient_require_mrn`, `patient_future_birthdate`) or
+a qualified `<target>:<key>`:
+
+| Target | What it is | Where to see the keys |
+|---|---|---|
+| `bika_setup` | The classic SENAITE setup object: sample/workflow defaults, ID formatting, e-mail bodies, sticker templates, locale | `/senaite/bika_setup` as JSON (`senaite_get("bikasetup", complete = TRUE)`) |
+| `setup` | The Dexterity setup object: lab-name display, audit log, analysis defaults, site logo | `/senaite/setup` |
+| `registry` | The Plone registry: the control panels (Mail, Date and Time, Language, Navigation, Markup, Security, HTML filtering), SENAITE's own panels (SENAITE Registry, Patient, Impress) and every add-on setting | `GET /senaite/@registry/<key>`, or the paged `/senaite/@registry` (about 1900 keys on a stock instance) |
+
+The value's kind is inferred from the current value, so `true` is sent as a
+real boolean and `60` as an integer. A blank value is a no-op, and Settings are
+applied before any metadata.
+
+**What works: any scalar setting** (boolean, integer, number or string) on
+those three targets. Examples: `bika_setup:Currency`,
+`bika_setup:DefaultNumberOfARsToAdd`, `setup:show_lab_name_in_login`,
+`registry:plone.portal_timezone` (`Europe/London`),
+`registry:plone.smtp_host`, `registry:plone.navigation_depth`,
+`registry:plone.enable_self_reg`, `registry:senaite.patient.gender_visible`,
+`registry:senaite.impress.default_template`.
+
+**What cannot be set from the sheet** (use the web UI or a deployment step):
+
+| Setting | Examples | Why |
+|---|---|---|
+| List or dict values | `bika_setup`: `Workdays`, `RejectionReasons`, `IDFormatting`, `DefaultSampleLifetime`, `DefaultTurnaroundTime`, `EmailBodySample*` (rich text). `registry`: `plone.markdown_extensions`, `plone.allowed_types`, navigation `displayed_types`, language `available_languages`, date/time `available_timezones`. | One text value per row. **Do not put these in the sheet**: SENAITE accepts the text and stores a one-element list (e.g. `Workdays` becomes `["0;1;2"]`, silently wrong) or fails with HTTP 500. |
+| Server-validated choice values | Some registry keys reject a value outside their vocabulary (a bad date format returns HTTP 500). | The value must be one SENAITE accepts; the error is reported and nothing changes. |
+| Password-like values | `registry:plone.smtp_pass` | Can be written, but not read back to compare. |
+| Files | Site logo, control panel logo, skins/themes | Uploads, not text settings. |
+| Non-settings | Add-ons installation, users/groups/roles, portal actions, content rules, ZODB maintenance/database/undo | These are objects or server operations, not key/value settings. |
+
+The `Settings` sheet is for key/value settings only; the *objects* those
+settings refer to (departments, services, templates, ...) are on their own
+sheets. `senaite_export_setup(complete = TRUE)` exports the curated settings
+only (the nine names above), not every registry key.
+
 ### The type registry reference
 
 The tables below are generated from the registry when this guide is built, so
