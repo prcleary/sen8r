@@ -741,7 +741,20 @@ senaite_write_specs <- function() {
               to = "manufacturer", match = "title", required = TRUE),
         field("instrumentlocation", "InstrumentLocation", kind = "ref",
               to = "instrumentlocation", match = "title"),
-        field("method", "Method", kind = "ref", to = "method", match = "title")
+        field("method", "Method", kind = "ref", to = "method", match = "title"),
+        field("asset_number", "AssetNumber", kind = "text"),
+        field("description", "description", kind = "text"),
+        field("model", "Model", kind = "text"),
+        field("serial_no", "SerialNo", kind = "text"),
+        field("installation_date", "InstallationDate", kind = "text",
+              help = "ISO 8601 with offset, e.g. 2026-01-31T09:00:00+00:00"),
+        field("dispose_until_next_calibration", "DisposeUntilNextCalibrationTest",
+              kind = "boolean"),
+        field("inlab_calibration_procedure", "InlabCalibrationProcedure", kind = "text"),
+        field("preventive_maintenance_procedure", "PreventiveMaintenanceProcedure",
+              kind = "text")
+        # The Methods picklist, data interfaces, result-files grid, photo and
+        # installation certificate do not save through the API: web UI.
       )
     ),
     interpretationtemplate = list(
