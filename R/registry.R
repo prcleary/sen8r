@@ -464,7 +464,17 @@ senaite_write_specs <- function() {
       framework = "DX", key = "title", depends_on = character(),
       write_method = "restapi", singleton = FALSE,
       fields = list(field("title", "title", kind = "text", required = TRUE),
-                    field("description", "description", kind = "text"))
+                    field("description", "description", kind = "text"),
+                    field("site_title", "site_title", kind = "text"),
+                    field("site_code", "site_code", kind = "text"),
+                    field("site_description", "site_description", kind = "text"),
+                    field("location_title", "location_title", kind = "text"),
+                    field("location_code", "location_code", kind = "text"),
+                    field("location_description", "location_description", kind = "text"),
+                    field("location_type", "location_type", kind = "text"),
+                    field("shelf_title", "shelf_title", kind = "text"),
+                    field("shelf_code", "shelf_code", kind = "text"),
+                    field("shelf_description", "shelf_description", kind = "text"))
     ),
     labproduct = list(
       sheet = "LabProducts", folder = "setup/labproducts", framework = "DX",
