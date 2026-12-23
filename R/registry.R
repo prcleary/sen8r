@@ -360,11 +360,21 @@ senaite_write_specs <- function() {
     ),
     method = list(
       sheet = "Methods", folder = "methods", framework = "AT",
-      key = "title", depends_on = character(), write_method = "jsonapi",
+      key = "title", depends_on = "instrument", write_method = "jsonapi",
       singleton = FALSE,
       fields = list(
         field("title", "title", kind = "text", required = TRUE),
-        field("description", "description", kind = "text")
+        field("description", "description", kind = "text"),
+        field("method_id", "MethodID", kind = "text",
+              help = "Short method identifier"),
+        field("accredited", "Accredited", kind = "boolean"),
+        field("instructions", "Instructions", kind = "text",
+              help = "Rich text as HTML, as shown in the web UI"),
+        field("calculations", "Calculations", kind = "refs", to = "calculation",
+              match = "title", via_form = TRUE,
+              help = "Calculation titles, separated by ';'")
+        # The Instruments picklist and MethodDocument (a file) do not save
+        # through the API: set them in the web UI.
       )
     ),
     instrumenttype = list(
