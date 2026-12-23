@@ -122,9 +122,15 @@ senaite_import_workbook("setup.xlsx", dry_run = FALSE, profile = "lab")
 
 Objects are created/updated in dependency order and each is read back to verify
 it was saved as sent. Under the default `if_exists = "update"` this is an
-upsert by natural key: re-running is safe, unchanged rows report `unchanged`,
-and a stopped import resumes where it left off (rows before the failure are
-already written).
+upsert by natural key: re-running the same workbook is safe, matching
+metadata/setting rows report `unchanged`, and nothing is duplicated. The
+extent of that guarantee is narrower than "the instance now equals the
+workbook": the import is not transactional (rows written before a failure
+stay written, so fix the cause and re-run to resume), it never deletes objects
+absent from the workbook, and blank cells leave stored values alone instead of
+clearing them. See `vignette("workbook-import", package = "sen8r")` for the
+full idempotence account, including child-grid replacement and the
+`skip`/`error` modes.
 
 ## 6. Lab users
 
@@ -144,7 +150,7 @@ an email that already exists as a lab or client contact on your instance.
 A contact can be a lab contact or a client contact (both get a login). For an
 existing account this is still safe to re-run: the account is reused, its
 groups and contact link are re-applied, and the password is left alone unless
-`reset_password = TRUE`.
+`reset_password = TRUE` (stored name/email are not updated).
 
 ## 7. Manual steps (the API cannot do these)
 

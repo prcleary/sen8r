@@ -33,25 +33,46 @@ attribute (named by username) and are never written to the run log.
 }
 \description{
 Plans every row (dry run) or creates/updates objects in creation order,
-verifying each by reading it back. A live run stops at the first failure;
-re-running resumes where it stopped (unchanged rows are skipped).
+verifying each by reading it back. If a row fails in a live run, the rest
+of that sheet is skipped and the report contains an \code{error} row: treat the
+run as incomplete, fix the cause, and re-run the same workbook (rows
+already written report \code{unchanged}).
 }
 \details{
 Settings are applied first, then objects are created or updated in the
 registry's dependency order; child-table rows are attached to their parent by
-its natural key. A live run stops at the first failed row and writes the run
-log when \code{run_log} is supplied; run the same workbook again to resume after
-the failure. Unchanged rows report \code{unchanged}, so a re-run is safe. In an
-interactive session a live run asks you to confirm the instance URL before
-the first write.
+its natural key. The run log is written when \code{run_log} is supplied, including
+for a partially completed run. In an interactive session a live run asks you
+to confirm the instance URL before the first write.
 
-Under the default \code{if_exists = "update"} each row is an upsert by natural
-key (identical → \code{unchanged}, different → \code{update} in place); blank workbook
-cells leave the stored value alone and never clear it. Rows written before
-a failure stay written — a re-run is the resume mechanism, not a rollback.
-\code{if_exists = "skip"} leaves existing objects untouched and \code{"error"} stops
-on the first existing key. Lab-user rows reuse an existing account (groups
-and contact link re-applied; password untouched unless reset).
+\strong{Extent of idempotence.} Under the default \code{if_exists = "update"} each
+metadata/setting row is an upsert by natural key: an absent key is created,
+an identical row reports \code{unchanged} (nothing is written), and differing
+supplied values \code{update} the same object in place. Re-running the \emph{same}
+workbook therefore creates no duplicates and converges the fields the
+workbook supplies. That is the whole extent of the guarantee:
+\itemize{
+\item It is not a transaction and not a mirror. Rows written before a failure
+stay written (re-running is the resume mechanism, not a rollback);
+objects absent from the workbook are never deleted or deactivated;
+changing a natural key creates a new object and leaves the old one.
+\item Blank cells never clear a stored value, and a parent with no child rows
+in the workbook keeps its existing child grid. When child rows \emph{are}
+supplied for a parent they replace its grid as a complete set.
+\item Only supplied, non-blank, updatable fields converge; natural keys and
+fields not in the workbook are left as they are. Deactivated duplicates
+are ignored when matching (an active duplicate wins); two active objects
+with the same key are an \code{error} until resolved.
+\item \code{LabUsers} rows are the reporting exception: an existing account is
+reused (groups added, contact link re-applied, password left alone;
+stored name/email are not updated), but the live report still says
+\code{created} (\code{plan} in a dry run) rather than \code{unchanged}.
+}
+
+With \code{if_exists = "skip"}, existing objects are left untouched (\code{skip});
+with \code{"error"}, an existing key is an error, so a repeat run does not
+succeed. Rows whose add-on is missing report \code{blocked} on every run until
+the add-on is installed. A dry run writes nothing and may be repeated.
 }
 \examples{
 \dontrun{

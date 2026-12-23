@@ -62,7 +62,11 @@
   `senaite_generate_test_data()`). Examples use `FALSE`/numbers rather than
   `"FALSE"`/`"8.50"` outside workbook-cell contexts. `dev/README.md`
   inventories the developer scripts: maintained tools vs historical spike
-  evidence vs shipped-file generators in `data-raw/`.
+  evidence vs shipped-file generators in `data-raw/`. The workbook import's
+  idempotence is now defined precisely (Help page and workbook guide): under
+  `if_exists = "update"` a repeat run reports metadata/setting rows
+  `unchanged` and converges supplied fields, but it is not transactional,
+  never deletes absent objects, and blank cells never clear values.
 
 ## Bug fixes
 

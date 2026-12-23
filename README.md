@@ -165,15 +165,22 @@ senaite_import_workbook("lab-setup.xlsx", dry_run = FALSE, profile = "lab")
 ```
 
 The import applies the `Settings` sheet first, then creates or updates objects
-in dependency order, attaching child rows by their parent's natural key. It is
-idempotent under the default `if_exists = "update"`: a second run reports
-`unchanged`. A failed live run stops at that row with earlier rows already
-written, so simply re-run it to resume. Individual `senaite_create()` calls
-(the microbiology/AST guide is a worked example) use exactly the same engine
-if you only need a small change. Lab users are created with
-`senaite_create_lab_user()` — an existing account is reused, its groups/link
-are re-applied and its password is left alone unless reset — and initial
-passwords are shown once.
+in dependency order, attaching child rows by their parent's natural key. Under
+the default `if_exists = "update"` it is an upsert by natural key, so
+re-running the same workbook is safe: metadata and setting rows that already
+match report `unchanged` and nothing is duplicated. The limits matter, though:
+it is not transactional (rows written before a failure stay written — fix the
+cause and re-run to resume), it never deletes objects that are absent from the
+workbook, and blank cells leave stored values alone rather than clearing them
+(supplied child rows for a parent, by contrast, replace its complete grid).
+The [workbook guide](https://prcleary.github.io/sen8r/articles/workbook-import.html)
+spells out the full extent, including the `skip`/`error` modes. Individual
+`senaite_create()` calls (the microbiology/AST guide is a worked example) use
+exactly the same engine if you only need a small change. Lab users are created
+with `senaite_create_lab_user()` — an existing account is reused, its
+groups/link are re-applied and its password left alone unless reset, although
+the import report still labels such rows `created` — and initial passwords are
+shown once.
 
 A few low-volume steps are not writable through the API: the laboratory
 supervisor, sample-point sample types, calculations, report templates and

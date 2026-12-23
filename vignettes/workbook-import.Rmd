@@ -51,20 +51,64 @@ res <- senaite_import_workbook(wb, dry_run = FALSE, profile = "lab",
 ```
 
 Each row gets an action: `create`, `update`, `unchanged`, `blocked` (its add-on is
-absent) or `error`. Under the default `if_exists = "update"` the import is an
-**upsert by natural key**: absent key → `create`, identical row → `unchanged`,
-different values → `update` in place. Blank cells are omitted, never used to
-clear a stored value. A live run stops at the first failure with earlier rows
-already written; re-running resumes because already-written rows report
-`unchanged`. The run log records each row's UID. Generated lab-user passwords
-are returned on `attr(res, "passwords")`, never in the run log.
+absent) or `error`. The run log records each row's UID. Generated lab-user
+passwords are returned on `attr(res, "passwords")`, never in the run log.
 
-Use `sheets = c("Departments", "AnalysisServices")` to import a subset, and
-`if_exists = "skip"` or `"error"` to change how existing natural keys are handled
-(`"skip"` reports `skip`, `"error"` stops). The same upsert engine backs
-individual `senaite_create()` calls, so a workbook row and the equivalent call
-behave identically — see `vignette("microbiology-ast", package = "sen8r")` for
-the breakpoints/panel version.
+### Idempotence — and its limits
+
+Under the default `if_exists = "update"` the import is an **upsert by natural
+key**: absent key → `create`, identical row → `unchanged` (nothing written),
+different supplied values → `update` in place. Re-running the *same* workbook
+therefore creates no duplicates and converges the fields the workbook supplies.
+A dry run (`dry_run = TRUE`) writes nothing at all and can be repeated freely;
+use it to preview exactly those actions.
+
+That convergence is the extent of the guarantee — the import is **not** a
+transaction and **not** a mirror of the workbook:
+
+- **No rollback.** If a row fails, the rest of that sheet is skipped in a live
+  run and the report contains an `error` row; treat the run as incomplete.
+  Rows already written stay written — fix the cause and re-run the same
+  workbook to resume (completed rows report `unchanged`). The run log is
+  written either way, so a partial run is auditable.
+- **Nothing is removed.** Objects absent from the workbook are never deleted
+  or deactivated, and changing a natural key creates a *new* object, leaving
+  the old one in place. Removing a row does not remove the object.
+- **Blank never clears.** A blank cell leaves the stored value alone — it
+  cannot be used to clear a field, unlink a reference, or empty a child grid
+  (a parent with no child rows in the workbook keeps its existing rows).
+  Fields not in the workbook, and non-updatable natural keys, are untouched.
+- **Child grids replace as a set.** When child rows *are* supplied for a
+  parent they replace that parent's complete grid; deleting one child row
+  from the sheet therefore removes it on the next import, while deleting them
+  all leaves the grid unchanged.
+- **Matching caveats.** Matching is by the registry natural key (trimmed,
+  case-insensitive). Deactivated duplicates are ignored — an active object
+  wins, and if only an inactive copy exists a new active object is created
+  (use `senaite_activate()` to reuse the inactive one deliberately). Two
+  *active* objects with the same key are an `error` on every run until you
+  resolve them. Rows whose add-on is missing report `blocked` on every run
+  until the add-on is installed.
+
+Two modes change the repeat behaviour. `if_exists = "skip"` leaves existing
+objects untouched (action `skip`) and only creates what is missing — safe to
+repeat, but it never applies workbook edits to existing objects.
+`if_exists = "error"` makes any existing key an error, so it is suitable only
+for a first import into an empty instance.
+
+`LabUsers` rows are the one reporting exception. An existing account is reused
+— groups are added (never removed), the contact link is re-applied, the
+password is left alone, and stored name/email are not updated — but the live
+report still says `created` (and a dry run says `plan`) rather than
+`unchanged`. Judge a re-run by the metadata/setting rows, not by that label.
+Generated passwords appear only in `attr(res, "passwords")` for genuinely new
+accounts.
+
+Use `sheets = c("Departments", "AnalysisServices")` to import a subset. The
+same upsert engine backs individual `senaite_create()` calls, so a workbook
+row and the equivalent call behave identically — see
+`vignette("microbiology-ast", package = "sen8r")` for the breakpoints/panel
+version.
 
 ## Child tables
 

@@ -25,7 +25,7 @@ natural key**; the exceptions are called out here and in their help pages.
 |---|---|---|
 | `senaite_create()` (default `if_exists = "update"`) | `unchanged` — no duplicate | Absent → create; different supplied fields → update in place. `if_exists = "skip"`/`"error"` change existing-key behaviour. |
 | `senaite_update()` | `unchanged` | Update-only: errors if the natural key does not exist. |
-| `senaite_import_workbook()` | every row `unchanged` | Same upsert per row (Settings included). A live run that fails part-way has already written earlier rows; re-running resumes. |
+| `senaite_import_workbook()` | metadata/setting rows `unchanged` | Same upsert per row (Settings included), so a repeat run creates no duplicates. Limits: not transactional (written rows stay; fix and re-run to resume), never deletes absent objects, blank cells never clear values; `LabUsers` rows are reused but still report `created`. See the workbook guide. |
 | `senaite_create_lab_user()` | same account, link and groups | Existing password is left alone unless `reset_password = TRUE`; groups are *added*, never removed. |
 | `senaite_create_department()` | **errors** | Refuses if the title/code already exists; it never updates. Prefer `senaite_create()`. |
 | `senaite_create_lab_contact()` | **creates a duplicate** | Always posts a new contact. Prefer `senaite_create()` (matched by email) in scripts. |
