@@ -335,9 +335,14 @@ senaite_write_specs <- function() {
       singleton = FALSE,
       fields = list(
         field("title", "title", kind = "text", required = TRUE),
+        field("description", "description", kind = "text"),
         field("sample_types", "sample_types", kind = "refs",
               to = "sampletype", match = "title"),
         field("composite", "composite", kind = "boolean")
+        # elevation (rejected in every form tried), sampling_frequency (a
+        # timedelta the API refuses as a dict) and attachment_file (a file)
+        # stay web-UI steps.
+
       )
     ),
     manufacturer = list(
