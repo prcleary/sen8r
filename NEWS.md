@@ -110,6 +110,11 @@
 
 ## Bug fixes
 
+* AnalysisService `method` must be one of the supplied `methods`: SENAITE's
+  default-method selector only lists available methods, so a default method
+  outside that picklist was stored but displayed as "None". The engine now
+  rejects the mismatch and the guides say to include the method in `methods`.
+
 * `senaite_read_workbook()` reads a blank cell as `""` and drops rows with no
   values. Previously a blank cell was `NA`, so every blank Settings value
   failed the import, an untouched template failed `senaite_check_workbook()`,

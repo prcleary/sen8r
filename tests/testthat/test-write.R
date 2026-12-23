@@ -520,3 +520,36 @@ test_that("a manual step left by a successful write is announced", {
   # Nothing is announced in a dry run.
   expect_silent(senaite_create("samplepoint", list(title = "Ward"), dry_run = TRUE))
 })
+
+test_that("a default method must be among the supplied methods", {
+  svcs <- list(
+    list(uid = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", Keyword = "svc_a",
+         review_state = "active"),
+    list(uid = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", Keyword = "svc_b",
+         review_state = "active"))
+  methods <- list(
+    list(uid = "11111111111111111111111111111111", title = "Disk diffusion",
+         review_state = "active"),
+    list(uid = "22222222222222222222222222222222", title = "MIC dilution",
+         review_state = "active"))
+  local_fake_senaite(
+    get = function(path, query) {
+      if (identical(path, "analysisservice")) return(collection_response(svcs))
+      if (identical(path, "method")) return(collection_response(methods))
+      if (identical(path, "analysiscategory")) {
+        return(collection_response(list(list(
+          uid = "cccccccccccccccccccccccccccccccc", title = "Microbiology",
+          review_state = "active"))))
+      }
+      collection_response(list())
+    })
+  base <- list(title = "T", keyword = "svc_a", category = "Microbiology")
+  expect_error(
+    senaite_create("analysisservice", c(base, list(
+      method = "Disk diffusion", methods = "MIC dilution")), dry_run = TRUE),
+    "must be one of the values supplied")
+  expect_no_error(
+    senaite_create("analysisservice", c(base, list(
+      method = "Disk diffusion", methods = "Disk diffusion;MIC dilution")),
+      dry_run = TRUE))
+})

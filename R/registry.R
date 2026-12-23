@@ -144,12 +144,13 @@ field <- function(column, write, read = NULL, kind = "text", required = FALSE,
                   updatable = TRUE, to = NULL, match = NULL, help = "",
                   transient = FALSE, child_sheet = NULL, child_key = NULL,
                   child_fields = NULL, via_form = FALSE, via_json = FALSE,
-                  via_restapi = FALSE, choices = NULL) {
+                  via_restapi = FALSE, choices = NULL, requires_in = NULL) {
   list(column = column, write = write, read = read %||% write, kind = kind,
        required = required, updatable = updatable, to = to, match = match,
        help = help, transient = transient, child_sheet = child_sheet,
        child_key = child_key, child_fields = child_fields, via_form = via_form,
-       via_json = via_json, via_restapi = via_restapi, choices = choices)
+       via_json = via_json, via_restapi = via_restapi, choices = choices,
+       requires_in = requires_in)
 }
 
 # Write metadata + field specs per entity, keyed by type. `folder` is relative
@@ -561,7 +562,8 @@ senaite_write_specs <- function() {
                           "ResultText-asc", "ResultText-desc"),
               help = "Order of predefined results at result entry"),
         field("method", "Method", kind = "ref", to = "method", match = "title",
-              help = "Default method title (the Methods sheet / web UI)"),
+              requires_in = "methods",
+              help = "Default method title; include it in the available methods"),
         field("methods", "Methods", kind = "refs", to = "method", match = "title",
               via_form = TRUE,
               help = "Available method titles, separated by ';'"),

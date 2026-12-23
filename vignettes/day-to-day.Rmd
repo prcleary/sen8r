@@ -90,10 +90,12 @@ Plan first by omitting `dry_run = FALSE` (the default is a dry run). References
 take a readable value (a category/department title, a manager's email, a method
 title) and are resolved to UIDs.
 
-Always specify `method` (and `methods`, the `;`-separated list of available
-methods): sen8r does not force one through the raw API, but SENAITE's Web UI
-complains when a service is saved without a method, and analyses inherit the
-service's method. Methods are ordinary `Method` objects — create them first
+Always specify `method` **and** include it in `methods` (the `;`-separated list
+of available methods): SENAITE only offers the available methods in the
+service's default-method selector, so a method that is not in `methods` is
+stored but shows as "None" in the Web UI (and analyses inherit the service's
+method). sen8r rejects a `method` that is not among the supplied `methods`.
+Methods are ordinary `Method` objects - create them first
 (`senaite_create("method", ...)`) or in the workbook's `Methods` sheet.
 
 ### The rest of the service form

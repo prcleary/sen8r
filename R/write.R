@@ -272,6 +272,19 @@ prepare_row <- function(entity, values, profile, partial = FALSE) {
       entries[[length(entries) + 1L]] <- list(field = f, write = v, expect = v)
     }
   }
+  # Cross-field consistency: some values are only usable when another field
+  # contains them (a service's default method must be one of its methods, or
+  # SENAITE's selector shows none). Checked only when both are supplied.
+  for (f in entity$fields) {
+    if (is.null(f$requires_in)) next
+    hit <- Filter(function(e) identical(e$field$column, f$column), entries)
+    other <- Filter(function(e) identical(e$field$column, f$requires_in), entries)
+    if (!length(hit) || !length(other)) next
+    if (!all(unlist(hit[[1L]]$expect) %in% unlist(other[[1L]]$expect))) {
+      stop("`", f$column, "` must be one of the values supplied in `",
+           f$requires_in, "` (SENAITE only offers those).", call. = FALSE)
+    }
+  }
   entries
 }
 
