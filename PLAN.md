@@ -103,9 +103,11 @@ writable, with evidence.
      comments. Verified live by creating probe objects (every field read back)
      and deactivating them. `client.name` was removed: it is a getter that
      returns the title, so writing it had no effect (the title names a client).
-   - Next batches: laboratory accreditation/accounting, method/instrument,
-     sample type/point/template/storage, supplier/lab product, profile/
-     interpretation template.
+   - Next batches: laboratory accreditation/accounting, instrument, and
+     sample template.
+   - `ARTemplate` (referenced by an interpretation template): its endpoint is
+     empty and there is no container for it on 2.6.0 (probed), so it is a
+     legacy type sen8r does not model; the reference stays a web-UI step.
 3. **Wire the automatable ones.** For each: registry spec (kind, transport
    flags, help), workbook column or child sheet, example row in
    `R/example.R`, a fake-server test plus a live read-back proof, regenerated

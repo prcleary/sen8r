@@ -753,8 +753,9 @@ senaite_write_specs <- function() {
         field("description", "description", kind = "text"),
         field("text", "text", kind = "text")
         # sample_types does not save through the API (verified 2.6.0), and
-        # analysis_templates only accepts ARTemplate objects, which sen8r does
-        # not model: set both in the web UI.
+        # analysis_templates only accepts ARTemplate objects: a legacy type
+        # with no container on 2.6.0 (its endpoint is empty and every candidate
+        # folder 404s), so sen8r does not model it. Set both in the web UI.
       )
     ),
     worksheettemplate = list(
