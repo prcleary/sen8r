@@ -2,6 +2,19 @@
 
 ## New features
 
+* Phase 19 field coverage is complete in code: the laboratory gains its
+  accreditation block and bank/billing fields; sample templates gain their
+  sample point/type, composite and sampling-required flags; analysis profiles
+  gain commercial ID, profile price/VAT and sample types; worksheet templates
+  gain restrict-to-method and preferred instrument; reference definitions gain
+  their flags and reference-results grid; lab contacts gain a default
+  department; sample types gain a default container type and sticker-template
+  defaults; symptoms gain gender and severity-levels; and containers, specs
+  and AST panels gain descriptions. Every remaining Web-UI field is documented
+  as a manual step with its evidence (API notes). `calculation` is no longer
+  listed as writable (a calculation cannot be created through the API) but
+  still resolves by title as a reference target. The new writes are covered by
+  fake-server tests; the live read-back re-run on 2.6.0 is still to run.
 * The Settings sheet refuses a setting whose value is a list or dict (for
   example `bika_setup:Workdays` or `registry:plone.allowed_types`) with a
   message pointing to the web UI, instead of writing text that SENAITE stores

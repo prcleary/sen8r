@@ -197,9 +197,20 @@ groups and contact link are re-applied, and the password is left alone unless
 
 Set these in the web interface (all low-volume or optional):
 
-- The Laboratory **Supervisor** reference (one field), and the `country` part
-  of the Laboratory address (the API rejects it; the other parts save).
-- **Sample-point sample-types** (an optional filter; a point without it still works).
+- The Laboratory **Supervisor** reference (one field), the `country` part
+  of the Laboratory address (the API rejects it; the other parts save), and
+  the accreditation **logo** (an image upload).
+- **Supplier** tax number, phones, e-mail, account/bank details and address:
+  probed on 2.6.0 — they do not persist through the API (website, remarks,
+  IBAN and SWIFT code do).
+- **Sample-point** sample-types (an optional filter; a point without it still
+  works), **location/elevation/sampling frequency** and its attachment file.
+- The sample-type **retention period** (it defaults from the
+  `DefaultSampleLifetime` setup value and is edited in the web UI).
+- **Worksheet-template layout and services** (a position grid; set it in the
+  web UI), **interpretation-template links**, and image/file fields generally
+  (a lab contact's signature, an instrument's photo and certificate, a
+  method's document).
 - **Calculations** and linking a calculation to a service (a SENAITE
   `setFormula` bug; an advanced feature the AMR workflow does not require).
 - Editing the **Department of the add-on-created AST services** (rarely needed;

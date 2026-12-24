@@ -37,7 +37,7 @@ Version 0.1.0.9000, tested with SENAITE 2.6.0. Phases 0–17 are complete.
 | 16. README and vignettes | Complete | Eight guides built; README back to basics. |
 | 17. Acceptance | Complete | Clean-instance import, idempotent re-run, export compare and round trip pass. |
 | 18. Safety guards and messages | Complete | List settings refused; manual-step notices; ignored-field warnings. |
-| 19. Complete metadata coverage | In progress | Audit built; batches done for client/contact/category, method, product, supplier, storage, sample point/type, instrument. |
+| 19. Complete metadata coverage | In progress | Code complete: batches done for client/contact/category, method, product, supplier, storage, sample point/type, instrument, laboratory, sample template, profile, worksheet template, reference definition, lab contact, symptom and the remaining descriptions; audit polished. Live re-verification (audit re-run, probe read-backs, example import → re-run → export on a snapshot) is outstanding — the test instance was unreachable when the last batches were written, so those are covered by fake-server tests and the 2.6.0 schemas. |
 | 20. Comprehensive export | Planned | Export an instance into a workbook that populates a blank one. |
 | 21. Rich training workbook | Planned | Rationalised real export + GLASS/CLSI/LOINC, built into the tests. |
 | 22. Documentation completion | Planned | Every guide reviewed; worked data.table examples replace code artefacts. |
@@ -90,9 +90,11 @@ writable, with evidence.
      `interpretationtemplate` (analysis templates, sample types),
      `referencedefinition`, `astpanel`/`analysisspec`/`analysiscategory`
      descriptions, `labcontact` default department.
-   The audit still needs a little polish (grid-cell names such as `0`/`count`
-   and `:record:int` suffixes are noise), and `calculation` is listed as
-   writable although it cannot be created - both are next.
+   The audit polish is done: grid-cell names (`0`…, `AA`, `TT`, `count`) and
+   `:record:<type>` subfield inputs are dropped as noise (321 form fields
+   remain of the original 354), a client's `Name` counts as its covered
+   `title` getter, and `calculation` is no longer listed as writable (it has
+   no write spec - see below).
 2. **Triage and batches.** Probe each meaningful gap for create and update,
    then implement in reviewable batches (accounting/identity, methods and
    instruments, sample metadata) with live read-back proof, or record the
@@ -103,11 +105,49 @@ writable, with evidence.
      comments. Verified live by creating probe objects (every field read back)
      and deactivating them. `client.name` was removed: it is a getter that
      returns the title, so writing it had no effect (the title names a client).
-   - Next batches: laboratory accreditation/accounting, instrument, and
-     sample template.
+   - ✅ Batches (live-verified read-backs, December 2026): `method` metadata,
+     `labproduct` fields, the `supplier` fields that persist, `storagelocation`
+     hierarchy, `samplepoint`/`sampletype` descriptions, `instrument`
+     descriptive fields, and `interpretationtemplate`/`ARTemplate` documented
+     as manual (see below).
+   - ✅ Final batches (written against the 2.6.0 schemas and covered by
+     fake-server tests in `tests/testthat/test-write-phase19.R`; the live
+     re-run under Acceptance is outstanding because the test instance was
+     unreachable when they were written): `laboratory` accreditation/
+     accounting block (tax, fax, billing address, bank details, confidence,
+     accredited flag, accreditation body/standard/reference/page header);
+     `sampletemplate` sample point/type, composite and sampling-required;
+     `analysisprofile` commercial ID, profile price/VAT and sample types;
+     `worksheettemplate` restrict-to-method and preferred instrument (via
+     restapi, like a sample type's matrix);
+     `referencedefinition` blank/hazardous flags and the `ReferenceResults`
+     grid; `labcontact` default department (must be among its departments;
+     on the LabContactDepartments sheet); `sampletype` container type and
+     sticker-template defaults (`SampleTypeStickers` sheet);
+     `samplecontainer`/`analysisspec`/`astpanel` descriptions; `symptom`
+     gender and severity-levels flag. Template, example workbook and type
+     guide regenerated.
+   - `calculation` writability resolved: the write spec is removed (a
+     calculation cannot be created through the API - `setFormula()`
+     duplicate-kwarg), so `senaite_types(writable_only = TRUE)` and the audit
+     no longer list it as writable. It stays resolvable as a reference target
+     by title (`resolve_ref()` matches spec-less targets on the match column),
+     so a method's `calculations` column still links existing calculations.
    - `ARTemplate` (referenced by an interpretation template): its endpoint is
      empty and there is no container for it on 2.6.0 (probed), so it is a
      legacy type sen8r does not model; the reference stays a web-UI step.
+   - Remaining manual fields (33 of the polished audit's 321 rows; each has
+     evidence in the registry comment and the API notes): Laboratory
+     Supervisor + accreditation logo; Supplier's 12 tax/phone/e-mail/bank/
+     address fields (probed: do not persist); SamplePoint sample-types,
+     elevation, sampling frequency, GPS location, attachment file;
+     SampleType retention period (DX timedelta with a setup default; the same
+     dict form was refused for a sample point) and `process_time` (absent
+     from the 2.6.0 core schema — an add-on field on the audited instance);
+     WorksheetTemplate layout grid + services; Method instruments picklist +
+     document file; Instrument methods/data interfaces/result-files grid/
+     photo/certificate; AnalysisService Calculation link; InterpretationTemplate
+     links; LabContact signature image.
 3. **Wire the automatable ones.** For each: registry spec (kind, transport
    flags, help), workbook column or child sheet, example row in
    `R/example.R`, a fake-server test plus a live read-back proof, regenerated
@@ -116,6 +156,11 @@ writable, with evidence.
 4. **Acceptance:** the audit table has no unexplained row; every *manual* row
    cites evidence and a UI instruction; the full import → re-run → export
    compare passes on a snapshot instance; suite and check are clean.
+   **Status:** suite and check clean; every predicted audit row is explained
+   (the offline simulation against the captured forms leaves exactly the 33
+   documented manual fields). Outstanding, needing the test instance back:
+   re-run `dev/audit-field-coverage.R`, live read-back probes for the final
+   batches, and the snapshot import → re-run → export compare.
 
 ### Phase 20 – Comprehensive export for a blank instance (step ii)
 

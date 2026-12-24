@@ -323,8 +323,11 @@ than updating it. Prefer `senaite_create()` for repeatable scripts.
 
 - **Calculations** (`calculation`) and the service-to-calculation link.
   SENAITE ships calculation formulas as Python code; the API does not expose a
-  safe write/expose route, and the registry has no calculation-reference field
-  on services. Create calculations and link them in the web UI (low volume).
+  safe write/expose route, so `calculation` is read-only in sen8r (it appears
+  in no sheet and `senaite_types(writable_only = TRUE)` omits it), although
+  existing calculations still resolve by title — a method's `calculations`
+  column links them. Create calculations and link them to services in the web
+  UI (low volume).
 - **AnalysisService fields not in the registry.** Everything else on the
   service form is covered (method(s), instrument(s), turn-around/holding
   durations, limits of quantification, duplicate variation, self-verification,
@@ -334,9 +337,20 @@ than updating it. Prefer `senaite_create()` for repeatable scripts.
   `;`-separated service keywords) and are linked on import; the example profile
   links its services.
 - **SamplePoint sample types.** The link is a reference list the API does not
-  persist; set it in the web UI.
-- **The laboratory supervisor**, and the `country` part of the laboratory
-  address (the other address parts save).
+  persist; set it in the web UI. The point's location (GPS), elevation,
+  sampling frequency and attachment file are web-UI steps too.
+- **The laboratory supervisor**, the accreditation logo, and the `country`
+  part of the laboratory address (the other address parts, and the
+  accreditation/accounting fields, save).
+- **Supplier bank/tax fields.** A supplier's tax number, phones, e-mail,
+  account/bank details and address do not persist through the API; its
+  website, remarks, IBAN and SWIFT code do.
+- **SampleType retention period.** It defaults from the setup value; edit it
+  in the web UI.
+- **WorksheetTemplate layout and services**, and **InterpretationTemplate
+  links** (to legacy analysis templates and sample types): web-UI steps.
+- **Image and file fields** generally: a lab contact's signature, an
+  instrument's photo and installation certificate, a method's document.
 - **Editing the AST add-on's services.** `senaite.ast` creates its own services
   (identification, zone, MIC, breakpoints, report); edit them in the web UI if
   you must. The workbook does not list them.

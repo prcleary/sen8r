@@ -365,9 +365,51 @@ Notes on the blocked items:
   `DetectionLimitSelector`, and the `UnitChoices`, `Uncertainties`,
   `InterimFields` and `Conditions` record grids (all JSON-updateable).
   Linking an existing `Calculation` to a service saves by UID, but sen8r does
-  not expose it: the registry has no calculation-reference field because
-  `resolve_ref()` needs a write spec for the target type — set it in the Web
-  UI together with the calculation itself. FALSE booleans read back as absent.
+  not expose it: the registry has no calculation-reference field on services —
+  set it in the Web UI together with the calculation itself. (A method's
+  `calculations` references do resolve by title: `calculation` has no write
+  spec, but `resolve_ref()` matches it on its readable title.) FALSE booleans
+  read back as absent.
+
+## Field coverage (Phase 19)
+
+`dev/audit-field-coverage.R` reads each writable type's Web-UI edit form on a
+test instance, extracts its field ids, and compares them with the registry
+(`senaite_fields()` plus expanded address/duration/child columns). The first
+run (2.6.0) found 354 form fields across 42 types, 159 not covered; the audit
+now drops grid-cell noise (`0`…`12`, `AA`, `TT`, `count`, and
+`<part>:record:<type>` subfield inputs, whose parent field is listed
+separately) and treats a client's `Name` as its covered `title` getter.
+
+The meaningful gaps were closed in batches — client/contact/category
+accounting, method, product, supplier (the fields that persist), storage,
+sample point/type descriptions, instrument descriptive fields (live-verified
+read-backs in December 2026), then the laboratory's
+accreditation/accounting block (`TaxNumber`, bank fields, `Confidence`,
+`LaboratoryAccredited`, accreditation body/standard/reference, page header,
+billing address), a sample template's sample point/type and flags, an
+analysis profile's price fields and sample types, a worksheet template's
+method/instrument, a reference definition's flags and reference-results grid,
+a lab contact's default department, a sample type's container type and
+sticker defaults, symptom gender/severity, and the remaining `description`
+fields. The last batches were written against the 2.6.0 schemas and covered by
+fake-server tests; their live read-back re-run (audit re-run, probe creates,
+example import → re-run → export compare on a snapshot instance) is still
+outstanding — see `PLAN.md`.
+
+What stays manual, with the evidence in the registry comments:
+
+| Fields | Why |
+|---|---|
+| Laboratory `Supervisor`, `AccreditationBodyLogo` | reference accepted but not saved; image upload |
+| Supplier tax/phone/fax/e-mail/account/bank/address/`nib` (12 fields) | probed live: do not persist through the API (only website, remarks, IBAN, SWIFT do) |
+| SamplePoint `sample_types`, `elevation`, `sampling_frequency`, `location` (nested GPS record), `attachment_file` | reference dropped by every route; elevation rejected; timedelta refused as a dict; GPS record is nested DMS parts sen8r's flat records cannot express; file upload |
+| SampleType `retention_period`, `process_time` | DX `DurationField` with a setup default and no proven write route (the same timedelta dict was refused for a sample point); `process_time` is absent from the 2.6.0 core schema — an add-on field on the audited instance |
+| WorksheetTemplate `template_layout`, `services` | layout is a DX grid needing every column (position type, blank/control refs, duplicates); services derives from it in the UI |
+| Method `Instruments`, `MethodDocument`; Instrument `Methods`, data interfaces, `ResultFilesFolder`, `Photo`, `InstallationCertificate` | picklists/grids/files that do not save through the API (probed live where noted in the registry) |
+| AnalysisService `Calculation`; creating a `Calculation` | `setFormula()` duplicate-kwarg bug (Phase 11); `calculation` therefore has no write spec and is read-only — existing calculations still resolve by title |
+| InterpretationTemplate `analysis_templates`, `sample_types` | only accepts legacy `ARTemplate` objects, which have no container on 2.6.0 (endpoint empty, candidate folders 404 — probed) |
+| LabContact `Signature` | image upload |
 
 ## Testing sen8r
 ### Offline tests
