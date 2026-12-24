@@ -257,6 +257,38 @@ test_that("a complete export includes settings, users and dropped fields", {
   expect_identical(wb$LabContacts$departments, "Microbiology")
 })
 
+test_that("import respects a sheet's drop list (complete-export extra fields)", {
+  # A complete export carries LabContacts' departments, but that field belongs
+  # to LabContactDepartments (set after Departments exist). Importing LabContacts
+  # must ignore it, not try to resolve a department that does not exist yet.
+  created <- list(uid = "abababababababababababababababab",
+                  Firstname = "Alice", Surname = "Microbe",
+                  EmailAddress = "alice@example.org", review_state = "active")
+  bodies <- list()
+  local_fake_senaite(
+    get = function(path, query) {
+      if (identical(path, "labcontact")) return(collection_response(list()))
+      if (identical(path, created$uid)) return(created)
+      collection_response(list())
+    },
+    post = function(path, body, encoding) {
+      if (identical(path, "create")) {
+        bodies[[length(bodies) + 1L]] <<- body
+        return(create_response(created$uid))
+      }
+      NULL
+    })
+  wb <- list(LabContacts = data.frame(
+    firstname = "Alice", surname = "Microbe", email_address = "alice@example.org",
+    departments = "Microbiology", default_department = "Microbiology",
+    .row = 2L, stringsAsFactors = FALSE))
+  res <- senaite_import_workbook(wb, sheets = "LabContacts", dry_run = FALSE)
+  expect_identical(res$action, "create")
+  expect_length(bodies, 1L)
+  expect_false("Departments" %in% names(bodies[[1L]]))
+  expect_false("DefaultDepartment" %in% names(bodies[[1L]]))
+})
+
 test_that("an untouched template reads back empty and plans no changes", {
   path <- withr::local_tempfile(fileext = ".xlsx")
   senaite_write_template(path)

@@ -158,7 +158,9 @@ settings_metadata_keys <- function() {
     "previous_item", "relatedItems", "lock", "language", "location", "subject",
     "rights", "creators", "contributors", "effectiveDate", "expirationDate",
     "allowDiscussion", "excludeFromNav", "nextPreviousEnabled",
-    "constrainTypesMode", "immediatelyAddableTypes", "locallyAllowedTypes")
+    "constrainTypesMode", "immediatelyAddableTypes", "locallyAllowedTypes",
+    # The ID server's per-instance object counters: volatile state, not config.
+    "IDServerValues")
 }
 
 # Registry namespace prefixes that are Plone system/generated records, not

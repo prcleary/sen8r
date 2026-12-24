@@ -611,6 +611,11 @@ senaite_import_workbook <- function(wb, sheets = NULL,
       row <- df[i, , drop = FALSE]
       values <- as.list(row[setdiff(names(row), ".row")])
       if (!spec$mode %in% c("user", "settings")) {
+        # Respect the sheet's drop list. A complete export carries fields that
+        # belong to another sheet (e.g. LabContacts' departments/default_department,
+        # which LabContactDepartments sets after Departments exist). Resolving them
+        # here would reference objects not yet created at this point in the order.
+        if (length(spec$drop)) values <- values[setdiff(names(values), spec$drop)]
         values <- attach_children(senaite_entity(spec$entity), values, wb)
       }
       res <- tryCatch({

@@ -66,7 +66,8 @@ test_that("enumerate_settings exports scalars, denies system keys and records li
     rest = function(method, url, body, encoding) {
       if (grepl("/bika_setup$", url)) {
         return(list(SelfVerificationEnabled = TRUE, MemberDiscount = "33.33",
-                    UID = "meta", Workdays = list("Mon")))
+                    UID = "meta", Workdays = list("Mon"),
+                    IDServerValues = "client-client: 6"))
       }
       if (grepl("/setup$", url)) return(list(show_lab_name_in_login = TRUE))
       if (grepl("/@registry\\?", url)) {
@@ -88,6 +89,8 @@ test_that("enumerate_settings exports scalars, denies system keys and records li
   expect_false(any(grepl("plone.bundles", nms)))
   expect_false("bika_setup:UID" %in% nms)
   expect_false("bika_setup:Workdays" %in% nms)
+  # The ID server's per-instance counters are volatile, not configuration.
+  expect_false("bika_setup:IDServerValues" %in% nms)
   # List/dict settings are recorded for _meta / messaging.
   expect_true("bika_setup:Workdays" %in% enum$list_dict)
   expect_true("registry:senaite.patient.identifiers" %in% enum$list_dict)
