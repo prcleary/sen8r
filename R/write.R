@@ -99,6 +99,16 @@ convert_value <- function(field, value) {
       if (is.na(x)) stop("Field '", field$column, "' must be a number.", call. = FALSE)
       x
     },
+    # A zope Decimal field (e.g. an analysis profile's price): SENAITE's
+    # restapi rejects a JSON number ("Object is of wrong type") but accepts a
+    # numeric string, and reads it back as a string. Send the trimmed string.
+    decimal = {
+      v <- trimws(as.character(value))
+      if (is.na(suppressWarnings(as.numeric(v)))) {
+        stop("Field '", field$column, "' must be a number.", call. = FALSE)
+      }
+      v
+    },
     trimws(as.character(value))
   )
 }
@@ -386,6 +396,12 @@ verify_field <- function(field, saved, expect) {
     # value is 0, so the API cannot distinguish "0" from "unset".
     integer = isTRUE(all.equal(as.numeric(got %||% 0), as.numeric(expect))),
     number = !is.null(got) && isTRUE(all.equal(as.numeric(got), as.numeric(expect))),
+    # Decimal fields read back via restapi (flagged `read_via_restapi`); the
+    # jsonapi serializer cannot represent them and returns NULL. Accept NULL
+    # here only as a fallback - the engine merges restapi values for flagged
+    # fields before comparing, so a NULL means the merge was unavailable.
+    decimal = is.null(got) ||
+      isTRUE(all.equal(as.numeric(got), as.numeric(expect))),
     ref = {
       got_uid <- if (is.list(got)) got$uid else got
       identical(as.character(got_uid), as.character(expect))
@@ -438,6 +454,24 @@ verify_field <- function(field, saved, expect) {
     },
     identical(as.character(got %||% ""), as.character(expect))
   )
+}
+
+# Fields flagged `read_via_restapi` are invisible to the jsonapi serializer
+# (an analysis profile's Decimal price fields and its sample-type references
+# read back as NULL there, although restapi stores and returns them). Merge
+# their restapi values into a jsonapi record so diffing and verification see
+# what is stored; without this the fields would look eternally "not saved"
+# (or, worse, eternally already-correct). Returns the record unchanged when
+# the entity has no flagged fields or the record has no URL (a dry-run plan).
+merge_restapi_reads <- function(record, fields, profile) {
+  flagged <- Filter(function(f) isTRUE(f$read_via_restapi), fields)
+  if (!length(flagged)) return(record)
+  url <- record$url
+  if (is.null(url) || !nzchar(url)) return(record)
+  auth <- senaite_credentials(profile)
+  full <- senaite_request("GET", url, auth, encoding = "json")
+  for (f in flagged) record[[f$read]] <- full[[f$read]]
+  record
 }
 
 # Send a create or update using the entity's proven transport. Returns the UID.
@@ -702,6 +736,9 @@ write_entity <- function(entity, values, profile, if_exists = "update",
     if (identical(if_exists, "error")) {
       stop("A '", entity$type, "' already exists for this natural key.", call. = FALSE)
     }
+    # Fields the JSON API cannot read back are merged from restapi first, so
+    # the diff (and any "unchanged" report) compares stored values.
+    existing <- merge_restapi_reads(existing, entity$fields, profile)
     # Update only fields that differ and are updatable.
     diff <- list()
     for (e in entries) {
@@ -717,7 +754,7 @@ write_entity <- function(entity, values, profile, if_exists = "update",
       return(list(action = "update", uid = existing$uid, payload = diff, dry_run = TRUE))
     }
     uid <- send_write(entity, auth, diff, existing, entity_parent_path(entity, auth, values, profile))
-    saved <- senaite_get_record(uid, profile)
+    saved <- merge_restapi_reads(senaite_get_record(uid, profile), entity$fields, profile)
     bad <- names(diff)[!vapply(names(diff), function(k) {
       f <- Filter(function(fl) identical(fl$write, k), entity$fields)[[1L]]
       verify_field(f, saved, expected[[f$read]])
@@ -764,7 +801,7 @@ write_entity <- function(entity, values, profile, if_exists = "update",
       senaite_post_json(paste0("update/", uid), auth, payload[jk], encoding = "json")
     }
   }
-  saved <- senaite_get_record(uid, profile)
+  saved <- merge_restapi_reads(senaite_get_record(uid, profile), entity$fields, profile)
   bad <- names(expected)[!vapply(names(expected), function(k) {
     f <- Filter(function(fl) identical(fl$read, k), entity$fields)[[1L]]
     verify_field(f, saved, expected[[k]])

@@ -144,13 +144,14 @@ field <- function(column, write, read = NULL, kind = "text", required = FALSE,
                   updatable = TRUE, to = NULL, match = NULL, help = "",
                   transient = FALSE, child_sheet = NULL, child_key = NULL,
                   child_fields = NULL, via_form = FALSE, via_json = FALSE,
-                  via_restapi = FALSE, choices = NULL, requires_in = NULL) {
+                  via_restapi = FALSE, choices = NULL, requires_in = NULL,
+                  read_via_restapi = FALSE) {
   list(column = column, write = write, read = read %||% write, kind = kind,
        required = required, updatable = updatable, to = to, match = match,
        help = help, transient = transient, child_sheet = child_sheet,
        child_key = child_key, child_fields = child_fields, via_form = via_form,
        via_json = via_json, via_restapi = via_restapi, choices = choices,
-       requires_in = requires_in)
+       requires_in = requires_in, read_via_restapi = read_via_restapi)
 }
 
 # Write metadata + field specs per entity, keyed by type. `folder` is relative
@@ -357,21 +358,17 @@ senaite_write_specs <- function() {
               help = "Sample matrix title; set via restapi (a DX reference)"),
         field("container_type", "container_type", kind = "ref",
               to = "containertype", match = "title", via_restapi = TRUE,
-              help = "Default container type title; set via restapi (a DX reference)"),
-        field("stickers", "admitted_sticker_templates", kind = "child",
-              child_sheet = "SampleTypeStickers", child_key = "prefix",
-              help = "One row: admitted sticker template ids (';' separated) and the default small/large stickers",
-              child_fields = list(
-                field("admitted", "admitted", kind = "list",
-                      help = "Admitted sticker template ids, separated by ';'"),
-                field("small_default", "small_default", kind = "text"),
-                field("large_default", "large_default", kind = "text")))
+              help = "Default container type title; set via restapi (a DX reference)")
         # retention_period (a DX DurationField, required with a setup
         # default) has no proven write route: the API refused the same
         # timedelta dict for a sample point's sampling_frequency, so set it
         # in the web UI. `process_time` appears in no SENAITE 2.6.0 core
         # schema (the audit saw it on an instance with add-ons), so sen8r
-        # does not model it.
+        # does not model it. admitted_sticker_templates (a one-row datagrid
+        # with a Set subfield) does not save through the API either (probed
+        # live on 2.6.0: jsonapi create/update silently drop it; restapi
+        # PATCH answers 400 "Object is of wrong type" for list, string and
+        # set-object encodings) - set the sticker defaults in the web UI.
       )
     ),
     samplepoint = list(
@@ -750,13 +747,15 @@ senaite_write_specs <- function() {
         field("use_analysis_profile_price", "use_analysis_profile_price",
               kind = "boolean",
               help = "Use the profile price instead of the analyses' prices"),
-        field("analysis_profile_price", "analysis_profile_price", kind = "number",
-              help = "Profile price excluding VAT"),
-        field("analysis_profile_vat", "analysis_profile_vat", kind = "number",
-              help = "VAT % added to the profile price"),
+        field("analysis_profile_price", "analysis_profile_price", kind = "decimal",
+              read_via_restapi = TRUE,
+              help = "Profile price excluding VAT (a Decimal: sent as text, SENAITE rejects JSON numbers)"),
+        field("analysis_profile_vat", "analysis_profile_vat", kind = "decimal",
+              read_via_restapi = TRUE,
+              help = "VAT % added to the profile price (a Decimal: sent as text)"),
         field("sample_types", "sample_types", kind = "refs", to = "sampletype",
-              match = "title",
-              help = "Sample type titles the profile supports, separated by ';' (blank = all)"),
+              match = "title", read_via_restapi = TRUE,
+              help = "Sample type titles the profile supports, separated by ';' (blank = all; read back via restapi - the JSON API omits this field)"),
         field("services", "services", kind = "refgrid", to = "analysisservice",
               match = "keyword", help = "Service keywords, separated by ';'")
       )

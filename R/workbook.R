@@ -665,12 +665,15 @@ senaite_import_workbook <- function(wb, sheets = NULL,
 uid_to_readable <- function(uid, to, match, profile) {
   target <- senaite_entity(to)
   match_field <- field_by_column(target, match)
+  # A spec-less target (e.g. `calculation`, read-only) matches on the column
+  # itself, as in resolve_ref().
+  read_key <- if (is.null(match_field)) match else match_field$read
   records <- cached_records(to, profile)
   hit <- Filter(function(r) identical(r$uid, uid), records)
   # Not found (e.g. an object outside the cached collection): keep the UID so
   # the value is not silently lost.
   if (!length(hit)) return(as.character(uid))
-  as.character(hit[[1L]][[match_field$read]] %||% NA_character_)
+  as.character(hit[[1L]][[read_key]] %||% NA_character_)
 }
 
 # The UIDs from a saved reference value (a list of dicts, a dict, or a list
@@ -720,7 +723,9 @@ records_to_sheet <- function(records, spec, profile, complete = FALSE) {
                     stringsAsFactors = FALSE)
   names(out) <- cols
   for (i in seq_along(records)) {
-    r <- records[[i]]
+    # Fields the JSON API cannot read back (flagged `read_via_restapi`) are
+    # merged from restapi so the export keeps them.
+    r <- merge_restapi_reads(records[[i]], fields, profile)
     for (f in fields) {
       if (identical(f$kind, "child")) next
       if (identical(f$kind, "address")) {

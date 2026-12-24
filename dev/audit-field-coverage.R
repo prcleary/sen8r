@@ -10,6 +10,11 @@
 # `calculation` is not audited: it has no write spec because a calculation
 # cannot be created through the API at all (see R/registry.R).
 #
+# Read-only in intent, but fetching an `/edit` form makes Plone lock the
+# object (lockingbehavior), and a locked object then refuses API writes with
+# HTTP 403 "Resource is locked". Unlock with `DELETE <object-url>/@lock`
+# (basic auth) if a later write is refused; locks also expire on their own.
+#
 # Read-only: it never writes to the instance. Run from the package root:
 #   KEYRING_PASSPHRASE=... Rscript dev/audit-field-coverage.R --profile default
 #

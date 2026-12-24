@@ -5,7 +5,7 @@
 # engine's own read-back verification checks every new field. Live read-back
 # on a real 2.6.0 instance is still to be run (see PLAN.md, Phase 19).
 
-fake_registry_server <- function(seed = list()) {
+fake_registry_server <- function(seed = list(), jsonapi_drop = list()) {
   state <- new.env(parent = emptyenv())
   state$.next <- 100L
   for (nm in names(seed)) state[[nm]] <- seed[[nm]]
@@ -70,12 +70,18 @@ fake_registry_server <- function(seed = list()) {
     rec
   }
 
+  # The jsonapi serializer omits some fields entirely (a profile's Decimal
+  # prices, its sample-type references); `jsonapi_drop` models that per type.
+  drop_fields <- function(type, rec) {
+    for (nm in jsonapi_drop[[type]] %||% character()) rec[[nm]] <- NULL
+    rec
+  }
   get <- function(path, query) {
     if (path %in% senaite_registry()$type) {
-      return(collection_response(collection(path)))
+      return(collection_response(lapply(collection(path), function(r) drop_fields(path, r))))
     }
     hit <- locate(path)
-    if (!is.null(hit)) return(hit$rec)
+    if (!is.null(hit)) return(drop_fields(hit$type, hit$rec))
     stop("Unexpected GET: ", path, call. = FALSE)
   }
   post <- function(path, body, encoding) {
@@ -96,6 +102,15 @@ fake_registry_server <- function(seed = list()) {
     stop("Unexpected POST: ", path, call. = FALSE)
   }
   rest <- function(method, url, body, encoding) {
+    if (identical(method, "GET")) {
+      for (type in ls(state, all.names = TRUE)) {
+        if (type == ".next") next
+        for (rec in collection(type)) {
+          if (identical(rec$url, url)) return(rec)
+        }
+      }
+      stop("GET target not found: ", url, call. = FALSE)
+    }
     if (identical(method, "POST")) {
       type <- senaite_registry_entry(body[["@type"]])$type
       rec <- merge_body(list(), body, encoding)
@@ -123,8 +138,8 @@ fake_registry_server <- function(seed = list()) {
   list(get = get, post = post, rest = rest, state = state)
 }
 
-local_fake_registry <- function(seed = list(), .env = parent.frame()) {
-  srv <- fake_registry_server(seed)
+local_fake_registry <- function(seed = list(), jsonapi_drop = list(), .env = parent.frame()) {
+  srv <- fake_registry_server(seed, jsonapi_drop = jsonapi_drop)
   local_fake_senaite(get = srv$get, post = srv$post, rest = srv$rest, .env = .env)
   local_mocked_bindings(
     senaite_addons = function(profile = "default", refresh = FALSE) {
@@ -188,7 +203,13 @@ test_that("a sample template's point, type and flags save through restapi", {
 })
 
 test_that("an analysis profile's price fields and sample types save", {
-  srv <- local_fake_registry(seed = list(
+  # These fields are invisible to the jsonapi serializer (verified live):
+  # sen8r must diff and verify them through restapi instead.
+  srv <- local_fake_registry(
+    jsonapi_drop = list(analysisprofile = c("analysis_profile_price",
+                                            "analysis_profile_vat",
+                                            "sample_types")),
+    seed = list(
     analysisservice = list(seed_rec("dddddddddddddddddddddddddddddddd", title = "Colony count", Keyword = "colony_count")),
     sampletype = list(seed_rec("cccccccccccccccccccccccccccccccc", title = "Stool", prefix = "STL"))))
   r <- senaite_create("analysisprofile", list(
@@ -200,7 +221,8 @@ test_that("an analysis profile's price fields and sample types save", {
   saved <- srv$state$analysisprofile[[1L]]
   expect_identical(saved$commercial_id, "PROF-1")
   expect_true(saved$use_analysis_profile_price)
-  expect_identical(saved$analysis_profile_price, 25)
+  # Decimal fields are sent as numeric text (SENAITE rejects JSON numbers).
+  expect_identical(saved$analysis_profile_price, "25")
   expect_true("cccccccccccccccccccccccccccccccc" %in% unlist(saved$sample_types))
   expect_identical(senaite_create("analysisprofile", list(
     title = "Profile", profile_key = "PROF", commercial_id = "PROF-1",
@@ -277,22 +299,20 @@ test_that("a symptom's gender and severity flag save, and bad genders are refuse
     "must be one of")
 })
 
-test_that("a sample type's container type and sticker defaults save", {
+test_that("a sample type's container type saves via restapi", {
   srv <- local_fake_registry(seed = list(
     samplematrix = list(seed_rec("55555555555555555555555555555555", title = "Stool")),
     containertype = list(seed_rec("66666666666666666666666666666666", title = "Urine cup"))))
   r <- senaite_create("sampletype", list(
     title = "Stool", prefix = "STL", min_volume = "5 ml",
-    sample_matrix = "Stool", container_type = "Urine cup",
-    stickers = list(list(admitted = "small_1;small_2",
-                         small_default = "small_1", large_default = "small_2"))),
+    sample_matrix = "Stool", container_type = "Urine cup"),
     dry_run = FALSE)
   expect_identical(r$action, "create")
   saved <- srv$state$sampletype[[1L]]
   expect_identical(saved$container_type, "66666666666666666666666666666666")
-  expect_identical(unlist(saved$admitted_sticker_templates[[1L]]$admitted),
-                   c("small_1", "small_2"))
-  expect_identical(saved$admitted_sticker_templates[[1L]]$small_default, "small_1")
+  # The sticker-template datagrid is not modelled: it does not save through
+  # the API (live-probed; see the registry comment on `sampletype`).
+  expect_false("stickers" %in% senaite_fields("sampletype")$column)
 })
 
 test_that("descriptions save on containers, specs and AST panels", {
@@ -312,6 +332,15 @@ test_that("descriptions save on containers, specs and AST panels", {
     title = "Panel", method = "diffusion_disk", description = "Panel desc"),
     dry_run = FALSE)$action, "create")
   expect_identical(srv$state$astpanel[[1L]]$description, "Panel desc")
+})
+
+test_that("a calculation UID resolves back to its title on export", {
+  srv <- local_fake_registry(seed = list(
+    calculation = list(seed_rec("77777777777777777777777777777777", title = "Calc A"))))
+  calc <- senaite_entity("method")$fields[
+    vapply(senaite_entity("method")$fields, function(f) f$column == "calculations", logical(1))][[1L]]
+  expect_identical(cell_text(calc, list("77777777777777777777777777777777"), "live146"),
+                   "Calc A")
 })
 
 test_that("calculation is not writable but stays resolvable by title", {
