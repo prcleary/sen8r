@@ -2,6 +2,28 @@
 
 ## New features
 
+* Phase 20 comprehensive export: `senaite_export_setup(complete = TRUE)` now
+  exports every scalar site setting across `bika_setup`, `setup` and the Plone
+  registry (curated friendly name where one exists, qualified `target:key`
+  otherwise), not just the curated nine. A robust registry lister pages
+  `GET @registry` and bisects around records whose value is not JSON-serializable
+  (the volatile `plone.bundles/*.last_compilation` datetimes), so every other key
+  is still returned. Per-instance/volatile keys, object metadata and Plone
+  system/generated namespaces are excluded; list/dict settings are skipped and
+  recorded in `_meta` as web-UI steps; deactivated objects are not exported.
+  Verified live: the export passes the offline check, its 177 settings re-import
+  all `unchanged`, and a re-export matches it exactly.
+* Every manual step is now messaged to the R user, not just documented (a
+  cross-cutting rule): `manual_step_notes()` covers every documented manual field
+  per type, and the individual write, workbook import and complete export paths
+  all announce them. A complete export also lists the list/dict settings it could
+  not carry and the deployment steps (report templates, dynamic specs, add-ons).
+* Setting round-trip fixes: a numeric-looking text setting (a discount, VAT, a
+  notation flag stored as a string) stays text instead of being coerced to a
+  number and planning a spurious update; a text setting differing only in
+  leading/trailing whitespace (the workbook trims cells) compares as `unchanged`.
+* The offline check accepts every registry field of a sheet, including ones the
+  sheet normally drops, so a complete export (which carries them) passes cleanly.
 * Phase 19 field coverage is complete and live-verified on SENAITE 2.6.0: the
   laboratory gains its accreditation block and bank/billing fields; sample
   templates gain their sample point/type, composite and sampling-required

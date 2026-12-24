@@ -427,6 +427,46 @@ What stays manual, with the evidence in the registry comments:
 | InterpretationTemplate `analysis_templates`, `sample_types` | only accepts legacy `ARTemplate` objects, which have no container on 2.6.0 (endpoint empty, candidate folders 404 — probed) |
 | LabContact `Signature` | image upload |
 
+## Comprehensive export (Phase 20)
+
+`GET @registry` pages 25 records at a time over ~1900 records. A page returns
+HTTP 500 if any record on it holds a value that is not JSON-serializable — on
+2.6.0 these are the `plone.bundles/*.last_compilation` datetimes (14 keys). The
+lister (`plone_registry_records()`) pages, and on a failed page bisects down to
+single keys, skipping the bad ones and returning every other record (1890 of
+1904, in a few seconds). Reading one key at a time (`b_size=1`) isolates a bad
+key because the failure is per-record, not per-page-size.
+
+Of the readable records, 756 are non-null scalars, but ~640 are Plone
+system/generated noise (`plone.app.querystring` 249, `plone.resources` 238,
+`plone.bundles` 123, plus discussion/theming/Products). The portable
+configuration is the 29 `senaite.*` scalars and ~70 `plone.*` site settings.
+`bika_setup` carries ~48 scalar settings and `setup` ~11, each alongside object
+metadata (UID/id/created/modified/…) that is not a setting.
+
+`export_settings_sheet()` enumerates every scalar setting across the three
+targets, using the curated friendly name where one exists and `target:key`
+otherwise, minus a denylist (object metadata + the system namespaces above).
+List/dict settings are skipped and recorded in `_meta` (and messaged) as web-UI
+steps. The export also drops deactivated objects (an inactive duplicate would
+collide with the active natural key on re-import).
+
+Two setting behaviours the round-trip exposed and the engine now handles:
+
+- **A text field stays text.** `infer_setting_kind()` previously coerced a
+  numeric-looking value to a number even when the stored value was a string
+  (e.g. `MemberDiscount = "33.33"`, `VAT = "19.00"`, a notation flag `"1"`), so
+  the write never compared equal and planned a spurious update. A character
+  current value now infers `text`.
+- **Trimmed text compares equal.** The workbook reads every cell as trimmed
+  text, so a multi-line setting (e.g. `plone.robots_txt`) differing only in a
+  trailing newline is treated as `unchanged` rather than rewritten.
+
+Verified live on 2.6.0: a complete export passes the offline check (0 issues),
+its 177 settings re-import all `unchanged`, and a re-export matches it exactly
+(0 differences); the full metadata + settings re-import is likewise idempotent.
+A true blank-target migration run needs a second instance.
+
 ## Testing sen8r
 ### Offline tests
 

@@ -38,7 +38,7 @@ Version 0.1.0.9000, tested with SENAITE 2.6.0. Phases 0–17 are complete.
 | 17. Acceptance | Complete | Clean-instance import, idempotent re-run, export compare and round trip pass. |
 | 18. Safety guards and messages | Complete | List settings refused; manual-step notices; ignored-field warnings. |
 | 19. Complete metadata coverage | Complete | Every Web-UI metadata field writable or documented manual with evidence. Live-verified on 2.6.0: audit re-run (321 fields, 37 manual, all explained), example import → re-run all `unchanged` → export compare passes. New engine: `decimal` kind and `read_via_restapi` read-back. |
-| 20. Comprehensive export | Planned | Export an instance into a workbook that populates a blank one. |
+| 20. Comprehensive export | In progress | Code complete + live single-instance round-trip verified (177 settings re-import unchanged, re-export matches). Robust registry lister, denylist, list/dict to _meta, manual steps messaged on write/import/export. Blank-target migration run awaits a second instance. |
 | 21. Rich training workbook | Planned | Rationalised real export + GLASS/CLSI/LOINC, built into the tests. |
 | 22. Documentation completion | Planned | Every guide reviewed; worked data.table examples replace code artefacts. |
 
@@ -48,6 +48,16 @@ The four steps are sequential in intent (each depends on the one before), but
 19 and 20 can run partly in parallel. Each phase keeps the package's rule: a
 manual remainder is acceptable only with live evidence, and every write is
 read back.
+
+**Cross-cutting rule (all phases): every manual step is messaged, not just
+documented.** Whatever route the user takes — an individual `senaite_create()` /
+`senaite_update()` / convenience creator, a workbook import, or an export for
+migration — the manual steps that remain for what they just did must be spelled
+out in a message to the R user at that moment, as well as living in the guides.
+The single source of truth is `manual_step_notes()` in `R/utils.R`; the write,
+import and export paths all read from it so the messages and the documentation
+cannot drift. A manual step that is only in a vignette, with no runtime message,
+is a gap.
 
 ### Phase 18 – Safety guards and manual-step messages. Complete.
 
@@ -179,27 +189,53 @@ writable, with evidence.
    API writes with HTTP 403 "Resource is locked"; unlock with
    `DELETE <object-url>/@lock` (locks also expire on their own).
 
-### Phase 20 – Comprehensive export for a blank instance (step ii)
+### Phase 20 – Comprehensive export for a blank instance (step ii). In progress.
 
 **Goal:** one call exports everything accessible from an existing instance in
 a workbook that can populate a blank instance.
 
+**Live inventory (2.6.0, December 2026).** `GET @registry` pages 25 at a time
+over 1904 records; a page 500s if it contains a record whose value is not JSON
+serializable (the `plone.bundles/*.last_compilation` datetimes, 14 such keys).
+Read one key at a time (`b_size=1`) to isolate and skip a bad key. Of the 1890
+readable records: 756 non-null scalars, 262 lists, 6 dicts, 866 null (unset).
+Most scalars are Plone system/resource-registry noise; the meaningful config is
+the 29 `senaite.*` scalars plus a handful of `plone.*` site settings.
+`bika_setup` has ~63 scalar settings and `setup` ~20 (each also carries object
+metadata — UID/created/modified/id — that is not a setting).
+
 1. **Inventory the sources.** Registry types and child tables (already
    exported), curated Settings (already), `bika_setup`/`setup` scalars, and
-   registry scalars (about 300 of ~1900 keys are likely meaningful; the rest
-   are volatile or system keys).
+   registry scalars. ✅ Done live (above).
 2. **Extend `senaite_export_setup(complete = TRUE)`** (keep the current
    default): export every scalar setting with its qualified name, plus a
    documented denylist of per-instance/volatile keys (IDs, timestamps,
-   installation keys) in `_meta`. Decide and document what a *list*-valued
-   setting does on export (it cannot be re-imported; record it in `_meta` or
-   skip it).
-3. **Robust registry listing.** `GET @registry` fails at a page boundary on
-   2.6.0; the lister must page, skip/bisect the failing key and still yield
-   every other key.
+   installation keys) and Plone system/generated namespaces in `_meta`. A
+   *list/dict*-valued setting cannot be re-imported: skip it from the sheet and
+   record it in `_meta` (and message it), never write it as text. ✅ Done
+   (`enumerate_settings()`); the export also drops deactivated objects so an
+   inactive duplicate cannot collide with the active natural key.
+3. **Robust registry listing.** `GET @registry` fails on a page containing a
+   non-serializable value; the lister pages, and on a failed page bisects down
+   to single keys, skipping the bad ones and still yielding every other key.
+   ✅ Done (`plone_registry_records()`): 1890 of 1904 records in ~4s, 14 skipped.
 4. **Round-trip acceptance:** export A → check → import into a snapshot-blank B
    → export B → compare A with B after normalisation (ignore `_meta`, UIDs,
-   server-assigned ids). Add a migration section to the setup guide.
+   server-assigned ids). Add a migration section to the setup guide. With only
+   one instance available, the feasible check is export → re-import (all
+   `unchanged`) → re-export → compare; a true blank-target run needs a second
+   instance. ✅ Single-instance round-trip passed live: the complete export passes
+   the offline check (0 issues), its 177 settings re-import all `unchanged`, a
+   re-export matches it exactly (0 differences), and the full metadata + settings
+   re-import (326 rows) is likewise idempotent. Migration section added to the
+   setup guide. **Outstanding: the blank-target migration run (needs a second
+   instance).** Two round-trip bugs found and fixed: a numeric-looking text
+   setting is no longer coerced to a number, and trimmed text compares equal.
+5. **Manual-step messages (cross-cutting rule).** Expand `manual_step_notes()`
+   to every documented manual field per type, and message them on individual
+   writes, on import (once per type written) and on a complete export (what will
+   not transfer and must be set by hand on the target). List/dict settings are
+   messaged as web-UI steps on export. ✅ Done.
 
 ### Phase 21 – Rich training workbook (step iii)
 

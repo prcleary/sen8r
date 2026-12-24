@@ -235,8 +235,44 @@ The export writes the instance's setup back to the workbook format so you can
 compare or back it up. `senaite_compare_workbooks()` checks every non-blank input
 cell against the export (case-insensitively, numerically, and `;` lists as sets)
 and reports any difference with both values. `complete = TRUE` exports everything
-available for moving to a new instance (all fields, current Settings, lab user
+available for moving to a new instance (all fields, every scalar setting, lab user
 accounts).
+
+## 9. Migrating an existing instance to a blank one
+
+A complete export is a migration package: it carries the metadata, every scalar
+site setting and the user accounts, in the same workbook format the import reads.
+
+```{r}
+# On the source instance: export everything.
+senaite_export_setup("migration.xlsx", profile = "source", complete = TRUE)
+senaite_check_workbook("migration.xlsx")          # zero rows = ready
+
+# On the blank target: dry-run first, then import.
+senaite_import_workbook("migration.xlsx", profile = "target", dry_run = TRUE)
+senaite_import_workbook("migration.xlsx", profile = "target", dry_run = FALSE)
+```
+
+What the complete export does with settings:
+
+- Every **scalar** setting across `bika_setup`, `setup` and the Plone registry is
+  exported under its qualified `target:key` name (or its curated friendly name).
+  Re-importing into the source reports each one `unchanged`.
+- **List/dict** settings (e.g. `Workdays`, `IDFormatting`, the e-mail bodies) cannot
+  be held in one text cell, so they are **not** exported; they are listed in the
+  `_meta` sheet and announced as web-UI steps. Set them on the target by hand.
+- **Volatile / per-instance** keys (UIDs, timestamps, ids) and Plone
+  system/generated namespaces (resource registry, bundles, querystring definitions)
+  are excluded: they are not portable configuration.
+- **Deactivated objects** are not exported (they are not part of the working
+  configuration, and an inactive duplicate would collide with the active key).
+
+The export **messages the manual steps** that remain for every type it exported,
+so nothing is a surprise: the laboratory supervisor, sample-point/sample-type
+web-UI fields, supplier bank details, image/file fields, calculations, and the
+report-template / dynamic-spec / add-on deployment steps. The same notes appear on
+individual writes and on import. After importing, walk the announced checklist on
+the target, then verify with a fresh export and `senaite_compare_workbooks()`.
 
 See also `vignette("workbook-import", package = "sen8r")` for the implementer's
 view, `vignette("microbiology-ast", package = "sen8r")` for the same setup with
