@@ -56,12 +56,12 @@ MRN). Store the returned UID/\code{getId} if you need to refer to this sample.
 senaite_create_patient("MRN-001", firstname = "Ada", surname = "Lovelace",
                        profile = "sandbox")
 s <- senaite_create_sample(
-  client = "EXH", sample_type = "Blood",
-  services = c("colony_count", "gram_stain"),
+  client = "EXH", sample_type = "Whole blood",
+  services = c("haemoglobin", "total_white_cell_count"),
   patient = "MRN-001", priority = 1L, profile = "sandbox"
 )
 senaite_do_transition(s, "receive", profile = "sandbox")
-senaite_set_results(s, list(colony_count = "42", gram_stain = "positive"),
+senaite_set_results(s, list(haemoglobin = "13.5", total_white_cell_count = "6.2"),
                     submit = TRUE, profile = "sandbox")
 }
 }

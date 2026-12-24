@@ -73,7 +73,13 @@ clearly-marked checklist, not a barrier to the spreadsheet approach.
   sample type); `SpecRanges` is keyed by that title too.
 - **Breakpoints** `microorganism` takes a microorganism **category** title,
   while an AST panel's `microorganisms` takes individual species titles.
-  Breakpoint rows refer to antibiotics by abbreviation.
+  Breakpoint rows refer to antibiotics by abbreviation. The breakpoints
+  datagrid requires **every subfield**: a row with blank disk fields (or empty
+  MIC thresholds) makes the whole grid fail to save. MIC-only agents carry `0`
+  ("not applicable") in the disk fields.
+- **The laboratory address `country` part** returns HTTP 500 via restapi
+  `PATCH` in every format tried (2.6.0); the other address parts save. sen8r
+  omits it from the write and messages it as a web-UI step.
 - **ASTPanel** choice lists (`antibiotics`, `microorganisms`) need a form `:list`
   follow-up; in sen8r calls and workbook cells both are `;`-separated readable
   values (abbreviations/titles), resolved by the engine.

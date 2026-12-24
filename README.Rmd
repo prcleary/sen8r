@@ -140,16 +140,15 @@ payload before anything is sent.
 
 ```{r}
 senaite_create("analysisservice", list(
-  title       = "C-reactive protein",
-  keyword     = "crp",                 # natural key; not updatable later
-  category    = "Chemistry",           # resolved by title
-  department  = "Chemistry",           # resolved by title
-  method      = "Default",             # default method (always set one)
+  title       = "Cystatin C",
+  keyword     = "cystatin_c",          # natural key; not updatable later
+  category    = "Renal Function Tests", # resolved by title
+  department  = "Chemical Pathology",   # resolved by title
+  method      = "Default method",       # default method (always set one)
   result_type = "numeric",
   unit        = "mg/L",
   price       = 8.50,
-  precision   = 1L,
-  default_result = "<0.5",
+  precision   = 2L,
   max_time_allowed = list(days = 1, hours = 0, minutes = 0)
 ), profile = "lab", dry_run = FALSE)
 ```
@@ -180,6 +179,10 @@ issues <- senaite_check_workbook("lab-setup.xlsx")   # offline; fix every row
 plan   <- senaite_import_workbook("lab-setup.xlsx", dry_run = TRUE)
 senaite_import_workbook("lab-setup.xlsx", dry_run = FALSE, profile = "lab")
 ```
+
+A full teaching-hospital example ships with the package — 180 services, GLASS
+organisms with CLSI breakpoints and AST panels, LOINC-mapped where possible:
+`senaite_write_example_workbook("example.xlsx")` writes an editable copy.
 
 The import applies the `Settings` sheet first, then creates or updates objects
 in dependency order, attaching child rows by their parent's natural key. Under
@@ -221,13 +224,14 @@ senaite_create_patient("MRN-001", firstname = "Ada", surname = "Lovelace",
                        profile = "sandbox")
 
 sample <- senaite_create_sample(
-  client = "EXH", sample_type = "Blood",
-  services = c("colony_count", "gram_stain"),
+  client = "EXH", sample_type = "Whole blood",
+  services = c("haemoglobin", "total_white_cell_count"),
   patient = "MRN-001", profile = "sandbox"
 )
 
 senaite_do_transition(sample, "receive", profile = "sandbox")
-senaite_set_results(sample$uid, list(colony_count = "42", gram_stain = "positive"),
+senaite_set_results(sample$uid,
+                    list(haemoglobin = "13.5", total_white_cell_count = "6.2"),
                     submit = TRUE, profile = "sandbox")
 
 # Patients, samples and results in bulk (deterministic for a seed)

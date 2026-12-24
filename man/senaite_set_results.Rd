@@ -46,7 +46,7 @@ re-run this step unchanged afterwards.
 # One result per keyword; a multi-valued result is a character vector.
 senaite_set_results(
   sample_uid,
-  list(colony_count = "42",
+  list(haemoglobin = "13.5",
        senaite_ast_identification = c("Escherichia coli", "Klebsiella pneumoniae")),
   submit = TRUE, profile = "sandbox"
 )

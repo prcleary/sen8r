@@ -14,7 +14,7 @@ The development loop, live tests and generated files are in
 
 ## Status
 
-Version 0.1.0.9000, tested with SENAITE 2.6.0. Phases 0–17 are complete.
+Version 0.1.0.9000, tested with SENAITE 2.6.0. Phases 0–22 are complete.
 
 | Phase | Status | Notes |
 |---|---|---|
@@ -40,7 +40,7 @@ Version 0.1.0.9000, tested with SENAITE 2.6.0. Phases 0–17 are complete.
 | 19. Complete metadata coverage | Complete | Every Web-UI metadata field writable or documented manual with evidence. Live-verified on 2.6.0: audit re-run (321 fields, 37 manual, all explained), example import → re-run all `unchanged` → export compare passes. New engine: `decimal` kind and `read_via_restapi` read-back. |
 | 20. Comprehensive export | Complete | Every scalar setting exported (qualified name); robust registry lister; denylist; list/dict to _meta; manual steps messaged on write/import/export. Blank-target migration verified live: source → blank import → re-run all unchanged → target export → compare 0 differences. |
 | 21. Rich training workbook | Complete | Shipped example enriched from the AIMS-AJK legacy export: full active lab, GLASS-8 + CLSI breakpoints + AST panels, WHONET codes, LOINC mapping file + embedded codes. Live-verified: import → re-run all 744 rows unchanged → export compare 0 differences. |
-| 22. Documentation completion | Planned | Every guide reviewed; worked data.table examples replace code artefacts. |
+| 22. Documentation completion | Complete | Every guide/help page reviewed; generator code hidden; worked data.table bulk examples added; examples aligned with the shipped lab; article records Phase 21. Check clean. |
 
 ## Next roadmap (Phases 18–22)
 
@@ -298,24 +298,32 @@ Trash — the intact copy is `/tmp/opencode/metadata-uploaded.xlsx`).
    oxacillin disk screen for S. pneumoniae is documented in the table
    description rather than as a row with empty MICs.
 
-### Phase 22 – Documentation completion (step iv)
+### Phase 22 – Documentation completion (step iv). Complete.
 
-1. **Sweep for artefacts.** Remove internal calls and generator code
-   (`vapply` loops, `sen8r:::` helpers, registry internals) from user-facing
-   vignette chunks and help examples.
-2. **Worked data.table examples.** Replace them with the pattern a user needs:
-   ```r
-   rows <- data.table::fread("services.csv")
-   for (i in seq_len(nrow(rows))) {
-     senaite_create("analysisservice", as.list(rows[i]))
-   }
-   ```
-   with error handling, a dry run first, and a note on idempotence; the same
-   for the workbook sheets.
-3. **Review every guide** against behaviour (README, eight guides, articles),
-   and every help page for a realistic example and current details.
-4. **Acceptance:** no internal-only call in user-facing documentation, all
-   guides build, a reader review passes, and `R CMD check` is clean.
+1. **Sweep for artefacts.** ✅ The setup guide's two registry-reference chunks
+   were rendering their generator code (`vapply` loops) to the reader — now
+   `echo = FALSE`. The type guide's internals live only in hidden knit-time
+   generator chunks (the documented mechanism); no `sen8r:::` call appears in
+   any rendered guide or help example (verified on the built HTML).
+2. **Worked data.table examples.** ✅ The day-to-day guide gained "Add many
+   services from a CSV": `fread()` → per-row dry-run plan → apply with
+   `tryCatch()` collecting failures, and the idempotence note. The workbook
+   guide gained "Fill a sheet from a CSV" (replace a sheet, add `.row`, check,
+   dry-run, import). Both cross-reference each other.
+3. **Review every guide.** ✅ README, all eight guides and the API-notes
+   article reviewed against behaviour. Examples now use the shipped example
+   laboratory's real entities (Cystatin C in Renal Function Tests / Chemical
+   Pathology; `micro` department; renal profile; urine-microscopy template;
+   Whole blood + haematology test-data workflow), so they run as-is against an
+   instance imported from the example. The API-notes vignette gained the
+   breakpoints-datagrid and laboratory-country quirks; the workbook guide's
+   matching caveats cover reference resolution's active preference; the
+   article's stale `senaite_setup()`/"live tests only read" details are
+   corrected and its generated-code inventory includes the example generator.
+4. **Acceptance.** ✅ No internal-only call in user-facing documentation; all
+   guides re-build under `R CMD check` (Status OK); suite 1431 expectations,
+   0 failures. A final reader pass by the maintainer is the remaining
+   human step.
 
 **Inputs received (24 December).** The instance to export for the training
 workbook: the AIMS-AJK legacy upload (Phase 21); the blank acceptance instance:

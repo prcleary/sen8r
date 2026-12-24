@@ -87,8 +87,11 @@ transaction and **not** a mirror of the workbook:
   wins, and if only an inactive copy exists a new active object is created
   (use `senaite_activate()` to reuse the inactive one deliberately). Two
   *active* objects with the same key are an `error` on every run until you
-  resolve them. Rows whose add-on is missing report `blocked` on every run
-  until the add-on is installed.
+  resolve them. References resolved by a readable value (a sample-type title,
+  a category title) follow the same rule: an inactive title duplicate does
+  not make the reference ambiguous, but two active ones do. Rows whose
+  add-on is missing report `blocked` on every run until the add-on is
+  installed.
 
 Two modes change the repeat behaviour. `if_exists = "skip"` leaves existing
 objects untouched (action `skip`) and only creates what is missing — safe to
@@ -171,6 +174,34 @@ unit); it is a partial training subset, so verify codes against the current
 LOINC release before clinical use. The example data itself ships as one CSV
 per sheet under `inst/extdata/example-lab/`; `data-raw/build-example-lab.R`
 regenerates those CSVs from a legacy export.
+
+## Fill a sheet from a CSV
+
+A sheet is a data frame, so a CSV export from your own system can fill it
+directly. The columns are the sheet's columns (`senaite_fields()` / the
+template header), references as readable values:
+
+```{r}
+library(data.table)
+wb <- senaite_read_workbook("setup.xlsx")      # the template, or your workbook
+wb$AnalysisServices <- fread("services.csv")
+# .row is the Excel row number used in reports; read_workbook() adds it, and a
+# sheet you replace from a CSV needs it too.
+wb$AnalysisServices$.row <- seq_len(nrow(wb$AnalysisServices)) + 1L
+
+issues <- senaite_check_workbook(wb)           # fix everything offline first
+stopifnot(nrow(issues) == 0L)
+
+senaite_import_workbook(wb, dry_run = TRUE, profile = "lab")   # the plan
+senaite_import_workbook(wb, dry_run = FALSE, profile = "lab")  # apply
+```
+
+The import is the same upsert as every other route: a re-run reports
+`unchanged`, and a blank cell never clears a stored value. Child tables
+(`ResultOptions`, `SpecRanges`, ...) are filled the same way, keyed by the
+parent's natural key. For one-off rows rather than a whole sheet, the
+`fread()` + `senaite_create()` loop in `vignette("day-to-day", package =
+"sen8r")` is the lighter tool.
 
 ## Settings beyond the curated list
 

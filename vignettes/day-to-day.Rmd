@@ -67,21 +67,21 @@ These are generated from the registry, so they always match the code. The
 ## Add a new analysis service
 
 A realistic addition: a new numeric test with a unit, priced, in a category and
-department, with a default result.
+department, with a default result. The references below exist in the shipped
+example laboratory, so the call runs as-is against an instance imported from it.
 
 ```{r}
 senaite_create("analysisservice", list(
-  title       = "C-reactive protein",
-  keyword     = "crp",                 # natural key; not updatable later
-  category    = "Chemistry",           # resolved by title
-  department  = "Chemistry",           # resolved by title
-  method      = "Default",             # default method title — always set one
+  title       = "Cystatin C",
+  keyword     = "cystatin_c",          # natural key; not updatable later
+  category    = "Renal Function Tests", # resolved by title
+  department  = "Chemical Pathology",   # resolved by title
+  method      = "Default method",       # default method title — always set one
   result_type = "numeric",
   unit        = "mg/L",
-  description = "C-reactive protein by immunoturbidimetry.",
+  description = "Cystatin C by immunonephelometry.",
   price       = 8.50,
-  precision   = 1L,
-  default_result = "<0.5",
+  precision   = 2L,
   max_time_allowed = list(days = 1, hours = 0, minutes = 0)  # turn-around limit
 ), profile = "lab", dry_run = FALSE)
 ```
@@ -152,6 +152,43 @@ senaite_create("analysisservice", list(
 `result_options` rows are the `ResultOptions` child sheet, attached to the
 service by its keyword.
 
+## Add many services from a CSV
+
+The same call scales to a whole batch. Keep one row per service in a CSV whose
+columns are the registry's `column` names (`senaite_fields("analysisservice")`),
+with references as readable values. Plan first, then apply, collecting failures
+instead of stopping on the first bad row:
+
+```{r}
+library(data.table)
+rows <- fread("new-services.csv")
+
+# 1. Plan: the default dry run reports create / update / unchanged per row.
+for (i in seq_len(nrow(rows))) {
+  plan <- senaite_create("analysisservice", as.list(rows[i]), profile = "lab")
+  cat(rows$keyword[i], "->", plan$action, "\n")
+}
+
+# 2. Apply. A bad row is reported and the loop continues.
+for (i in seq_len(nrow(rows))) {
+  tryCatch(
+    senaite_create("analysisservice", as.list(rows[i]),
+                   profile = "lab", dry_run = FALSE),
+    error = function(e) {
+      message("row ", i, " (", rows$keyword[i], "): ", conditionMessage(e))
+    }
+  )
+}
+```
+
+The loop is idempotent: `senaite_create()` is an upsert by natural key, so a
+re-run reports `unchanged` for every row already applied and creates no
+duplicates. A blank cell leaves the stored value unchanged. The same pattern
+works for every writable type; for a whole instance, prefer the workbook —
+it orders the sheets, checks everything offline and gives you a run log
+(`vignette("workbook-import", package = "sen8r")` shows the CSV-to-sheet
+equivalent).
+
 ## Change an existing object
 
 Match by the natural key and supply only the fields to change. A blank value
@@ -163,8 +200,8 @@ senaite_update("analysisservice", list(keyword = "crp", price = 9.00),
                profile = "lab", dry_run = FALSE)
 
 # Reassign a department's manager (matched by department_id).
-senaite_update("department", list(department_id = "MICRO",
-                                  manager = "bob@example.org"),
+senaite_update("department", list(department_id = "micro",
+                                  manager = "alice.microbe@example.org"),
                profile = "lab", dry_run = FALSE)
 ```
 
@@ -179,15 +216,16 @@ These are the high-volume links, and they are fully automatable:
 
 ```{r}
 senaite_create("analysisprofile", list(
-  title = "Microbiology profile", profile_key = "MICRO",
-  services = "blood_culture;gram_stain;senaite_ast_identification"
+  title = "Renal Function Tests", profile_key = "renal",
+  services = "serum_creatinine;serum_urea;urate"
 ), profile = "lab", dry_run = FALSE)
 
 senaite_create("sampletemplate", list(
-  title = "Stool culture", auto_partition = FALSE,
-  services = list(list(service = "blood_culture", part_id = "1", hidden = FALSE)),
-  partitions = list(list(part_id = "1", sampletype = "Stool",
-                         container = "Universal 50 mL", preservation = "None"))
+  title = "Urine microscopy", auto_partition = FALSE,
+  sampletype = "Urine",
+  services = list(list(service = "urine-micro-wbc-pus", part_id = "1", hidden = FALSE)),
+  partitions = list(list(part_id = "1", sampletype = "Urine",
+                         container = "Urine Collection Cup", preservation = "None"))
 ), profile = "lab", dry_run = FALSE)
 ```
 
@@ -239,7 +277,7 @@ u$password   # the new password
 
 ```{r}
 dep <- senaite_lookup("department", profile = "lab")
-dep(c("Microbiology", "Chemistry"), from = "title", to = "uid")
+dep(c("Microbiology", "Chemical Pathology"), from = "title", to = "uid")
 ```
 
 `senaite_lookup()` downloads an endpoint once and translates between fields.

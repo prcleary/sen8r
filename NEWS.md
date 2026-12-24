@@ -36,6 +36,17 @@
   read-back expectation (it returns HTTP 500 via restapi PATCH on 2.6.0 in
   every format tried); it is messaged as a web-UI step, so a laboratory
   update that supplies a country no longer fails on it.
+* Phase 22 documentation completion: every guide and help page reviewed
+  against current behaviour. The setup guide's registry-reference chunks no
+  longer echo their generator code; the day-to-day guide gains a worked
+  `data.table::fread()` + `senaite_create()` bulk loop (plan first, collect
+  failures, idempotent re-run) and the workbook guide its CSV-to-sheet
+  equivalent; examples across the README, guides and help pages now use the
+  shipped example laboratory's real services, departments and contacts, so
+  they run as-is against an instance imported from it. The API-notes article
+  records the Phase 21 findings and its stale test-setup details are
+  corrected. No internal-only call appears in any rendered guide or help
+  example; all vignettes re-build and `R CMD check` is clean.
 * Phase 20 comprehensive export: `senaite_export_setup(complete = TRUE)` now
   exports every scalar site setting across `bika_setup`, `setup` and the Plone
   registry (curated friendly name where one exists, qualified `target:key`

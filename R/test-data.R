@@ -151,12 +151,12 @@ senaite_create_patient <- function(mrn, firstname = "Test", surname = "Patient",
 #' senaite_create_patient("MRN-001", firstname = "Ada", surname = "Lovelace",
 #'                        profile = "sandbox")
 #' s <- senaite_create_sample(
-#'   client = "EXH", sample_type = "Blood",
-#'   services = c("colony_count", "gram_stain"),
+#'   client = "EXH", sample_type = "Whole blood",
+#'   services = c("haemoglobin", "total_white_cell_count"),
 #'   patient = "MRN-001", priority = 1L, profile = "sandbox"
 #' )
 #' senaite_do_transition(s, "receive", profile = "sandbox")
-#' senaite_set_results(s, list(colony_count = "42", gram_stain = "positive"),
+#' senaite_set_results(s, list(haemoglobin = "13.5", total_white_cell_count = "6.2"),
 #'                     submit = TRUE, profile = "sandbox")
 #' }
 #' @export
@@ -292,7 +292,7 @@ senaite_do_transition <- function(x, action, comment = "",
 #' # One result per keyword; a multi-valued result is a character vector.
 #' senaite_set_results(
 #'   sample_uid,
-#'   list(colony_count = "42",
+#'   list(haemoglobin = "13.5",
 #'        senaite_ast_identification = c("Escherichia coli", "Klebsiella pneumoniae")),
 #'   submit = TRUE, profile = "sandbox"
 #' )

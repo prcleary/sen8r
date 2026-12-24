@@ -132,7 +132,7 @@ creation order; `senaite_fields(type)` lists its columns, the API key each is
 written to, whether it is required or updatable, reference targets and fixed
 choices.
 
-```{r registry-types, eval = TRUE, results = "asis"}
+```{r registry-types, eval = TRUE, echo = FALSE, results = "asis"}
 library(sen8r)
 types <- as.data.frame(senaite_types(writable_only = TRUE))
 knitr::kable(
@@ -141,7 +141,7 @@ knitr::kable(
 )
 ```
 
-```{r registry-fields, eval = TRUE, results = "asis"}
+```{r registry-fields, eval = TRUE, echo = FALSE, results = "asis"}
 for (tp in types$type) {
   f <- as.data.frame(senaite_fields(tp))
   f$choices <- vapply(f$choices, function(x) paste(x, collapse = ", "),
