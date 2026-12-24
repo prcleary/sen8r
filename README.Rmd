@@ -25,8 +25,12 @@ a pipeline.
 
 The package is **agnostic to the metadata** it reads or writes: a type registry
 and an Excel workbook drive everything, so the same code sets up any
-laboratory. sen8r is in early development and is tested with SENAITE 2.6; see
-[NEWS.md](NEWS.md) and the [development plan](PLAN.md).
+laboratory. sen8r is in early development. **This release targets SENAITE
+2.6.0** — the version it is built and verified against, recorded in the package
+DESCRIPTION and returned by `senaite_target_version()`. SENAITE is a work in
+progress, so later sen8r releases will target later SENAITE versions;
+`senaite_check_connection()` reports the instance's version and whether it
+matches the target. See [NEWS.md](NEWS.md) and the [development plan](PLAN.md).
 
 ## Installation
 

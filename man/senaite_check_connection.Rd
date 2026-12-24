@@ -12,7 +12,9 @@ default profile: option \code{sen8r.profile}, then \code{SEN8R_PROFILE}, then
 \code{"default"}.}
 }
 \value{
-A named list with \code{base_url}, \code{username}, \code{version} and \code{url}.
+A named list with \code{base_url}, \code{username}, \code{version}, \code{url},
+\code{target_version} (the SENAITE version this sen8r release targets) and
+\code{version_match} (whether the instance matches the target).
 }
 \description{
 Reads the profile and requests the instance's version endpoint. Reports the

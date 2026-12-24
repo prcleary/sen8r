@@ -29,4 +29,5 @@ Suggests:
     rmarkdown
 Config/testthat/edition: 3
 Config/roxygen2/version: 8.1.1
+Config/sen8r/senaite-version: 2.6.0
 VignetteBuilder: knitr

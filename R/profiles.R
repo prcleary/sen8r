@@ -312,7 +312,9 @@ senaite_remove_profile <- function(profile) {
 #' account and SENAITE version. It does not test write permission; use a
 #' `dry_run = TRUE` create for that.
 #'
-#' @returns A named list with `base_url`, `username`, `version` and `url`.
+#' @returns A named list with `base_url`, `username`, `version`, `url`,
+#'   `target_version` (the SENAITE version this sen8r release targets) and
+#'   `version_match` (whether the instance matches the target).
 #' @examples
 #' \dontrun{
 #' senaite_check_connection(profile = "lab")
@@ -321,11 +323,20 @@ senaite_remove_profile <- function(profile) {
 senaite_check_connection <- function(profile = senaite_default_profile()) {
   auth <- senaite_credentials(profile)
   version <- senaite_get_json(path = "version", auth = auth)
+  target <- senaite_target_version()
+  match <- !is.na(target) && identical(as.character(version$version), target)
+  if (!is.na(target) && !match) {
+    cli::cli_alert_info(paste0("Instance SENAITE ", version$version,
+      " differs from the version this sen8r release targets (", target,
+      "); write routes are verified against ", target, "."))
+  }
   list(
     base_url = auth$base_url,
     username = auth$username,
     version  = version$version,
-    url      = version$url
+    url      = version$url,
+    target_version = target,
+    version_match = match
   )
 }
 

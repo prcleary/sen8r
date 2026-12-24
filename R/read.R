@@ -199,6 +199,30 @@ senaite_version <- function(profile = senaite_default_profile()) {
   senaite_get_json(path = "version", auth = senaite_credentials(profile))
 }
 
+#' The SENAITE version this sen8r release targets
+#'
+#' Returns the SENAITE version this release of sen8r was built and verified
+#' against, recorded in the package DESCRIPTION (`Config/sen8r/senaite-version`).
+#' sen8r is developed against a specific SENAITE release; SENAITE is a work in
+#' progress, so later sen8r releases will target later SENAITE versions. Compare
+#' it with the instance's own [senaite_version()] to see whether they match.
+#'
+#' @returns A version string (e.g. `"2.6.0"`), or `NA_character_` if unset.
+#' @details
+#' This is a compatibility marker, not a hard gate: sen8r does not refuse to talk
+#' to a different SENAITE version, but its write routes and field coverage are
+#' verified against the target version. [senaite_check_connection()] reports both
+#' versions and whether they match.
+#' @examples
+#' senaite_target_version()
+#' @export
+senaite_target_version <- function() {
+  d <- utils::packageDescription("sen8r")
+  v <- d[["Config/sen8r/senaite-version"]]
+  if (is.null(v) || is.na(v) || !nzchar(v)) return(NA_character_)
+  as.character(v)
+}
+
 #' List the catalogs on a SENAITE instance
 #'
 #' @param profile Connection profile.

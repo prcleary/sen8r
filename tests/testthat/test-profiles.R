@@ -114,6 +114,24 @@ test_that("senaite_check_connection() reports the instance version", {
   out <- senaite_check_connection("default")
   expect_identical(out$version, "2.6.0")
   expect_identical(out$username, "tester")
+  expect_identical(out$target_version, senaite_target_version())
+  expect_true(out$version_match)
+})
+
+test_that("senaite_check_connection() flags a version mismatch", {
+  local_fake_keyring()
+  local_fake_senaite(get = function(path, query) {
+    list(version = "9.9.9", url = "https://lims.example.org/senaite")
+  })
+  out <- senaite_check_connection("default")
+  expect_identical(out$version, "9.9.9")
+  expect_false(out$version_match)
+})
+
+test_that("senaite_target_version() reads the DESCRIPTION marker", {
+  v <- senaite_target_version()
+  expect_type(v, "character")
+  expect_match(v, "^[0-9]+\\.[0-9]+")
 })
 
 test_that("the keyring backend is cached for the session", {
