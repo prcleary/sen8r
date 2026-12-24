@@ -153,6 +153,12 @@ resolve_ref <- function(value, field, profile) {
     stop("No '", field$to, "' with ", field$match, " = '", value, "'.", call. = FALSE)
   }
   if (length(hits) > 1L) {
+    # An inactive duplicate does not make a reference ambiguous: prefer the
+    # active object, the same rule natural-key matching uses. Planned rows
+    # carry no review_state and count as active.
+    states <- vapply(hits, function(r) r$review_state %||% "active", character(1))
+    act <- hits[states == "active"]
+    if (length(act) == 1L) return(act[[1L]]$uid)
     stop("Ambiguous '", field$to, "' for ", field$match, " = '", value, "'.", call. = FALSE)
   }
   hits[[1L]]$uid
@@ -232,6 +238,13 @@ prepare_row <- function(entity, values, profile, partial = FALSE) {
     if (isTRUE(f$transient)) next   # used only for parent/dependency resolution
     if (identical(f$kind, "address")) {
       addr <- address_parts(f$column, values)
+      if (identical(entity$type, "laboratory") && !is.null(addr$country)) {
+        # Phase 19 (live, 2.6.0): the laboratory address `country` part returns
+        # HTTP 500 via restapi PATCH in every format tried. Omit it from the
+        # write and the read-back expectation; manual_step_notes() messages it
+        # as a web-UI step.
+        addr$country <- NULL
+      }
       if (!length(addr)) {
         if (f$required && !partial) stop("Missing required address '", f$column, "'.", call. = FALSE)
         next

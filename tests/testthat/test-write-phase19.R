@@ -178,6 +178,23 @@ test_that("laboratory accreditation and accounting fields save and re-run unchan
                    "unchanged")
 })
 
+test_that("the laboratory address country is omitted from the write (HTTP 500 on 2.6.0)", {
+  srv <- local_fake_registry(seed = list(laboratory = list(seed_rec(
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", id = "laboratory",
+    url = "https://lims.example.org/senaite/bika_setup/laboratory",
+    Name = "Example Laboratory"))))
+  vals <- list(name = "Example Laboratory", physical_city = "London",
+               physical_country = "United Kingdom")
+  r <- senaite_create("laboratory", vals, dry_run = FALSE)
+  expect_identical(r$action, "update")
+  saved <- srv$state$laboratory[[1L]]
+  expect_identical(saved$PhysicalAddress$city, "London")
+  expect_null(saved$PhysicalAddress$country)
+  # The omitted part is not expected back, so a re-run is unchanged.
+  expect_identical(senaite_create("laboratory", vals, dry_run = FALSE)$action,
+                   "unchanged")
+})
+
 test_that("a sample template's point, type and flags save through restapi", {
   srv <- local_fake_registry(seed = list(
     samplepoint = list(seed_rec("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", title = "Ward A")),

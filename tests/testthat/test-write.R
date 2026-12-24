@@ -122,6 +122,37 @@ test_that("a deactivated duplicate does not block a natural-key match", {
   expect_length(log$rest, 0)
 })
 
+test_that("a deactivated duplicate does not make a reference ambiguous", {
+  active <- list(uid = "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee", id = "stool-1",
+                 title = "Stool", Prefix = "STOOL", review_state = "active")
+  inactive <- active
+  inactive$uid <- "ffffffffffffffffffffffffffffffff"
+  inactive$id <- "stool-2"
+  inactive$Prefix <- "STL"
+  inactive$review_state <- "inactive"
+  local_fake_senaite(get = function(path, query) {
+    if (path == "sampletype") return(collection_response(list(inactive, active)))
+    collection_response(list())
+  })
+  field <- field_by_column(senaite_entity("sampletemplate"), "sampletype")
+  expect_identical(resolve_ref("Stool", field, "default"), active$uid)
+})
+
+test_that("two active duplicates still make a reference ambiguous", {
+  a <- list(uid = "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee", id = "stool-1",
+            title = "Stool", Prefix = "STOOL", review_state = "active")
+  b <- a
+  b$uid <- "ffffffffffffffffffffffffffffffff"
+  b$id <- "stool-2"
+  b$Prefix <- "STL"
+  local_fake_senaite(get = function(path, query) {
+    if (path == "sampletype") return(collection_response(list(a, b)))
+    collection_response(list())
+  })
+  field <- field_by_column(senaite_entity("sampletemplate"), "sampletype")
+  expect_error(resolve_ref("Stool", field, "default"), "Ambiguous")
+})
+
 test_that("a changed field is updated, natural key is not", {
   depts <- list(list(uid = "cccccccccccccccccccccccccccccccc", id = "department-1",
                      url = "https://lims.example.org/senaite/setup/departments/department-1",

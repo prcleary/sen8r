@@ -180,7 +180,10 @@ put("Containers", data.frame(
   title = sc$title, description = sc$description,
   containertype = vapply(sc$containertype.uid, resolve1, character(1), map = ct_map),
   preservation = vapply(sc$preservation.uid, resolve1, character(1), map = pr_map),
-  capacity = sc$capacity, pre_preserved = bool(sc$pre_preserved),
+  capacity = sc$capacity,
+  # The server requires pre_preserved on create; the dump leaves it unset for
+  # most containers. Default to FALSE (a plain container).
+  pre_preserved = ifelse(nzchar(bool(sc$pre_preserved)), bool(sc$pre_preserved), "FALSE"),
   security_seal_intact = ""))
 st <- st_all
 put("SampleTypes", data.frame(
@@ -470,13 +473,13 @@ put("Laboratory", data.frame(
   phone = "+44 20 7946 0000", lab_url = "https://lims.example.org",
   physical_address = "1 Example Road", physical_city = "London",
   physical_district = "", physical_state = "", physical_zip = "SW1A 1AA",
-  physical_country = "United Kingdom",
+  physical_country = "",
   postal_address = "1 Example Road", postal_city = "London",
   postal_district = "", postal_state = "", postal_zip = "SW1A 1AA",
-  postal_country = "United Kingdom",
+  postal_country = "",
   billing_address = "Accounts Office, 1 Example Road", billing_city = "London",
   billing_district = "", billing_state = "", billing_zip = "SW1A 1AA",
-  billing_country = "United Kingdom",
+  billing_country = "",
   tax_number = "GB 123 4567 89", fax = "+44 20 7946 0001",
   account_type = "Business current", account_name = "Example Teaching Laboratory Ltd",
   account_number = "12345678", bank_name = "Example Bank", bank_branch = "London Main",
@@ -624,15 +627,25 @@ put("Microorganisms", data.frame(
 bp_tables <- c("CLSI Enterobacterales", "CLSI Staphylococci", "CLSI Streptococci",
                "CLSI Enterococci", "CLSI Pseudomonas", "CLSI Acinetobacter",
                "CLSI Neisseria gonorrhoeae")
+bp_desc <- paste("CLSI M100 training subset (34th ed., 2024 values);",
+                 "S/R only, intermediate/SDD ranges omitted. Verify against",
+                 "the current licensed edition before clinical use.")
 put("BreakpointsTables", data.frame(
   title = bp_tables,
-  description = rep(paste("CLSI M100 training subset (34th ed., 2024 values);",
-                          "S/R only, intermediate/SDD ranges omitted. Verify against",
-                          "the current licensed edition before clinical use."),
-                    length(bp_tables))))
+  description = ifelse(bp_tables == "CLSI Enterobacterales",
+                       paste(bp_desc, "SAM disks are 10/10 ug ampicillin/sulbactam;",
+                             "disk_content records the ampicillin component (10)."),
+                       ifelse(bp_tables == "CLSI Streptococci",
+                              paste(bp_desc, "Penicillin susceptibility is screened with an",
+                                    "oxacillin 1 ug disk (zone >= 20 mm predicts susceptibility);",
+                                    "confirm with a penicillin MIC. The screen is a web-UI step,",
+                                    "not a breakpoint row."),
+                              bp_desc))))
 # table, antibiotic (WHONET), MIC S<=, MIC R>=, disk content, zone S>=, zone R<=
-# (blank disk fields = no disk criterion; VAN staphylococci uses the 0/0
-# convention of the small example: disk content shown, no zone criteria).
+# The breakpoints datagrid requires every subfield: MIC-only agents carry 0
+# ("not applicable") in the disk fields, the convention the small example used
+# for vancomycin. Blank disk fields make the whole grid fail to save (probed
+# live on 2.6.0).
 bp_category <- c("CLSI Enterobacterales" = "Enterobacterales",
                  "CLSI Staphylococci" = "Staphylococci",
                  "CLSI Streptococci" = "Streptococci",
@@ -640,7 +653,7 @@ bp_category <- c("CLSI Enterobacterales" = "Enterobacterales",
                  "CLSI Pseudomonas" = "Pseudomonas",
                  "CLSI Acinetobacter" = "Acinetobacter",
                  "CLSI Neisseria gonorrhoeae" = "Neisseria")
-bp <- function(table, abx, mic_s, mic_r, disk = "", ds = "", dr = "") {
+bp <- function(table, abx, mic_s, mic_r, disk = "0", ds = "0", dr = "0") {
   data.frame(table = table, antibiotic = abx,
              microorganism = unname(bp_category[table]),
              mic_s = mic_s, mic_r = mic_r, disk_content = disk,
@@ -650,7 +663,7 @@ bps <- list()
 add <- function(...) bps[[length(bps) + 1L]] <<- bp(...)
 E <- "CLSI Enterobacterales"
 add(E, "AMP", "8", "32", "10", "17", "13")
-add(E, "SAM", "8", "32", "10/10", "15", "11")
+add(E, "SAM", "8", "32", "10", "15", "11")
 add(E, "CZO", "2", "8")
 add(E, "CXM", "8", "32", "30", "18", "14")
 add(E, "CTX", "1", "4", "30", "23", "19")
@@ -689,7 +702,6 @@ add(S, "LZD", "4", "8", "30", "21", "20")
 T <- "CLSI Streptococci"
 add(T, "PEN", "0.06", "2")
 add(T, "AMP", "0.25", "2")
-add(T, "OXA", "", "", "1", "20", "19")
 add(T, "CRO", "0.5", "2")
 add(T, "CTX", "0.5", "2")
 add(T, "MEM", "0.25", "1")
