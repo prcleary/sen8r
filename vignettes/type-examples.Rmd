@@ -345,8 +345,9 @@ than updating it. Prefer `senaite_create()` for repeatable scripts.
 - **Supplier bank/tax fields.** A supplier's tax number, phones, e-mail,
   account/bank details and address do not persist through the API; its
   website, remarks, IBAN and SWIFT code do.
-- **SampleType retention period.** It defaults from the setup value; edit it
-  in the web UI.
+- **SampleType retention period and sticker defaults.** The retention period
+  defaults from the setup value; the sticker-template datagrid cannot be saved
+  through the API. Edit both in the web UI.
 - **WorksheetTemplate layout and services**, and **InterpretationTemplate
   links** (to legacy analysis templates and sample types): web-UI steps.
 - **Image and file fields** generally: a lab contact's signature, an

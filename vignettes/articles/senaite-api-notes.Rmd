@@ -383,19 +383,35 @@ separately) and treats a client's `Name` as its covered `title` getter.
 
 The meaningful gaps were closed in batches — client/contact/category
 accounting, method, product, supplier (the fields that persist), storage,
-sample point/type descriptions, instrument descriptive fields (live-verified
-read-backs in December 2026), then the laboratory's
-accreditation/accounting block (`TaxNumber`, bank fields, `Confidence`,
-`LaboratoryAccredited`, accreditation body/standard/reference, page header,
-billing address), a sample template's sample point/type and flags, an
-analysis profile's price fields and sample types, a worksheet template's
-method/instrument, a reference definition's flags and reference-results grid,
-a lab contact's default department, a sample type's container type and
-sticker defaults, symptom gender/severity, and the remaining `description`
-fields. The last batches were written against the 2.6.0 schemas and covered by
-fake-server tests; their live read-back re-run (audit re-run, probe creates,
-example import → re-run → export compare on a snapshot instance) is still
-outstanding — see `PLAN.md`.
+sample point/type descriptions, instrument descriptive fields, then the
+laboratory's accreditation/accounting block (`TaxNumber`, bank fields,
+`Confidence`, `LaboratoryAccredited`, accreditation body/standard/reference,
+page header, billing address), a sample template's sample point/type and
+flags, an analysis profile's price fields and sample types, a worksheet
+template's method/instrument, a reference definition's flags and
+reference-results grid, a lab contact's default department, a sample type's
+container type, symptom gender/severity, and the remaining `description`
+fields. All are live-verified on 2.6.0 (December 2026): the audit re-run leaves
+37 manual fields of 321, all explained below, and the example workbook imports,
+re-runs all `unchanged`, and matches its export.
+
+The live run surfaced three behaviours the engine now handles:
+
+- **Decimal fields.** An analysis profile's `analysis_profile_price` /
+  `analysis_profile_vat` are zope `Decimal` fields. restapi rejects a JSON
+  number (`400 Object is of wrong type`) but accepts a numeric string, and
+  reads it back as a string. sen8r models them with a `decimal` kind that sends
+  trimmed text.
+- **jsonapi-invisible fields.** Those Decimal fields and the profile's
+  `sample_types` reference are stored by restapi but the jsonapi serializer
+  returns them as `NULL`. A field flagged `read_via_restapi` is merged from a
+  restapi `GET` before diffing and verification (and on export), so it is
+  neither reported as eternally unsaved nor silently skipped as
+  already-correct.
+- **Edit-form locks.** Fetching an object's `/edit` form (as the coverage audit
+  does) makes Plone lock it, and a locked object then refuses API writes with
+  `403 Resource is locked`. Unlock with `DELETE <object-url>/@lock`; locks also
+  expire on their own.
 
 What stays manual, with the evidence in the registry comments:
 
@@ -404,7 +420,7 @@ What stays manual, with the evidence in the registry comments:
 | Laboratory `Supervisor`, `AccreditationBodyLogo` | reference accepted but not saved; image upload |
 | Supplier tax/phone/fax/e-mail/account/bank/address/`nib` (12 fields) | probed live: do not persist through the API (only website, remarks, IBAN, SWIFT do) |
 | SamplePoint `sample_types`, `elevation`, `sampling_frequency`, `location` (nested GPS record), `attachment_file` | reference dropped by every route; elevation rejected; timedelta refused as a dict; GPS record is nested DMS parts sen8r's flat records cannot express; file upload |
-| SampleType `retention_period`, `process_time` | DX `DurationField` with a setup default and no proven write route (the same timedelta dict was refused for a sample point); `process_time` is absent from the 2.6.0 core schema — an add-on field on the audited instance |
+| SampleType `retention_period`, `process_time`, `admitted_sticker_templates` | DX `DurationField` with a setup default and no proven write route (the same timedelta dict was refused for a sample point); `process_time` is absent from the 2.6.0 core schema — an add-on field on the audited instance; the sticker datagrid (a Set subfield) is dropped by jsonapi and 400s from restapi in every encoding (probed live) |
 | WorksheetTemplate `template_layout`, `services` | layout is a DX grid needing every column (position type, blank/control refs, duplicates); services derives from it in the UI |
 | Method `Instruments`, `MethodDocument`; Instrument `Methods`, data interfaces, `ResultFilesFolder`, `Photo`, `InstallationCertificate` | picklists/grids/files that do not save through the API (probed live where noted in the registry) |
 | AnalysisService `Calculation`; creating a `Calculation` | `setFormula()` duplicate-kwarg bug (Phase 11); `calculation` therefore has no write spec and is read-only — existing calculations still resolve by title |

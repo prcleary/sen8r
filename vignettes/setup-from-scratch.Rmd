@@ -206,7 +206,8 @@ Set these in the web interface (all low-volume or optional):
 - **Sample-point** sample-types (an optional filter; a point without it still
   works), **location/elevation/sampling frequency** and its attachment file.
 - The sample-type **retention period** (it defaults from the
-  `DefaultSampleLifetime` setup value and is edited in the web UI).
+  `DefaultSampleLifetime` setup value and is edited in the web UI) and its
+  **sticker-template defaults** (a datagrid the API cannot save).
 - **Worksheet-template layout and services** (a position grid; set it in the
   web UI), **interpretation-template links**, and image/file fields generally
   (a lab contact's signature, an instrument's photo and certificate, a

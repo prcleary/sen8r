@@ -2,19 +2,26 @@
 
 ## New features
 
-* Phase 19 field coverage is complete in code: the laboratory gains its
-  accreditation block and bank/billing fields; sample templates gain their
-  sample point/type, composite and sampling-required flags; analysis profiles
-  gain commercial ID, profile price/VAT and sample types; worksheet templates
-  gain restrict-to-method and preferred instrument; reference definitions gain
-  their flags and reference-results grid; lab contacts gain a default
-  department; sample types gain a default container type and sticker-template
-  defaults; symptoms gain gender and severity-levels; and containers, specs
-  and AST panels gain descriptions. Every remaining Web-UI field is documented
-  as a manual step with its evidence (API notes). `calculation` is no longer
-  listed as writable (a calculation cannot be created through the API) but
-  still resolves by title as a reference target. The new writes are covered by
-  fake-server tests; the live read-back re-run on 2.6.0 is still to run.
+* Phase 19 field coverage is complete and live-verified on SENAITE 2.6.0: the
+  laboratory gains its accreditation block and bank/billing fields; sample
+  templates gain their sample point/type, composite and sampling-required
+  flags; analysis profiles gain commercial ID, profile price/VAT and sample
+  types; worksheet templates gain restrict-to-method and preferred instrument;
+  reference definitions gain their flags and reference-results grid; lab
+  contacts gain a default department; sample types gain a default container
+  type; symptoms gain gender and severity-levels; and containers, specs and
+  AST panels gain descriptions. Every remaining Web-UI field is documented as
+  a manual step with its evidence (API notes), including the sample-type
+  sticker-template datagrid, which the API cannot save. `calculation` is no
+  longer listed as writable (a calculation cannot be created through the API)
+  but still resolves by title as a reference target. The field-coverage audit
+  re-run leaves 37 manual fields of 321, all explained; the example workbook
+  imports, re-runs all `unchanged`, and matches its export.
+* The write engine gains a `decimal` field kind and a `read_via_restapi` flag.
+  An analysis profile's price/VAT are zope `Decimal` fields: SENAITE rejects a
+  JSON number but accepts a numeric string, and the jsonapi serializer cannot
+  read them (or the profile's sample-type references) back, so sen8r sends them
+  as text and reads them via restapi to diff, verify and export.
 * The Settings sheet refuses a setting whose value is a list or dict (for
   example `bika_setup:Workdays` or `registry:plone.allowed_types`) with a
   message pointing to the web UI, instead of writing text that SENAITE stores

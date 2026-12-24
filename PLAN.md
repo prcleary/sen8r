@@ -37,7 +37,7 @@ Version 0.1.0.9000, tested with SENAITE 2.6.0. Phases 0–17 are complete.
 | 16. README and vignettes | Complete | Eight guides built; README back to basics. |
 | 17. Acceptance | Complete | Clean-instance import, idempotent re-run, export compare and round trip pass. |
 | 18. Safety guards and messages | Complete | List settings refused; manual-step notices; ignored-field warnings. |
-| 19. Complete metadata coverage | In progress | Code complete: batches done for client/contact/category, method, product, supplier, storage, sample point/type, instrument, laboratory, sample template, profile, worksheet template, reference definition, lab contact, symptom and the remaining descriptions; audit polished. Live re-verification (audit re-run, probe read-backs, example import → re-run → export on a snapshot) is outstanding — the test instance was unreachable when the last batches were written, so those are covered by fake-server tests and the 2.6.0 schemas. |
+| 19. Complete metadata coverage | Complete | Every Web-UI metadata field writable or documented manual with evidence. Live-verified on 2.6.0: audit re-run (321 fields, 37 manual, all explained), example import → re-run all `unchanged` → export compare passes. New engine: `decimal` kind and `read_via_restapi` read-back. |
 | 20. Comprehensive export | Planned | Export an instance into a workbook that populates a blank one. |
 | 21. Rich training workbook | Planned | Rationalised real export + GLASS/CLSI/LOINC, built into the tests. |
 | 22. Documentation completion | Planned | Every guide reviewed; worked data.table examples replace code artefacts. |
@@ -110,23 +110,35 @@ writable, with evidence.
      hierarchy, `samplepoint`/`sampletype` descriptions, `instrument`
      descriptive fields, and `interpretationtemplate`/`ARTemplate` documented
      as manual (see below).
-   - ✅ Final batches (written against the 2.6.0 schemas and covered by
-     fake-server tests in `tests/testthat/test-write-phase19.R`; the live
-     re-run under Acceptance is outstanding because the test instance was
-     unreachable when they were written): `laboratory` accreditation/
-     accounting block (tax, fax, billing address, bank details, confidence,
-     accredited flag, accreditation body/standard/reference/page header);
-     `sampletemplate` sample point/type, composite and sampling-required;
-     `analysisprofile` commercial ID, profile price/VAT and sample types;
-     `worksheettemplate` restrict-to-method and preferred instrument (via
-     restapi, like a sample type's matrix);
+   - ✅ Final batches (live-verified on 2.6.0, December 2026): `laboratory`
+     accreditation/accounting block (tax, fax, billing address, bank details,
+     confidence, accredited flag, accreditation body/standard/reference/page
+     header); `sampletemplate` sample point/type, composite and
+     sampling-required; `analysisprofile` commercial ID, profile price/VAT and
+     sample types; `worksheettemplate` restrict-to-method and preferred
+     instrument (via restapi, like a sample type's matrix);
      `referencedefinition` blank/hazardous flags and the `ReferenceResults`
      grid; `labcontact` default department (must be among its departments;
-     on the LabContactDepartments sheet); `sampletype` container type and
-     sticker-template defaults (`SampleTypeStickers` sheet);
+     on the LabContactDepartments sheet); `sampletype` container type;
      `samplecontainer`/`analysisspec`/`astpanel` descriptions; `symptom`
      gender and severity-levels flag. Template, example workbook and type
-     guide regenerated.
+     guide regenerated. The live run drove three engine additions:
+     - a `decimal` field kind: an analysis profile's price/VAT are zope
+       `Decimal` fields that reject a JSON number ("Object is of wrong
+       type") but accept a numeric string;
+     - a `read_via_restapi` flag: those Decimal fields and the profile's
+       `sample_types` reference are invisible to the jsonapi serializer
+       (read back as NULL), so the engine merges their restapi values before
+       diffing and verifying (and the export merges them too). Without this
+       the fields would look eternally unsaved — or, worse, already-correct;
+     - `uid_to_readable()` now resolves a spec-less reference target (e.g.
+       `calculation`) on its match column, so exporting a method's
+       calculation links no longer errors.
+   - The sample-type **sticker-template defaults** (`admitted_sticker_templates`,
+     a one-row datagrid with a Set subfield) do **not** save through the API
+     (probed live: jsonapi create/update silently drop it; restapi PATCH
+     answers 400 "Object is of wrong type" for list, string and set-object
+     encodings). Removed from the registry; a documented web-UI step.
    - `calculation` writability resolved: the write spec is removed (a
      calculation cannot be created through the API - `setFormula()`
      duplicate-kwarg), so `senaite_types(writable_only = TRUE)` and the audit
@@ -136,18 +148,19 @@ writable, with evidence.
    - `ARTemplate` (referenced by an interpretation template): its endpoint is
      empty and there is no container for it on 2.6.0 (probed), so it is a
      legacy type sen8r does not model; the reference stays a web-UI step.
-   - Remaining manual fields (33 of the polished audit's 321 rows; each has
+   - Remaining manual fields (37 of the polished audit's 321 rows; each has
      evidence in the registry comment and the API notes): Laboratory
      Supervisor + accreditation logo; Supplier's 12 tax/phone/e-mail/bank/
      address fields (probed: do not persist); SamplePoint sample-types,
      elevation, sampling frequency, GPS location, attachment file;
      SampleType retention period (DX timedelta with a setup default; the same
-     dict form was refused for a sample point) and `process_time` (absent
-     from the 2.6.0 core schema — an add-on field on the audited instance);
-     WorksheetTemplate layout grid + services; Method instruments picklist +
-     document file; Instrument methods/data interfaces/result-files grid/
-     photo/certificate; AnalysisService Calculation link; InterpretationTemplate
-     links; LabContact signature image.
+     dict form was refused for a sample point), `process_time` (absent
+     from the 2.6.0 core schema — an add-on field on the audited instance)
+     and the sticker-template datagrid (probed: dropped by jsonapi, 400 from
+     restapi); WorksheetTemplate layout grid + services; Method instruments
+     picklist + document file; Instrument methods/data interfaces/result-files
+     grid/photo/certificate; AnalysisService Calculation link;
+     InterpretationTemplate links; LabContact signature image.
 3. **Wire the automatable ones.** For each: registry spec (kind, transport
    flags, help), workbook column or child sheet, example row in
    `R/example.R`, a fake-server test plus a live read-back proof, regenerated
@@ -156,11 +169,15 @@ writable, with evidence.
 4. **Acceptance:** the audit table has no unexplained row; every *manual* row
    cites evidence and a UI instruction; the full import → re-run → export
    compare passes on a snapshot instance; suite and check are clean.
-   **Status:** suite and check clean; every predicted audit row is explained
-   (the offline simulation against the captured forms leaves exactly the 33
-   documented manual fields). Outstanding, needing the test instance back:
-   re-run `dev/audit-field-coverage.R`, live read-back probes for the final
-   batches, and the snapshot import → re-run → export compare.
+   **Status: passed live on 2.6.0 (December 2026).** `dev/audit-field-coverage.R`
+   re-run: 42 types, 321 form fields, 37 not covered — exactly the documented
+   manual fields above. `dev/e2e-build.R`: offline check OK (54 sheets, 116
+   rows), live import applied the new fields, the re-run reported all 98 rows
+   `unchanged`, and the export compare reported zero differences. Suite and
+   `R CMD check` clean. One operational note: fetching an object's `/edit`
+   form (as the audit does) makes Plone lock it, and a locked object refuses
+   API writes with HTTP 403 "Resource is locked"; unlock with
+   `DELETE <object-url>/@lock` (locks also expire on their own).
 
 ### Phase 20 – Comprehensive export for a blank instance (step ii)
 
