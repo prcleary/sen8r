@@ -1,0 +1,2 @@
+"title","supplier","instrumenttype","manufacturer","instrumentlocation","method","asset_number","description","model","serial_no","installation_date","dispose_until_next_calibration","inlab_calibration_procedure","preventive_maintenance_procedure"
+"Example AST reader","Example Supplies Ltd","Automated AST reader","bioMerieux","Microbiology bench","Disk diffusion (CLSI)","","","","","","","",""

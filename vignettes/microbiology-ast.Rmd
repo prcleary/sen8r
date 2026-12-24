@@ -129,6 +129,13 @@ Breakpoints are organised by microorganism **category** (for example
 Enterobacterales), while AST panels list individual species. Both are keyed by
 title; an organism's `category` is the category title.
 
+The shipped example laboratory carries all eight WHO GLASS surveillance
+pathogens — *Acinetobacter* spp., *Escherichia coli*, *Klebsiella pneumoniae*,
+*Salmonella* spp., *Shigella* spp., *Staphylococcus aureus*, *Streptococcus
+pneumoniae* and *Neisseria gonorrhoeae* (each with `glass = TRUE`) — plus
+*Pseudomonas aeruginosa* and the two enterococci for AMR training depth. The
+calls below show the pattern for two of them.
+
 ```{r}
 senaite_create("microorganismcategory", list(
   title = "Enterobacterales"
@@ -259,7 +266,9 @@ Importing it applies the same upsert semantics in dependency order and reports
 `create`/`update`/`unchanged` per row. Use the workbook for a whole instance
 or a large breakpoint update; use the calls above for a targeted change. The
 shipped example workbook (`senaite_write_example_workbook("example.xlsx")`)
-contains a complete small version of this setup.
+carries this setup at full training-lab scale: all eight GLASS pathogens, a
+CLSI M100 training-subset breakpoints table per organism group and a matching
+AST panel for each.
 
 ## What this does not do
 

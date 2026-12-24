@@ -39,7 +39,7 @@ Version 0.1.0.9000, tested with SENAITE 2.6.0. Phases 0–17 are complete.
 | 18. Safety guards and messages | Complete | List settings refused; manual-step notices; ignored-field warnings. |
 | 19. Complete metadata coverage | Complete | Every Web-UI metadata field writable or documented manual with evidence. Live-verified on 2.6.0: audit re-run (321 fields, 37 manual, all explained), example import → re-run all `unchanged` → export compare passes. New engine: `decimal` kind and `read_via_restapi` read-back. |
 | 20. Comprehensive export | Complete | Every scalar setting exported (qualified name); robust registry lister; denylist; list/dict to _meta; manual steps messaged on write/import/export. Blank-target migration verified live: source → blank import → re-run all unchanged → target export → compare 0 differences. |
-| 21. Rich training workbook | Planned | Rationalised real export + GLASS/CLSI/LOINC, built into the tests. |
+| 21. Rich training workbook | Built | Shipped example enriched from the AIMS-AJK legacy export: full active lab, GLASS-8 + CLSI breakpoints + AST panels, WHONET codes, LOINC mapping file + embedded codes. Offline check 0 issues; suite/check clean. Live acceptance pending. |
 | 22. Documentation completion | Planned | Every guide reviewed; worked data.table examples replace code artefacts. |
 
 ## Next roadmap (Phases 18–22)
@@ -239,25 +239,53 @@ metadata — UID/created/modified/id — that is not a setting).
    not transfer and must be set by hand on the target). List/dict settings are
    messaged as web-UI steps on export. ✅ Done.
 
-### Phase 21 – Rich training workbook (step iii)
+### Phase 21 – Rich training workbook (step iii). Built; live acceptance pending.
 
-**Input needed:** an export of the existing instance (from Phase 20) and the
-rationalisation decisions.
+**Decisions (24 December, user).** Enrich the **shipped example itself** (not a
+separate training workbook); keep **all active services** (the full lab);
+LOINC via a **mapping file plus the code embedded in a text field**. Source:
+the AIMS-AJK legacy export (`~/Inbox/metadata.xlsx`, an older
+`senaite_get(complete = TRUE)` API dump: raw field names, `.uid`/`.url`
+reference expansions, `➕` multi-values; Nextcloud sync moved the original to
+Trash — the intact copy is `/tmp/opencode/metadata-uploaded.xlsx`).
 
-1. **Rationalise.** Drop probes/duplicates/site-specific objects, resolve
-   references to readable values, and keep a coherent laboratory.
-2. **AMR depth.** All GLASS priority organisms, CLSI M100 breakpoints per
-   organism group, matching AST panels, and antibiotics with WHONET codes and
-   classes.
-3. **LOINC.** SENAITE core has no LOINC field. Map service titles/short
-   titles to LOINC long common names and units to UCUM, and ship a documented
-   mapping table (`inst/extdata/loinc-mapping.csv`: keyword → LOINC code, name,
-   unit). Decide whether any text field carries the code (and document that it
-   is a convention, not a SENAITE field).
-4. **Ship and test.** Add `inst/extdata/training-lab.xlsx` (keep the small
-   example) and build it into the tests: offline check, comparison with the
-   source export, and the live e2e (import → re-run unchanged → export
-   compare) in the manual live workflow.
+1. **Rationalise.** ✅ `data-raw/build-example-lab.R` converts the dump to the
+   readable workbook format: UID → title/keyword/e-mail, `➕` → `;`, child
+   tables expanded from the parallel arrays (ResultOptions, UnitChoices,
+   SpecRanges, profile services, template services/partitions). Kept: 180
+   active lab services, 86 categories, 7 departments, 16 sample types, 30
+   methods (25 + 5 curated AST methods), 19 specs, 56 profiles (7 missing
+   profile keys derived from titles; client links dropped — the export carries
+   no clients), 69 templates, 30 antibiotics. Dropped: 16 inactive services,
+   the 8 `senaite_ast_*` add-on services (the add-on creates them on the
+   target), inactive profiles/specs/templates, volatile/site-specific settings
+   (ID server, workdays, stickers, layout, country/currency). People and the
+   institution are pseudonymised deterministically (roles and department
+   assignments kept); the "Imienem" typo is corrected; antibiotic abbreviations
+   become WHONET codes.
+2. **AMR depth.** ✅ All eight WHO GLASS surveillance pathogens (glass = TRUE)
+   plus P. aeruginosa and the two enterococci (BPPL, glass = FALSE); separate
+   Pseudomonas/Acinetobacter categories so each group carries its own CLSI
+   M100 training-subset breakpoints (84 rows, 7 tables; S/R only, edition and
+   verify-before-clinical-use noted) and a matching AST panel per group.
+3. **LOINC.** ✅ `inst/extdata/loinc-mapping.csv` (74 mappings: keyword → LOINC
+   code, long common name, canonical UCUM unit; partial training subset,
+   verify-before-clinical-use documented). Mapped services carry
+   `... | LOINC: <code>` at the end of the description — a documented
+   convention, not a SENAITE field.
+4. **Ship and test.** ✅ The example data ships as one CSV per sheet under
+   `inst/extdata/example-lab/` (55 sheets); `senaite_example_workbook()` reads
+   them; `dev/regenerate-example-workbook.R` writes the shipped
+   `example-setup.xlsx`. New `tests/testthat/test-example-lab.R` pins the
+   invariants (example ↔ shipped file equality, full active lab, GLASS-8,
+   WHONET codes, breakpoint/panel resolution, LOINC convention,
+   pseudonymisation). The type guide shows the first two rows per sheet (child
+   tables: six) and generates its nested-call example from the data. The
+   test-data generator falls back to the instance's microbiology/culture
+   services when `gram_stain`/`colony_count` are absent. Offline check: 0
+   issues; suite (1425 expectations) and `R CMD check` (with vignettes) clean.
+   **Remaining:** the live e2e (import → re-run unchanged → export compare) on
+   the blank instance.
 
 ### Phase 22 – Documentation completion (step iv)
 
@@ -278,10 +306,11 @@ rationalisation decisions.
 4. **Acceptance:** no internal-only call in user-facing documentation, all
    guides build, a reader review passes, and `R CMD check` is clean.
 
-**Inputs I will need from you when we reach them:** which instance to export
-(Phase 20/21), whether the LOINC mapping should live only in the mapping file
-(Phase 21), and whether the training workbook replaces or sits beside the
-small example.
+**Inputs received (24 December).** The instance to export for the training
+workbook: the AIMS-AJK legacy upload (Phase 21); the blank acceptance instance:
+`http://192.168.1.69:8080/senaite` (profile `blank69`). LOINC lives in the
+mapping file **and** as an embedded code in the service description; the rich
+lab **replaces** the small example's content (one shipped example).
 
 ## What the evidence says about the remaining manual steps
 

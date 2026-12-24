@@ -13,9 +13,12 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = FALSE)
 
 This guide gives one realistic example for every type the workbook and
 `senaite_create()` can write, in creation order. The values come from the
-shipped example laboratory ([senaite_example_workbook()]), and the field lists
-come from the type registry ([senaite_fields()]), so both always match the
-code. Use [senaite_write_example_workbook()] to save an editable copy.
+shipped example laboratory ([senaite_example_workbook()]) — a full
+teaching-hospital lab — and the field lists come from the type registry
+([senaite_fields()]), so both always match the code. Where a sheet carries
+many rows, the guide shows the first two (child tables: the first six); the
+workbook carries them all. Use [senaite_write_example_workbook()] to save an
+editable copy.
 
 ## How to read the examples
 
@@ -232,7 +235,12 @@ for (spec in specs) {
   if (!is.null(df) && nrow(df)) {
     fun <- if (identical(spec$sheet, "LabContactDepartments")) "senaite_update" else "senaite_create"
     type <- if (identical(spec$sheet, "LabContactDepartments")) "labcontact" else spec$entity
-    for (i in seq_len(nrow(df))) {
+    show <- seq_len(min(nrow(df), 2L))
+    if (nrow(df) > length(show)) {
+      cat("Showing ", length(show), " of ", nrow(df),
+          " example rows; the workbook carries the full laboratory.\n\n", sep = "")
+    }
+    for (i in show) {
       key <- if (!is.na(entity$key) && entity$key %in% names(df)) {
         paste0("# ", df[[entity$key]][i])
       } else paste0("# ", entity$portal_type, " (singleton)")
@@ -269,23 +277,22 @@ for (cs in child_specs) {
   print_table(fields)
   df <- example_wb[[cs$sheet]]
   if (!is.null(df) && nrow(df)) {
-    cat("Example rows:\n\n")
-    print_table(sheet_values(df))
+    cat("Example rows", if (nrow(df) > 6L) paste0(" (first 6 of ", nrow(df), ")") else "",
+        ":\n\n", sep = "")
+    print_table(sheet_values(df[seq_len(min(nrow(df), 6L)), , drop = FALSE]))
   }
 }
 ```
 
-The equivalent nested call, for a service with two result options:
+The equivalent nested call, for a service with several result options (the
+first such service in the example workbook):
 
-```{r child-call}
-senaite_create("analysisservice", list(
-  title = "Blood culture", keyword = "blood_culture",
-  category = "Microbiology", result_type = "select",
-  result_options = list(
-    list(result_value = "positive", result_text = "Positive growth"),
-    list(result_value = "negative", result_text = "No growth")
-  )
-), profile = "lab", dry_run = FALSE)
+```{r child-call, results = "asis", echo = FALSE, eval = TRUE}
+ro <- example_wb$ResultOptions
+counts <- table(ro$service)
+pick <- names(counts)[counts >= 2L][1L]
+row <- example_wb$AnalysisServices[example_wb$AnalysisServices$keyword == pick, , drop = FALSE]
+print_code(row_call("analysisservice", row[1L, setdiff(names(row), ".row")]))
 ```
 
 ## Day-to-day updates
@@ -295,15 +302,15 @@ name. These are the calls you will write most often after setup.
 
 ```{r updates}
 # Change a price and a department's manager.
-senaite_update("analysisservice", list(keyword = "colony_count", price = 7.50),
+senaite_update("analysisservice", list(keyword = "serum_creatinine", price = 7.50),
                profile = "lab", dry_run = FALSE)
-senaite_update("department", list(department_id = "MICRO",
-                                  manager = "bob.chemist@example.org"),
+senaite_update("department", list(department_id = "micro",
+                                  manager = "alice.microbe@example.org"),
                profile = "lab", dry_run = FALSE)
 
 # Retire an object (the API cannot delete content) and bring it back.
-senaite_deactivate("analysisservice", "colony_count", profile = "lab")
-senaite_activate("analysisservice", "colony_count", profile = "lab")
+senaite_deactivate("analysisservice", "serum_creatinine", profile = "lab")
+senaite_activate("analysisservice", "serum_creatinine", profile = "lab")
 
 # User accounts: create once, then reset the password when needed.
 senaite_create_lab_user("analyst1", fullname = "Laboratory Analyst",

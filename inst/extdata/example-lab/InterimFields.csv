@@ -1,0 +1,2 @@
+"service","keyword","title","value","choices","result_type","hidden","allow_empty","unit","report","wide"
+"urine_protein_24_hours","dilution","Dilution factor","1","","numeric","FALSE","TRUE","","TRUE","FALSE"

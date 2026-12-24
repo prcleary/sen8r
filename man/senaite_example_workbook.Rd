@@ -10,22 +10,36 @@ senaite_example_workbook()
 A named list of data frames (the workbook).
 }
 \description{
-A plausible, GLASS/CLSI-ready metadata set as a workbook: a named list of
-data frames, one per sheet, with realistic values. It exercises the registry
-and the workbook engine and is the basis of the shipped example file. Use
+A full teaching-hospital metadata set as a workbook: a named list of data
+frames, one per sheet, with realistic values. It exercises the registry and
+the workbook engine and is the basis of the shipped example file. Use
 \code{\link[=senaite_write_example_workbook]{senaite_write_example_workbook()}} to save it, then edit the copy.
 }
 \details{
-The example covers a small clinical microbiology laboratory: departments and
-contacts, blood and urine sample types with their services, a colony-count
-and Gram-stain service, WHONET-coded antibiotics, CLSI breakpoints, an AST
-panel, analysis profiles, templates and the settings an import needs. It is
-deliberately realistic rather than minimal; a real laboratory edits a copy
-of the workbook and keeps the rows it needs.
+The example is a coherent clinical laboratory distilled from a real
+SENAITE export: 7 departments, 16 sample types, 30 methods, 180 analysis
+services across 86 categories, analysis specs, profiles and sample
+templates, WHONET-coded antibiotics, all eight WHO GLASS surveillance
+pathogens with CLSI M100 training-subset breakpoints and matching AST
+panels, plus the supporting setup types and the settings an import needs.
+People and the institution are pseudonymised; roles and the laboratory
+structure are kept.
+
+Services whose tests map to LOINC carry the code at the end of their
+description (\code{... | LOINC: 2345-7}): a documented convention, not a SENAITE
+field. The keyword-to-code table ships as
+\code{system.file("extdata", "loinc-mapping.csv", package = "sen8r")} (LOINC
+code, long common name and canonical UCUM unit). The mapping is a partial
+training subset — verify codes against the current LOINC release before
+clinical use.
+
+The data ships as one CSV per sheet under \verb{inst/extdata/example-lab/};
+\code{data-raw/build-example-lab.R} regenerates them from a legacy export.
 }
 \examples{
 wb <- senaite_example_workbook()
 names(wb)
+nrow(wb$AnalysisServices)
 }
 \seealso{
 \code{\link[=senaite_write_example_workbook]{senaite_write_example_workbook()}}, \code{\link[=senaite_check_workbook]{senaite_check_workbook()}}

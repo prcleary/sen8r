@@ -29,10 +29,14 @@ these files.
 
 ## `data-raw/` is different
 
-`data-raw/` holds the two generators for files that *ship* with the package
+`data-raw/` holds the generators for files that *ship* with the package
 (`generate-getters.R` → `R/getters.R`; `build-template.R` →
-`inst/extdata/sen8r-setup-template.xlsx`), following the usual R convention.
-Run those when the registry changes. `dev/` holds everything else.
+`inst/extdata/sen8r-setup-template.xlsx`; `build-example-lab.R` →
+`inst/extdata/example-lab/*.csv` + `inst/extdata/loinc-mapping.csv`, from a
+legacy SENAITE API dump passed as the script's one argument), following the
+usual R convention. Run the first two when the registry changes; run
+`build-example-lab.R` only when the example laboratory's source or curation
+changes, then `dev/regenerate-example-workbook.R`. `dev/` holds everything else.
 
 ## Local artefacts that are not source
 

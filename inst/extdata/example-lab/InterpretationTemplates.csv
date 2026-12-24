@@ -1,0 +1,38 @@
+"title","description","text"
+"Reticulocyte count","","<p>Please correlate clinically. Increased reticulocyte count: consider hemolysis, hemorrhage and response to haematinic therapy. Reticulocytopenia: consider nutritional deficiency, Diamond-Blackfan anemia, red cell aplasia and aplastic anemia. </p>"
+"Possible Iron Deficiency Anemia (Microcytic, Hypochromic)","","<p>Peripheral smear shows microcytic, hypochromic red cell morphology, suggestive of iron deficiency anemia. Recommend correlation with serum iron studies including Serum Iron, Total Iron Binding Capacity (TIBC), and Serum Ferritin. Please correlate clinically.</p>"
+"Megaloblastic Anemia","","<p> Peripheral film findings are suggestive of megaloblastic anemia. Recommend evaluating serum Vitamin B12 and Folate levels for further clarification.</p>"
+"Microangiopathic Hemolytic Anemia (Normal Platelets)","","<p> Features consistent with microangiopathic hemolytic anemia (MAHA). Platelet count is within normal limits.</p>"
+"Microangiopathic Hemolytic Anemia (Low Platelets)","","<p> Findings suggest microangiopathic hemolytic anemia (MAHA) with associated thrombocytopenia. Platelet reduction has been verified manually.</p>"
+"Severe Neutropenia","","<p> Severe neutropenia noted. Clinical correlation and further investigation recommended depending on context.</p>"
+"Mild Neutropenia","","<p> Mild neutropenia observed. Suggest monitoring and clinical correlation as appropriate.</p>"
+"Moderate Neutropenia","","<p> Moderate neutropenia detected. Recommend clinical correlation and consideration of underlying causes.</p>"
+"Macrocytic Anemia","","<p> Macrocytic red cell indices identified. Recommend liver function tests and further clinical correlation to evaluate potential causes, including liver disease or vitamin deficiencies.</p>"
+"Polycythemia","","<p> Elevated red cell mass consistent with polycythemia. Recommend ruling out secondary causes such as hypoxia, smoking, or erythropoietin-secreting tumors.</p>"
+"Microcytic Hypochromic Anemia with Elevated RBC Count","","<p> Microcytic, hypochromic anemia with elevated red blood cell (RBC) count may suggest a thalassemic trait. Recommend hemoglobin electrophoresis or genetic testing as clinically indicated.</p>"
+"Neutrophilic Leukocytosis","","<p> Neutrophilic leukocytosis observed. Suggest clinical evaluation for potential underlying infection, inflammation, or other reactive causes.</p>"
+"Newborn Total Bilirubin","","<table border=""1"" style=""border-collapse: collapse; width: 100%;"">
+<tbody>
+<tr>
+<td style=""width: 33.3232%;""><strong>Age</strong></td>
+<td style=""width: 33.3232%;""><strong>Premature</strong></td>
+<td style=""width: 33.3232%;""><strong>Full-term</strong></td>
+</tr>
+<tr>
+<td style=""width: 33.3232%;"">0–1 day</td>
+<td style=""width: 33.3232%;"">&lt; 8 mg/dL</td>
+<td style=""width: 33.3232%;"">1.4 – 8.7 mg/dL</td>
+</tr>
+<tr>
+<td style=""width: 33.3232%;"">1–2 days</td>
+<td style=""width: 33.3232%;"">&lt; 12 mg/dL</td>
+<td style=""width: 33.3232%;"">3.4 – 11.5 mg/dL</td>
+</tr>
+<tr>
+<td style=""width: 33.3232%;"">3–5 days</td>
+<td style=""width: 33.3232%;"">&lt; 16 mg/dL</td>
+<td style=""width: 33.3232%;"">1.5 – 12 mg/dL</td>
+</tr>
+</tbody>
+</table>"
+"Pleural Fluid Analysis","","<p>Pleural fluid: transudative effusion if protein &lt; 3 g/dL or WBC &lt;1000/mm3; exudative effusion if protein &gt; 3 g/dL or WBC &gt; 1000/mm3</p>"

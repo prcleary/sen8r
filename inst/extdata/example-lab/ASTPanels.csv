@@ -1,0 +1,8 @@
+"title","description","method","antibiotics","microorganisms","breakpoints_table","disk_content","zone_size","mic_value","selective_reporting"
+"Enterobacterales AST panel","Disk diffusion and MIC panel for the GLASS Enterobacterales.","diffusion_disk","AMP;SAM;CZO;CXM;CTX;CRO;CAZ;FEP;AZT;ETP;IPM;MEM;AMK;GEN;TOB;CIP;LVX;TET;TMP","Escherichia coli;Klebsiella pneumoniae;Salmonella spp.;Shigella spp.","CLSI Enterobacterales","TRUE","TRUE","TRUE","FALSE"
+"Staphylococci AST panel","Disk diffusion and MIC panel for S. aureus.","diffusion_disk","PEN;OXA;GEN;AMK;TOB;CIP;LVX;MXF;ERY;AZM;CLR;CLI;VAN;TET;TMP;RIF;LZD","Staphylococcus aureus","CLSI Staphylococci","TRUE","TRUE","TRUE","FALSE"
+"Streptococci AST panel","MIC-led panel for S. pneumoniae (oxacillin disk screen).","diffusion_disk","PEN;AMP;OXA;CRO;CTX;MEM;VAN;ERY;AZM;CLR;CLI;TET;LZD;LVX;MXF","Streptococcus pneumoniae","CLSI Streptococci","TRUE","TRUE","TRUE","FALSE"
+"Enterococci AST panel","MIC-led panel for enterococci.","diffusion_disk","AMP;PEN;VAN;LZD;TET;ERY;CIP;LVX","Enterococcus faecalis;Enterococcus faecium","CLSI Enterococci","TRUE","TRUE","TRUE","FALSE"
+"Pseudomonas AST panel","Disk diffusion and MIC panel for P. aeruginosa.","diffusion_disk","MEM;IPM;CAZ;FEP;AZT;CIP;GEN;AMK;TOB","Pseudomonas aeruginosa","CLSI Pseudomonas","TRUE","TRUE","TRUE","FALSE"
+"Acinetobacter AST panel","Disk diffusion and MIC panel for Acinetobacter spp.","diffusion_disk","SAM;MEM;IPM;CAZ;FEP;CIP;GEN;AMK;TOB;AZT;TET","Acinetobacter spp.","CLSI Acinetobacter","TRUE","TRUE","TRUE","FALSE"
+"Gonococcal AST panel","MIC-led panel for N. gonorrhoeae.","diffusion_disk","CRO;CIP;TET;AZM;PEN","Neisseria gonorrhoeae","CLSI Neisseria gonorrhoeae","TRUE","TRUE","TRUE","FALSE"

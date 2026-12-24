@@ -353,7 +353,8 @@ senaite_set_results <- function(sample, results, submit = FALSE,
 #' @details
 #' The generator uses the instance's own metadata: the first client, its sample
 #' types, and its services. Every fifth sample is microbiology-themed and uses
-#' `gram_stain`/`colony_count` when those services exist. Values are
+#' `gram_stain`/`colony_count` when those services exist, otherwise the
+#' instance's microbiology/culture services. Values are
 #' deterministic for a seed, but UIDs and object ids are assigned by SENAITE, so
 #' they differ between runs. It creates patients, samples, a `receive`
 #' transition and results, and refuses a profile that is not a test instance.
@@ -416,7 +417,15 @@ senaite_generate_test_data <- function(n = 10L, seed = 1L, prefix = "SEN8R",
     st <- types[[(i - 1L) %% length(types) + 1L]]
     micro <- i %% 5L == 0L
     chosen <- if (micro) {
-      Filter(function(s) s$Keyword %in% c("gram_stain", "colony_count"), svcs)
+      m <- Filter(function(s) s$Keyword %in% c("gram_stain", "colony_count"), svcs)
+      if (!length(m)) {
+        # No dedicated microbiology services: use the instance's own
+        # microbiology/culture services (e.g. the example lab's C/S tests).
+        m <- Filter(function(s) {
+          grepl("micro|culture", s$getCategoryTitle %||% "", ignore.case = TRUE)
+        }, svcs)
+      }
+      if (length(m)) wrap(m, (i * 5L) %% length(m) + 1L, min(2L, length(m))) else m
     } else {
       wrap(svcs, (i * 5L) %% length(svcs) + 1L, min(2L, length(svcs)))
     }
@@ -437,6 +446,8 @@ senaite_generate_test_data <- function(n = 10L, seed = 1L, prefix = "SEN8R",
         if (i %% 2L) "positive" else "negative"
       } else if (identical(s$ResultType, "numeric")) {
         as.character(if (i %% 4L == 0L) 999 else 5)
+      } else if (identical(s$ResultType, "select") && length(s$ResultOptions)) {
+        as.character(s$ResultOptions[[1L]]$ResultValue %||% "positive")
       } else {
         "positive"
       }

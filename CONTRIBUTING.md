@@ -101,6 +101,7 @@ Do not edit generated files by hand:
 | --- | --- |
 | `R/getters.R` | `Rscript data-raw/generate-getters.R` |
 | `inst/extdata/sen8r-setup-template.xlsx` | `Rscript data-raw/build-template.R` |
+| `inst/extdata/example-lab/*.csv`, `inst/extdata/loinc-mapping.csv` | `Rscript data-raw/build-example-lab.R <legacy-export.xlsx>` |
 | `inst/extdata/example-setup.xlsx` | `Rscript dev/regenerate-example-workbook.R` |
 | `man/*.Rd`, `NAMESPACE` | `devtools::document()` |
 | `README.md` | knit `README.Rmd` |

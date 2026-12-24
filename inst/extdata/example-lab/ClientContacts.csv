@@ -1,0 +1,3 @@
+"client","firstname","surname","email_address","job_title","business_phone","salutation","middle_initial","middle_name","department","business_fax","home_phone","mobile_phone","physical_address","physical_city","physical_district","physical_state","physical_zip","physical_country","postal_address","postal_city","postal_district","postal_state","postal_zip","postal_country"
+"EXH","Jane","Doe","jane.doe@example.org","Laboratory liaison","+44 20 7946 1001","","","","","","","","","","","","","","","","","","",""
+"EXC","John","Smith","john.smith@example.org","Clinic manager","","","","","","","","","","","","","","","","","","","",""

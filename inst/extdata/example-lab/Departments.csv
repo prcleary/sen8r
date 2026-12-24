@@ -1,0 +1,8 @@
+"title","department_id","manager","description"
+"Clinical Pathology","clinical_pathology","farah.incharge@example.org",""
+"Virology","virology","carol.analyst@example.org",""
+"Microbiology","micro","carol.analyst@example.org",""
+"Chemical Pathology","chempath","carol.analyst@example.org",""
+"Serology","sero","carol.analyst@example.org",""
+"Haematology","haem","farah.incharge@example.org",""
+"Molecular Biology","molecbio","helen.technologist@example.org",""

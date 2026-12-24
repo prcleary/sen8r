@@ -64,9 +64,18 @@ order, and the child-table sheets (`ResultOptions`, `SpecRanges`,
 `TemplateServices`, `TemplatePartitions`, `Breakpoints`). Fill the sheets your
 lab needs. Reference columns take a readable value (a manager's email, an
 antibiotic abbreviation) and are resolved to UIDs on import. A bundled example
-(a fictional laboratory) is at `system.file("extdata", "example-setup.xlsx",
-package = "sen8r")`; write a fresh copy with
+— a full teaching-hospital laboratory (180 services, 7 departments, GLASS
+organisms with CLSI breakpoints and AST panels), pseudonymised from a real
+export — is at `system.file("extdata", "example-setup.xlsx", package =
+"sen8r")`; write a fresh copy with
 `senaite_write_example_workbook("example.xlsx")`.
+
+Services whose tests map to LOINC carry the code at the end of their
+description (`... | LOINC: 2345-7`). That is a sen8r convention, not a SENAITE
+field: the keyword-to-code table ships as
+`system.file("extdata", "loinc-mapping.csv", package = "sen8r")` (LOINC code,
+long common name, canonical UCUM unit). The mapping is a partial training
+subset — verify codes against the current LOINC release before clinical use.
 
 The creation order is handled for you: laboratory → contacts → users →
 departments → clients → sample types → services → AMR types → profiles/templates.
@@ -110,8 +119,10 @@ those three targets. Examples: `bika_setup:Currency`,
 
 The `Settings` sheet is for key/value settings only; the *objects* those
 settings refer to (departments, services, templates, ...) are on their own
-sheets. `senaite_export_setup(complete = TRUE)` exports the curated settings
-only (the nine names above), not every registry key.
+sheets. `senaite_export_setup(complete = TRUE)` exports every scalar setting
+across the three targets (qualified names), plus a `_meta` record of the
+list/dict settings it cannot carry; the default export keeps the curated
+names only.
 
 ### The type registry reference
 

@@ -152,12 +152,25 @@ wb <- senaite_example_workbook()   # the same content, in memory
 names(wb)
 ```
 
-The example is a fictional but plausible laboratory (GLASS/CLSI values). Edit a
+The example is a full teaching-hospital laboratory distilled from a real
+SENAITE export (pseudonymised): 180 services across 86 categories and 7
+departments, sample types/containers/specs/profiles/templates, WHONET-coded
+antibiotics, all eight WHO GLASS surveillance pathogens with CLSI M100
+training-subset breakpoints and matching AST panels. Edit a
 copy rather than building every sheet from scratch. `senaite_write_workbook()`
 writes a modified list back to disk. Note the workbook is text throughout —
 booleans appear as `TRUE`/`FALSE` cells — while the equivalent direct
 `senaite_create()` calls in `vignette("type-examples")` and
 `vignette("microbiology-ast")` use logicals and numbers.
+
+Mapped services carry their LOINC code at the end of the description
+(`... | LOINC: 2345-7`) — a documented convention, not a SENAITE field. The
+mapping table ships as `system.file("extdata", "loinc-mapping.csv",
+package = "sen8r")` (keyword, LOINC code, long common name, canonical UCUM
+unit); it is a partial training subset, so verify codes against the current
+LOINC release before clinical use. The example data itself ships as one CSV
+per sheet under `inst/extdata/example-lab/`; `data-raw/build-example-lab.R`
+regenerates those CSVs from a legacy export.
 
 ## Settings beyond the curated list
 
@@ -193,6 +206,12 @@ and columns by workbook column, write key or read key, ignoring case and
 punctuation. It fills every target column, so the result can be checked and
 edited. References must be readable values (titles, keywords, emails), not UIDs;
 unmapped columns are reported and dropped (`strict = TRUE` makes them an error).
+
+A *raw API dump* (an older `senaite_get(complete = TRUE)` export with
+`.uid`/`.url` reference expansions and `➕`-joined multi-values) needs the
+references resolved first: `data-raw/build-example-lab.R` does exactly that for
+the shipped example (UID → title/keyword/e-mail, child-table expansion,
+rationalisation), and is the worked template for converting your own dump.
 
 ## What stays manual
 
