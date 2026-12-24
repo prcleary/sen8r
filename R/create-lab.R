@@ -258,5 +258,7 @@ senaite_create_lab_contact <- function(firstname, surname, profile = "default",
   # Later lookups (e.g. a user's contact) must see this contact, not a
   # collection cached before it existed.
   write_cache_clear()
+  # Cross-cutting rule: announce the manual steps this type still leaves.
+  notify_manual_steps("labcontact")
   created
 }
