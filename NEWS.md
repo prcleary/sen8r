@@ -8,20 +8,30 @@
   otherwise), not just the curated nine. A robust registry lister pages
   `GET @registry` and bisects around records whose value is not JSON-serializable
   (the volatile `plone.bundles/*.last_compilation` datetimes), so every other key
-  is still returned. Per-instance/volatile keys, object metadata and Plone
-  system/generated namespaces are excluded; list/dict settings are skipped and
-  recorded in `_meta` as web-UI steps; deactivated objects are not exported.
-  Verified live: the export passes the offline check, its 177 settings re-import
-  all `unchanged`, and a re-export matches it exactly.
+  is still returned. Per-instance/volatile keys (including the ID server's
+  `IDServerValues` counters), object metadata and Plone system/generated
+  namespaces are excluded; list/dict settings are skipped and recorded in `_meta`
+  as web-UI steps; deactivated objects are not exported. **Verified live on a
+  blank second instance: source export → import → re-run all `unchanged` →
+  target export → compare reports 0 differences.**
+* sen8r now records the SENAITE version it targets: `DESCRIPTION`
+  (`Config/sen8r/senaite-version`, this release 2.6.0), exposed by
+  `senaite_target_version()`. `senaite_check_connection()` reports the instance
+  version, the target version and whether they match. Later sen8r releases will
+  target later SENAITE versions.
 * Every manual step is now messaged to the R user, not just documented (a
   cross-cutting rule): `manual_step_notes()` covers every documented manual field
-  per type, and the individual write, workbook import and complete export paths
-  all announce them. A complete export also lists the list/dict settings it could
-  not carry and the deployment steps (report templates, dynamic specs, add-ons).
+  per type, and the individual write, workbook import, complete export and the
+  lab-contact convenience creator all announce them. A complete export also lists
+  the list/dict settings it could not carry and the deployment steps (report
+  templates, dynamic specs, add-ons).
 * Setting round-trip fixes: a numeric-looking text setting (a discount, VAT, a
   notation flag stored as a string) stays text instead of being coerced to a
   number and planning a spurious update; a text setting differing only in
   leading/trailing whitespace (the workbook trims cells) compares as `unchanged`.
+* The workbook import respects a sheet's `drop` list, so a complete export's
+  extra fields (e.g. LabContacts' `departments`, which LabContactDepartments sets
+  after Departments exist) no longer resolve references out of order.
 * The offline check accepts every registry field of a sheet, including ones the
   sheet normally drops, so a complete export (which carries them) passes cleanly.
 * Phase 19 field coverage is complete and live-verified on SENAITE 2.6.0: the

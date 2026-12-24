@@ -38,7 +38,7 @@ Version 0.1.0.9000, tested with SENAITE 2.6.0. Phases 0–17 are complete.
 | 17. Acceptance | Complete | Clean-instance import, idempotent re-run, export compare and round trip pass. |
 | 18. Safety guards and messages | Complete | List settings refused; manual-step notices; ignored-field warnings. |
 | 19. Complete metadata coverage | Complete | Every Web-UI metadata field writable or documented manual with evidence. Live-verified on 2.6.0: audit re-run (321 fields, 37 manual, all explained), example import → re-run all `unchanged` → export compare passes. New engine: `decimal` kind and `read_via_restapi` read-back. |
-| 20. Comprehensive export | In progress | Code complete + live single-instance round-trip verified (177 settings re-import unchanged, re-export matches). Robust registry lister, denylist, list/dict to _meta, manual steps messaged on write/import/export. Blank-target migration run awaits a second instance. |
+| 20. Comprehensive export | Complete | Every scalar setting exported (qualified name); robust registry lister; denylist; list/dict to _meta; manual steps messaged on write/import/export. Blank-target migration verified live: source → blank import → re-run all unchanged → target export → compare 0 differences. |
 | 21. Rich training workbook | Planned | Rationalised real export + GLASS/CLSI/LOINC, built into the tests. |
 | 22. Documentation completion | Planned | Every guide reviewed; worked data.table examples replace code artefacts. |
 
@@ -189,7 +189,7 @@ writable, with evidence.
    API writes with HTTP 403 "Resource is locked"; unlock with
    `DELETE <object-url>/@lock` (locks also expire on their own).
 
-### Phase 20 – Comprehensive export for a blank instance (step ii). In progress.
+### Phase 20 – Comprehensive export for a blank instance (step ii). Complete.
 
 **Goal:** one call exports everything accessible from an existing instance in
 a workbook that can populate a blank instance.
@@ -221,16 +221,18 @@ metadata — UID/created/modified/id — that is not a setting).
    ✅ Done (`plone_registry_records()`): 1890 of 1904 records in ~4s, 14 skipped.
 4. **Round-trip acceptance:** export A → check → import into a snapshot-blank B
    → export B → compare A with B after normalisation (ignore `_meta`, UIDs,
-   server-assigned ids). Add a migration section to the setup guide. With only
-   one instance available, the feasible check is export → re-import (all
-   `unchanged`) → re-export → compare; a true blank-target run needs a second
-   instance. ✅ Single-instance round-trip passed live: the complete export passes
-   the offline check (0 issues), its 177 settings re-import all `unchanged`, a
-   re-export matches it exactly (0 differences), and the full metadata + settings
-   re-import (326 rows) is likewise idempotent. Migration section added to the
-   setup guide. **Outstanding: the blank-target migration run (needs a second
-   instance).** Two round-trip bugs found and fixed: a numeric-looking text
-   setting is no longer coerced to a number, and trimmed text compares equal.
+   server-assigned ids). Add a migration section to the setup guide. ✅ **Passed
+   live on a real blank second instance (2.6.0).** Single-instance round-trip:
+   the complete export passes the offline check (0 issues), its settings re-import
+   all `unchanged`, and a re-export matches it exactly. Blank-target migration:
+   source complete export → import into the blank instance → re-run all 325 rows
+   `unchanged` → target complete export → `senaite_compare_workbooks()` reports
+   **0 differences**. Migration section added to the setup guide. Four round-trip
+   bugs found and fixed: a numeric-looking text setting is no longer coerced to a
+   number; trimmed text compares equal; the import respects a sheet's `drop` list
+   (a complete export's LabContacts `departments` no longer resolves before
+   Departments exist); and the ID server's volatile counters (`IDServerValues`)
+   are denylisted.
 5. **Manual-step messages (cross-cutting rule).** Expand `manual_step_notes()`
    to every documented manual field per type, and message them on individual
    writes, on import (once per type written) and on a complete export (what will
@@ -335,6 +337,15 @@ to the spreadsheet approach.
    the end of the story, the emphasis for the rest of the documentation is
    **comprehensive coverage of every function, richly illustrated with
    realistic examples**.
+7. **SENAITE version targeting (24 December, user).** Each sen8r release targets
+   a specific SENAITE version and is tagged to show it. This release targets
+   **SENAITE 2.6.0**, recorded in `DESCRIPTION` (`Config/sen8r/senaite-version`)
+   and exposed by `senaite_target_version()`; `senaite_check_connection()` reports
+   the instance version and whether it matches. SENAITE is a work in progress, so
+   later sen8r releases will target later SENAITE versions — the marker is bumped
+   and the write routes / field coverage re-verified per release. The release tag
+   (a user step, like merging to `main`) should name the sen8r version and note the
+   SENAITE version it targets.
 
 ## Phases 11–17
 

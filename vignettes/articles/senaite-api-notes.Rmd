@@ -463,9 +463,20 @@ Two setting behaviours the round-trip exposed and the engine now handles:
   trailing newline is treated as `unchanged` rather than rewritten.
 
 Verified live on 2.6.0: a complete export passes the offline check (0 issues),
-its 177 settings re-import all `unchanged`, and a re-export matches it exactly
-(0 differences); the full metadata + settings re-import is likewise idempotent.
-A true blank-target migration run needs a second instance.
+its settings re-import all `unchanged`, and a re-export matches it exactly. The
+full blank-target migration also passed on a second, blank 2.6.0 instance:
+source complete export → import → re-run all 325 rows `unchanged` → target
+complete export → `senaite_compare_workbooks()` reports 0 differences. Two more
+round-trip bugs surfaced and were fixed there: the import now respects a sheet's
+`drop` list (a complete export's LabContacts `departments` was resolving before
+Departments existed), and the ID server's volatile per-instance counters
+(`bika_setup:IDServerValues`) are denylisted.
+
+**Version targeting.** Each sen8r release targets a specific SENAITE version,
+recorded in `DESCRIPTION` (`Config/sen8r/senaite-version`) and returned by
+`senaite_target_version()`; `senaite_check_connection()` reports the instance
+version and whether it matches. This release targets 2.6.0; later releases will
+target later SENAITE versions and re-verify the write routes and field coverage.
 
 ## Testing sen8r
 ### Offline tests
