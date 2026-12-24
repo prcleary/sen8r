@@ -171,10 +171,31 @@ senaite_write_specs <- function() {
         field("physical", "PhysicalAddress", kind = "address",
               help = "Via restapi PATCH; supply complete parts (a PATCH replaces the record)"),
         field("postal", "PostalAddress", kind = "address",
-              help = "Via restapi PATCH; supply complete parts (a PATCH replaces the record)")
+              help = "Via restapi PATCH; supply complete parts (a PATCH replaces the record)"),
+        field("billing", "BillingAddress", kind = "address",
+              help = "Invoicing address; via restapi PATCH like the other addresses"),
+        field("tax_number", "TaxNumber", kind = "text", help = "VAT number"),
+        field("fax", "Fax", kind = "text"),
+        field("account_type", "AccountType", kind = "text"),
+        field("account_name", "AccountName", kind = "text"),
+        field("account_number", "AccountNumber", kind = "text"),
+        field("bank_name", "BankName", kind = "text"),
+        field("bank_branch", "BankBranch", kind = "text"),
+        field("confidence", "Confidence", kind = "integer",
+              help = "Confidence level % reported with published results"),
+        field("laboratory_accredited", "LaboratoryAccredited", kind = "boolean"),
+        field("accreditation_body", "AccreditationBody", kind = "text",
+              help = "Accreditation body abbreviation, e.g. SANAS"),
+        field("accreditation_body_url", "AccreditationBodyURL", kind = "text"),
+        field("accreditation", "Accreditation", kind = "text",
+              help = "Accreditation standard, e.g. ISO 17025"),
+        field("accreditation_reference", "AccreditationReference", kind = "text"),
+        field("accreditation_page_header", "AccreditationPageHeader", kind = "text",
+              help = "Text shown on the accreditation page of reports")
         # Supervisor (a user reference) is accepted by the API but not saved;
         # set it in the web UI. The Laboratory address `country` part returns
         # HTTP 500 via restapi PATCH in every format tried (2.6.0); omit it.
+        # AccreditationBodyLogo is an image upload: set it in the web UI.
       )
     ),
     labcontact = list(
@@ -197,8 +218,12 @@ senaite_write_specs <- function() {
         field("postal", "PostalAddress", kind = "address"),
         field("departments", "Departments", kind = "refs", to = "department",
               match = "title", help = "Department titles, separated by ';'"),
+        field("default_department", "DefaultDepartment", kind = "ref",
+              to = "department", match = "title", requires_in = "departments",
+              help = "Default department title; must be one of `departments`"),
         field("username", "Username", kind = "text",
               help = "Linked login (set by LabUsers)")
+        # Signature is an image upload: set it in the web UI.
       )
     ),
     department = list(
@@ -295,6 +320,7 @@ senaite_write_specs <- function() {
       write_method = "restapi", singleton = FALSE,
       fields = list(
         field("title", "title", kind = "text", required = TRUE),
+        field("description", "description", kind = "text"),
         field("containertype", "containertype", kind = "ref",
               to = "containertype", match = "title"),
         field("preservation", "preservation", kind = "ref",
@@ -316,7 +342,8 @@ senaite_write_specs <- function() {
     ),
     sampletype = list(
       sheet = "SampleTypes", folder = "setup/sampletypes", framework = "DX",
-      key = "prefix", depends_on = "samplematrix", write_method = "jsonapi",
+      key = "prefix", depends_on = c("samplematrix", "containertype"),
+      write_method = "jsonapi",
       singleton = FALSE,
       fields = list(
         field("title", "title", kind = "text", required = TRUE),
@@ -327,7 +354,24 @@ senaite_write_specs <- function() {
         field("hazardous", "hazardous", kind = "boolean"),
         field("sample_matrix", "sample_matrix", kind = "ref",
               to = "samplematrix", match = "title", via_restapi = TRUE,
-              help = "Sample matrix title; set via restapi (a DX reference)")
+              help = "Sample matrix title; set via restapi (a DX reference)"),
+        field("container_type", "container_type", kind = "ref",
+              to = "containertype", match = "title", via_restapi = TRUE,
+              help = "Default container type title; set via restapi (a DX reference)"),
+        field("stickers", "admitted_sticker_templates", kind = "child",
+              child_sheet = "SampleTypeStickers", child_key = "prefix",
+              help = "One row: admitted sticker template ids (';' separated) and the default small/large stickers",
+              child_fields = list(
+                field("admitted", "admitted", kind = "list",
+                      help = "Admitted sticker template ids, separated by ';'"),
+                field("small_default", "small_default", kind = "text"),
+                field("large_default", "large_default", kind = "text")))
+        # retention_period (a DX DurationField, required with a setup
+        # default) has no proven write route: the API refused the same
+        # timedelta dict for a sample point's sampling_frequency, so set it
+        # in the web UI. `process_time` appears in no SENAITE 2.6.0 core
+        # schema (the audit saw it on an instance with add-ons), so sen8r
+        # does not model it.
       )
     ),
     samplepoint = list(
@@ -341,7 +385,9 @@ senaite_write_specs <- function() {
               to = "sampletype", match = "title"),
         field("composite", "composite", kind = "boolean")
         # elevation (rejected in every form tried), sampling_frequency (a
-        # timedelta the API refuses as a dict) and attachment_file (a file)
+        # timedelta the API refuses as a dict), attachment_file (a file) and
+        # location (a nested GPS record of latitude/longitude degree-minute-
+        # second parts, which sen8r's flat record fields cannot express)
         # stay web-UI steps.
 
       )
@@ -416,13 +462,9 @@ senaite_write_specs <- function() {
         field("sort_key", "sort_key", kind = "number")
       )
     ),
-    calculation = list(
-      sheet = "Calculations", folder = "bika_setup/bika_calculations",
-      framework = "AT", key = "title", depends_on = "analysisservice",
-      write_method = "jsonapi", singleton = FALSE,
-      fields = list(field("title", "title", kind = "text", required = TRUE),
-                    field("description", "description", kind = "text"))
-    ),
+    # No `calculation` spec: a calculation cannot be created through the API
+    # (see the note above `analysisspec`), so it is read-only here. It stays
+    # resolvable as a reference target (a method's `calculations`) by title.
     subgroup = list(
       sheet = "SubGroups", folder = "setup/subgroups", framework = "DX",
       key = "title", depends_on = character(), write_method = "restapi",
@@ -517,7 +559,12 @@ senaite_write_specs <- function() {
       fields = list(field("code", "code", kind = "text", required = TRUE,
                           updatable = FALSE, help = "Unique symptom code (natural key)"),
                     field("title", "title", kind = "text", required = TRUE),
-                    field("description", "description", kind = "text"))
+                    field("description", "description", kind = "text"),
+                    field("gender", "gender", kind = "choice",
+                          choices = c("m", "f", "t", "d"),
+                          help = "m man, f woman, t transgender, d diverse (blank = not specified)"),
+                    field("severity_levels", "severity_levels", kind = "boolean",
+                          help = "Permit severity levels (none/mild/moderate/severe)"))
     ),
     analysisservice = list(
       sheet = "AnalysisServices", folder = "bika_setup/bika_analysisservices",
@@ -676,6 +723,7 @@ senaite_write_specs <- function() {
       fields = list(
         field("title", "title", kind = "text", required = TRUE,
               help = "Spec title (natural key); may differ from the sample type"),
+        field("description", "description", kind = "text"),
         field("sampletype", "SampleType", kind = "ref", to = "sampletype",
               match = "title", required = TRUE,
               help = "Sample type title the spec applies to"),
@@ -689,24 +737,45 @@ senaite_write_specs <- function() {
     ),
     analysisprofile = list(
       sheet = "AnalysisProfiles", folder = "setup/analysisprofiles",
-      framework = "DX", key = "profile_key", depends_on = "analysisservice",
+      framework = "DX", key = "profile_key",
+      depends_on = c("analysisservice", "sampletype"),
       write_method = "restapi", singleton = FALSE,
       fields = list(
         field("title", "title", kind = "text", required = TRUE),
         field("profile_key", "profile_key", kind = "text", required = TRUE,
               updatable = FALSE, help = "Unique profile key (natural key)"),
         field("description", "description", kind = "text"),
+        field("commercial_id", "commercial_id", kind = "text",
+              help = "Commercial ID used for accounting"),
+        field("use_analysis_profile_price", "use_analysis_profile_price",
+              kind = "boolean",
+              help = "Use the profile price instead of the analyses' prices"),
+        field("analysis_profile_price", "analysis_profile_price", kind = "number",
+              help = "Profile price excluding VAT"),
+        field("analysis_profile_vat", "analysis_profile_vat", kind = "number",
+              help = "VAT % added to the profile price"),
+        field("sample_types", "sample_types", kind = "refs", to = "sampletype",
+              match = "title",
+              help = "Sample type titles the profile supports, separated by ';' (blank = all)"),
         field("services", "services", kind = "refgrid", to = "analysisservice",
               match = "keyword", help = "Service keywords, separated by ';'")
       )
     ),
     sampletemplate = list(
       sheet = "SampleTemplates", folder = "setup/sampletemplates",
-      framework = "DX", key = "title", depends_on = "analysisservice",
+      framework = "DX", key = "title",
+      depends_on = c("analysisservice", "samplepoint", "sampletype"),
       write_method = "restapi", singleton = FALSE,
       fields = list(
         field("title", "title", kind = "text", required = TRUE),
         field("description", "description", kind = "text"),
+        field("samplepoint", "samplepoint", kind = "ref", to = "samplepoint",
+              match = "title", help = "Sample point the template is for"),
+        field("sampletype", "sampletype", kind = "ref", to = "sampletype",
+              match = "title", help = "Sample type the template is for"),
+        field("composite", "composite", kind = "boolean"),
+        field("sampling_required", "sampling_required", kind = "boolean",
+              help = "Sample collected by the laboratory (sampling workflow)"),
         field("auto_partition", "auto_partition", kind = "boolean"),
         field("services", "services", kind = "child",
               child_sheet = "TemplateServices", child_key = "template",
@@ -773,22 +842,46 @@ senaite_write_specs <- function() {
     ),
     worksheettemplate = list(
       sheet = "WorksheetTemplates", folder = "setup/worksheettemplates",
-      framework = "DX", key = "title", depends_on = character(),
+      framework = "DX", key = "title",
+      depends_on = c("method", "instrument"),
       write_method = "jsonapi", singleton = FALSE,
       fields = list(
         field("title", "title", kind = "text", required = TRUE),
         field("description", "description", kind = "text"),
+        field("restrict_to_method", "restrict_to_method", kind = "ref",
+              to = "method", match = "title", via_restapi = TRUE,
+              help = "Method title to restrict services/instruments to; set via restapi (a DX reference)"),
+        field("instrument", "instrument", kind = "ref", to = "instrument",
+              match = "title", via_restapi = TRUE,
+              help = "Preferred instrument title; set via restapi (a DX reference)"),
         field("num_of_positions", "num_of_positions", kind = "integer")
-        # template_layout is a DX grid needing every column; set it in the web UI.
+        # template_layout is a DX grid needing every column (position, type,
+        # blank/control references, duplicates), and services is the grid
+        # derived from it in the web UI: set both there.
       )
     ),
     referencedefinition = list(
       sheet = "ReferenceDefinitions", folder = "bika_setup/bika_referencedefinitions",
-      framework = "AT", key = "title", depends_on = character(),
+      framework = "AT", key = "title", depends_on = "analysisservice",
       write_method = "jsonapi", singleton = FALSE,
       fields = list(
         field("title", "title", kind = "text", required = TRUE),
-        field("description", "description", kind = "text")
+        field("description", "description", kind = "text"),
+        field("blank", "Blank", kind = "boolean",
+              help = "Reference values are zero or 'blank'"),
+        field("hazardous", "Hazardous", kind = "boolean"),
+        field("reference_results", "ReferenceResults", kind = "child",
+              child_sheet = "ReferenceResults", child_key = "reference_definition",
+              help = "Expected result range per analysis service",
+              child_fields = list(
+                field("service", "uid", kind = "ref", to = "analysisservice",
+                      match = "keyword", required = TRUE),
+                field("result", "result", kind = "text",
+                      help = "Expected result"),
+                field("min", "min", kind = "text"),
+                field("max", "max", kind = "text"),
+                field("error", "error", kind = "text",
+                      help = "Permitted error %")))
       )
     ),
     antibioticclass = list(
@@ -868,6 +961,7 @@ senaite_write_specs <- function() {
       write_method = "restapi", singleton = FALSE, addon = "senaite.ast",
       fields = list(
         field("title", "title", kind = "text", required = TRUE),
+        field("description", "description", kind = "text"),
         field("method", "method", kind = "choice", required = TRUE,
               help = "diffusion_disk or mic"),
         field("antibiotics", "antibiotics", kind = "refs", to = "antibiotic",

@@ -66,7 +66,18 @@ senaite_example_workbook <- function() {
       list(name = "Example Laboratory", email_address = "lab@example.org",
            phone = "+44 20 7946 0000", lab_url = "https://lims.example.org",
            physical_address = "1 Example Road", physical_city = "London",
-           physical_zip = "SW1A 1AA")
+           physical_zip = "SW1A 1AA",
+           billing_address = "Accounts Office, 1 Example Road",
+           billing_city = "London", billing_zip = "SW1A 1AA",
+           tax_number = "GB 123 4567 89", fax = "+44 20 7946 0001",
+           account_type = "Business current", account_name = "Example Laboratory Ltd",
+           account_number = "12345678", bank_name = "Example Bank",
+           bank_branch = "London Main", confidence = "95",
+           laboratory_accredited = "TRUE", accreditation_body = "UKAS",
+           accreditation_body_url = "https://www.ukas.com",
+           accreditation = "ISO 15189", accreditation_reference = "1234",
+           accreditation_page_header =
+             "Example Laboratory is accredited to ISO 15189 by UKAS.")
     )),
     LabContacts = example_fill("LabContacts", list(
       list(firstname = "Alice", surname = "Microbe",
@@ -91,8 +102,10 @@ senaite_example_workbook <- function() {
            description = "Chemistry department")
     )),
     LabContactDepartments = example_fill("LabContactDepartments", list(
-      list(email_address = "alice.microbe@example.org", departments = "Microbiology"),
-      list(email_address = "bob.chemist@example.org", departments = "Chemistry"),
+      list(email_address = "alice.microbe@example.org", departments = "Microbiology",
+           default_department = "Microbiology"),
+      list(email_address = "bob.chemist@example.org", departments = "Chemistry",
+           default_department = "Chemistry"),
       list(email_address = "carol.analyst@example.org", departments = "Microbiology;Chemistry")
     )),
     Clients = example_fill("Clients", list(
@@ -121,9 +134,11 @@ senaite_example_workbook <- function() {
       list(title = "None", category = "field", description = "No preservative")
     )),
     Containers = example_fill("Containers", list(
-      list(title = "EDTA 4 mL", containertype = "Vacutainer", preservation = "EDTA",
+      list(title = "EDTA 4 mL", description = "4 mL EDTA blood tube",
+           containertype = "Vacutainer", preservation = "EDTA",
            capacity = "4 ml", pre_preserved = "TRUE", security_seal_intact = "TRUE"),
-      list(title = "Urine 50 mL", containertype = "Urine cup", preservation = "None",
+      list(title = "Urine 50 mL", description = "50 mL sterile urine pot",
+           containertype = "Urine cup", preservation = "None",
            capacity = "50 ml", pre_preserved = "FALSE", security_seal_intact = "TRUE")
     )),
     SampleMatrices = example_fill("SampleMatrices", list(
@@ -135,7 +150,7 @@ senaite_example_workbook <- function() {
     )),
     SampleTypes = example_fill("SampleTypes", list(
       list(title = "Stool", prefix = "STL", min_volume = "5 ml", hazardous = "FALSE",
-           sample_matrix = "Stool"),
+           sample_matrix = "Stool", container_type = "Urine cup"),
       list(title = "Wound swab", prefix = "WND", min_volume = "1 ml", hazardous = "FALSE",
            sample_matrix = "Swab")
     )),
@@ -248,15 +263,21 @@ senaite_example_workbook <- function() {
            max_holding_time_days = "1", max_holding_time_hours = "0")
     )),
     AnalysisSpecs = example_fill("AnalysisSpecs", list(
-      list(title = "Stool", sampletype = "Stool")
+      list(title = "Stool", sampletype = "Stool",
+           description = "Acceptance range for stool colony counts")
     )),
     AnalysisProfiles = example_fill("AnalysisProfiles", list(
       list(title = "Example Microbiology profile", profile_key = "EXMICRO",
            description = "Microbiology profile for the example lab",
+           commercial_id = "EXMICRO", use_analysis_profile_price = "TRUE",
+           analysis_profile_price = "25.00", analysis_profile_vat = "20",
+           sample_types = "Stool",
            services = "blood_culture;gram_stain;colony_count")
     )),
     SampleTemplates = example_fill("SampleTemplates", list(
       list(title = "Example Stool template", description = "Stool culture template",
+           samplepoint = "Ward A", sampletype = "Stool",
+           composite = "FALSE", sampling_required = "TRUE",
            auto_partition = "FALSE")
     )),
     Instruments = example_fill("Instruments", list(
@@ -295,7 +316,8 @@ senaite_example_workbook <- function() {
       list(code = "EXD1", title = "Example disease", description = "A disease")
     )),
     Symptoms = example_fill("Symptoms", list(
-      list(code = "EXS1", title = "Example symptom", description = "A symptom")
+      list(code = "EXS1", title = "Example symptom", description = "A symptom",
+           gender = "f", severity_levels = "TRUE")
     )),
     InterpretationTemplates = example_fill("InterpretationTemplates", list(
       list(title = "Example interpretation", description = "Interpretation",
@@ -303,10 +325,13 @@ senaite_example_workbook <- function() {
     )),
     WorksheetTemplates = example_fill("WorksheetTemplates", list(
       list(title = "Example worksheet", description = "A worksheet",
+           restrict_to_method = "Disk diffusion (CLSI)",
+           instrument = "Example AST reader",
            num_of_positions = "1")
     )),
     ReferenceDefinitions = example_fill("ReferenceDefinitions", list(
-      list(title = "Example reference", description = "A reference definition")
+      list(title = "Example reference", description = "A reference definition",
+           blank = "FALSE", hazardous = "FALSE")
     )),
     AntibioticClasses = example_fill("AntibioticClasses", list(
       list(title = "Penicillins"), list(title = "Cephalosporins"),
@@ -353,6 +378,7 @@ senaite_example_workbook <- function() {
     )),
     ASTPanels = example_fill("ASTPanels", list(
       list(title = "Example Enterobacterales panel", method = "diffusion_disk",
+           description = "Disk diffusion panel for Enterobacterales",
            antibiotics = "AMP;GEN;MEM;CIP",
            microorganisms = "Escherichia coli;Klebsiella pneumoniae",
            breakpoints_table = "Example CLSI Enterobacterales",
@@ -382,6 +408,10 @@ senaite_example_workbook <- function() {
     )),
     SpecRanges = example_child("SpecRanges", list(
       list(title = "Stool", keyword = "colony_count", min = "0", max = "100")
+    )),
+    ReferenceResults = example_child("ReferenceResults", list(
+      list(reference_definition = "Example reference", service = "colony_count",
+           result = "10", min = "0", max = "100", error = "10")
     )),
     TemplateServices = example_child("TemplateServices", list(
       list(template = "Example Stool template", service = "blood_culture",

@@ -107,13 +107,20 @@ convert_value <- function(field, value) {
 resolve_ref <- function(value, field, profile) {
   target <- senaite_entity(field$to)
   if (is.null(target)) {
-    stop("Reference target '", field$to, "' has no write spec.", call. = FALSE)
+    # A read-only target with no write spec (e.g. `calculation`, which cannot
+    # be created through the API) can still be matched by a readable field
+    # whose API name is the match column itself (its title).
+    if (is.null(senaite_registry_entry(field$to))) {
+      stop("Reference target '", field$to, "' is not a known type.", call. = FALSE)
+    }
+    read_key <- field$match
+  } else {
+    match_field <- field_by_column(target, field$match)
+    if (is.null(match_field)) {
+      stop("Match column '", field$match, "' not found on '", field$to, "'.", call. = FALSE)
+    }
+    read_key <- match_field$read
   }
-  match_field <- field_by_column(target, field$match)
-  if (is.null(match_field)) {
-    stop("Match column '", field$match, "' not found on '", field$to, "'.", call. = FALSE)
-  }
-  read_key <- match_field$read
   value <- trimws(as.character(value))
   lookup <- function() {
     c(cached_records(field$to, profile),

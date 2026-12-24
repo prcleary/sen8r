@@ -20,11 +20,13 @@ test_that("the template has one sheet per entity plus README and _meta", {
                                 "WorksheetTemplates", "ReferenceDefinitions",
                                 "AntibioticClasses", "Antibiotics",
                                 "MicroorganismCategories", "Microorganisms",
-                                "BreakpointsTables", "ASTPanels", "UnitChoices",
+                                "BreakpointsTables", "ASTPanels",
+                                "SampleTypeStickers", "UnitChoices",
                                 "Uncertainties", "InterimFields", "Conditions",
                                 "ResultOptions",
                                 "SpecRanges", "TemplateServices",
-                                "TemplatePartitions", "Breakpoints"))
+                                "TemplatePartitions", "ReferenceResults",
+                                "Breakpoints"))
   # The settings sheet lists the curated settings, ready to fill.
   expect_true("self_verification" %in% wb$Settings$setting)
   expect_true("value" %in% names(wb$Settings))
@@ -42,6 +44,22 @@ test_that("the template has one sheet per entity plus README and _meta", {
   expect_true(all(c("physical_address", "physical_city", "postal_zip") %in%
                     names(wb$LabContacts)))
   expect_true("manager" %in% names(wb$Departments))
+  # Phase 19 fields: laboratory accreditation/accounting, profile pricing,
+  # template/worksheet references, and the lab contact's default department
+  # (on the linking sheet, not the contacts sheet).
+  expect_true(all(c("tax_number", "billing_city", "confidence",
+                    "laboratory_accredited", "accreditation_body",
+                    "accreditation_page_header") %in% names(wb$Laboratory)))
+  expect_true(all(c("commercial_id", "use_analysis_profile_price",
+                    "analysis_profile_price", "analysis_profile_vat",
+                    "sample_types") %in% names(wb$AnalysisProfiles)))
+  expect_true(all(c("samplepoint", "sampletype", "composite",
+                    "sampling_required") %in% names(wb$SampleTemplates)))
+  expect_true(all(c("restrict_to_method", "instrument") %in%
+                    names(wb$WorksheetTemplates)))
+  expect_true(all(c("gender", "severity_levels") %in% names(wb$Symptoms)))
+  expect_true("default_department" %in% names(wb$LabContactDepartments))
+  expect_false("default_department" %in% names(wb$LabContacts))
 })
 
 test_that("every column is read as text and keeps its Excel row number", {
