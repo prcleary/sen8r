@@ -516,7 +516,7 @@ test_that("a manual step left by a successful write is announced", {
   expect_message(
     senaite_create("samplepoint", list(title = "Ward B", composite = FALSE),
                    dry_run = FALSE),
-    "Sample-point sample types")
+    "Sample point: sample types")
   # Nothing is announced in a dry run.
   expect_silent(senaite_create("samplepoint", list(title = "Ward"), dry_run = TRUE))
 })

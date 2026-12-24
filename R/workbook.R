@@ -356,7 +356,10 @@ senaite_check_workbook <- function(wb) {
     sn <- spec$sheet
     if (is.null(wb[[sn]])) next
     df <- wb[[sn]]
-    cols <- sheet_columns(spec)
+    # Accept every registry field of the entity, including ones the sheet
+    # normally drops: a complete export carries them (e.g. LabContacts'
+    # departments), and they are valid columns, not typos.
+    cols <- sheet_columns(spec, complete = TRUE)
     req <- sheet_required(spec)
     unknown <- setdiff(setdiff(names(df), ".row"), cols)
     for (u in unknown) add(sn, NA, u, "Unknown column")
@@ -765,15 +768,36 @@ records_to_sheet <- function(records, spec, profile, complete = FALSE) {
 #' exports the metadata sheets only (lab users are not exported, and Settings is
 #' left out so the export can be re-imported without changing site settings).
 #' With `complete = TRUE` it exports everything available for migrating to a
-#' new instance: every field (including ones a sheet normally drops), the
-#' current Settings values, the lab user accounts (without passwords - the
-#' import generates new ones), and a `_meta` sheet with provenance.
+#' new instance: every field (including ones a sheet normally drops), every
+#' scalar site setting, the lab user accounts (without passwords - the import
+#' generates new ones), and a `_meta` sheet with provenance.
 #'
 #' @param path File path to write the .xlsx workbook to.
 #' @param profile Connection profile.
 #' @param complete If `TRUE`, export all available metadata for a new instance
 #'   (see Details).
 #' @returns Invisibly, the path.
+#' @details
+#' With `complete = TRUE` the Settings sheet lists every scalar setting across
+#' `bika_setup`, `setup` and the Plone registry, under its curated friendly name
+#' where one exists and its qualified `target:key` name otherwise. Two kinds of
+#' key are excluded and reported rather than written: per-instance/volatile keys
+#' and object metadata (UIDs, timestamps, ids), and Plone system/generated
+#' namespaces (resource registry, bundles, querystring definitions) that are not
+#' portable lab configuration. A list/dict-valued setting cannot be re-imported
+#' from one text cell, so it is skipped and listed in `_meta` (and messaged) as a
+#' web-UI step. Deactivated objects are not exported: they are not part of the
+#' working configuration to migrate, and an inactive duplicate would collide with
+#' the active natural key.
+#'
+#' The registry is read robustly: `GET @registry` pages, and a page holding a
+#' non-serializable value (a volatile datetime key) is bisected so the bad key is
+#' skipped and every other key is still returned.
+#'
+#' A complete export also messages the manual steps that remain for the types it
+#' exported (the cross-cutting rule that every manual step is announced, not just
+#' documented), so a migration holds no surprises. Re-importing the export into
+#' the source instance reports every setting `unchanged`.
 #' @examples
 #' \dontrun{
 #' senaite_export_setup("setup-backup.xlsx", profile = "lab")
@@ -783,11 +807,17 @@ records_to_sheet <- function(records, spec, profile, complete = FALSE) {
 senaite_export_setup <- function(path, profile = senaite_default_profile(),
                                  complete = FALSE) {
   wb <- openxlsx2::wb_workbook()
+  settings_list_dict <- character()
+  settings_skipped <- 0L
+  exported_types <- character()
   for (spec in workbook_sheets()) {
     if (identical(spec$mode, "settings")) {
       if (!isTRUE(complete)) next
+      sdf <- export_settings_sheet(profile)
+      settings_list_dict <- attr(sdf, "list_dict") %||% character()
+      settings_skipped <- attr(sdf, "skipped_registry") %||% 0L
       wb$add_worksheet(spec$sheet)
-      wb$add_data(spec$sheet, export_settings_sheet(profile))
+      wb$add_data(spec$sheet, sdf)
       next
     }
     if (identical(spec$mode, "user")) {
@@ -798,7 +828,11 @@ senaite_export_setup <- function(path, profile = senaite_default_profile(),
     }
     entity <- senaite_entity(spec$entity)
     records <- senaite_get(entity$type, complete = TRUE, profile = profile, verbose = FALSE)
+    # Deactivated objects are not part of the working configuration to migrate
+    # (and an inactive duplicate would collide with the active natural key).
+    records <- Filter(function(r) !record_is_inactive(r), records)
     df <- records_to_sheet(records, spec, profile, complete = complete)
+    if (length(records)) exported_types <- c(exported_types, spec$entity)
     wb$add_worksheet(spec$sheet)
     wb$add_data(spec$sheet, df)
   }
@@ -806,6 +840,7 @@ senaite_export_setup <- function(path, profile = senaite_default_profile(),
   for (cs in child_sheet_specs()) {
     entity <- senaite_entity(cs$entity)
     records <- senaite_get(entity$type, complete = TRUE, profile = profile, verbose = FALSE)
+    records <- Filter(function(r) !record_is_inactive(r), records)
     f <- cs$field
     key_field <- field_by_column(entity, entity$key)
     rows <- list()
@@ -834,35 +869,57 @@ senaite_export_setup <- function(path, profile = senaite_default_profile(),
     wb$add_data(cs$sheet, df)
   }
   auth <- senaite_credentials(profile)
+  meta_keys <- c("template_version", "exported_at", "base_url", "sen8r_version")
+  meta_vals <- c("1", format(Sys.time(), "%Y-%m-%dT%H:%M:%SZ", tz = "UTC"),
+                 auth$base_url, as.character(utils::packageVersion("sen8r")))
+  if (isTRUE(complete)) {
+    # Record what could not be exported so a migration is not a surprise.
+    if (settings_skipped > 0L) {
+      meta_keys <- c(meta_keys, "registry_records_skipped")
+      meta_vals <- c(meta_vals, paste0(settings_skipped,
+        " registry record(s) hold a non-serializable value and were skipped (volatile system keys)."))
+    }
+    for (qk in settings_list_dict) {
+      meta_keys <- c(meta_keys, "setting_not_exported")
+      meta_vals <- c(meta_vals, paste0(qk, " (list/dict value; set it in the web UI)"))
+    }
+  }
   wb$add_worksheet("_meta")
-  wb$add_data("_meta", data.frame(
-    key = c("template_version", "exported_at", "base_url", "sen8r_version"),
-    value = c("1", format(Sys.time(), "%Y-%m-%dT%H:%M:%SZ", tz = "UTC"),
-              auth$base_url, as.character(utils::packageVersion("sen8r"))),
-    stringsAsFactors = FALSE))
+  wb$add_data("_meta", data.frame(key = meta_keys, value = meta_vals,
+                                  stringsAsFactors = FALSE))
   openxlsx2::wb_save(wb, path)
+  # Cross-cutting rule: spell out the manual steps that remain after this
+  # export, so a migration is not a surprise. Only for a complete export.
+  if (isTRUE(complete)) {
+    if (length(settings_list_dict)) {
+      cli::cli_alert_info(paste0(length(settings_list_dict),
+        " list/dict setting(s) were not exported (one text cell cannot hold them); ",
+        "set them in the web UI. They are listed in the `_meta` sheet."))
+    }
+    for (type in unique(exported_types)) notify_manual_steps(type)
+    for (note in manual_global_notes()) cli::cli_alert_info(note)
+  }
   invisible(path)
 }
 
-# Settings sheet content for a complete export: the current value of every
-# curated setting, in the same text form the import reads.
+# Settings sheet content for a complete export: every scalar setting across
+# bika_setup, setup and the Plone registry (curated friendly names where they
+# exist, qualified "target:key" otherwise). List/dict settings and the count of
+# non-serializable registry records are attached as attributes so the caller can
+# record them in `_meta` and message them as web-UI steps.
 export_settings_sheet <- function(profile) {
-  map <- senaite_settings_map()
-  rows <- lapply(seq_along(map), function(i) {
-    name <- names(map)[i]
-    value <- tryCatch(senaite_setting_value(name, profile),
-                      error = function(e) NULL)
-    text <- if (is.null(value) || !length(value)) {
-      ""
-    } else if (identical(map[[name]]$kind, "boolean")) {
-      if (isTRUE(value)) "true" else "false"
-    } else {
-      as.character(value)[1L]
-    }
-    data.frame(setting = name, value = text, .row = i + 1L,
-               stringsAsFactors = FALSE)
+  enum <- enumerate_settings(profile)
+  rows <- lapply(seq_along(enum$rows), function(i) {
+    r <- enum$rows[[i]]
+    data.frame(setting = r$name, value = setting_value_text(r$value),
+               .row = i + 1L, stringsAsFactors = FALSE)
   })
-  do.call(rbind, rows)
+  df <- if (length(rows)) do.call(rbind, rows) else
+    data.frame(setting = character(), value = character(), .row = integer(),
+               stringsAsFactors = FALSE)
+  attr(df, "list_dict") <- enum$list_dict
+  attr(df, "skipped_registry") <- enum$skipped_registry
+  df
 }
 
 # LabUsers sheet content for a complete export: every Plone account, its

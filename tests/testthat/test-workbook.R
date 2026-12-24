@@ -215,9 +215,18 @@ test_that("a complete export includes settings, users and dropped fields", {
         return(list(users = list(items = list("alice"), items_total = 1L)))
       }
       if (grepl("/bika_setup$", url)) {
-        return(list(SelfVerificationEnabled = TRUE, AutoLogOff = 99L))
+        return(list(SelfVerificationEnabled = TRUE, AutoLogOff = 99L,
+                    UID = "not-a-setting", Workdays = list("Mon", "Tue")))
       }
       if (grepl("/setup$", url)) return(list(show_lab_name_in_login = TRUE))
+      # The registry lister pages @registry?b_start=...; serve a small list
+      # with a scalar, a denied system key and a list-valued key.
+      if (grepl("/@registry\\?", url)) {
+        return(list(items_total = 3L, items = list(
+          list(name = "senaite.patient.gender_visible", value = TRUE),
+          list(name = "plone.bundles/plone-base.compile", value = FALSE),
+          list(name = "senaite.patient.identifiers", value = list("patient_id")))))
+      }
       if (grepl("/@registry/", url)) return(TRUE)
       NULL
     })
@@ -227,6 +236,19 @@ test_that("a complete export includes settings, users and dropped fields", {
   expect_true("Settings" %in% names(wb))
   expect_identical(wb$Settings$value[wb$Settings$setting == "self_verification"], "true")
   expect_identical(wb$Settings$value[wb$Settings$setting == "auto_log_off"], "99")
+  # Comprehensive settings: a registry scalar is exported under its curated
+  # name; a denied system key, object metadata and list/dict values are not.
+  expect_true("patient_gender_visible" %in% wb$Settings$setting)
+  expect_false(any(grepl("plone.bundles", wb$Settings$setting)))
+  expect_false("bika_setup:UID" %in% wb$Settings$setting)
+  expect_false("bika_setup:Workdays" %in% wb$Settings$setting)
+  expect_false("registry:senaite.patient.identifiers" %in% wb$Settings$setting)
+  # The list/dict settings are recorded in _meta as web-UI steps.
+  meta <- openxlsx2::read_xlsx(path, sheet = "_meta")
+  expect_true(any(meta$key == "setting_not_exported" &
+                  grepl("bika_setup:Workdays", meta$value)))
+  expect_true(any(meta$key == "setting_not_exported" &
+                  grepl("senaite.patient.identifiers", meta$value)))
   expect_identical(wb$LabUsers$username, "alice")
   expect_identical(wb$LabUsers$groups, "Analysts")
   expect_identical(wb$LabUsers$contact, "alice@example.org")
