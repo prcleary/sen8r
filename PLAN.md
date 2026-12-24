@@ -39,7 +39,7 @@ Version 0.1.0.9000, tested with SENAITE 2.6.0. Phases 0–17 are complete.
 | 18. Safety guards and messages | Complete | List settings refused; manual-step notices; ignored-field warnings. |
 | 19. Complete metadata coverage | Complete | Every Web-UI metadata field writable or documented manual with evidence. Live-verified on 2.6.0: audit re-run (321 fields, 37 manual, all explained), example import → re-run all `unchanged` → export compare passes. New engine: `decimal` kind and `read_via_restapi` read-back. |
 | 20. Comprehensive export | Complete | Every scalar setting exported (qualified name); robust registry lister; denylist; list/dict to _meta; manual steps messaged on write/import/export. Blank-target migration verified live: source → blank import → re-run all unchanged → target export → compare 0 differences. |
-| 21. Rich training workbook | Built | Shipped example enriched from the AIMS-AJK legacy export: full active lab, GLASS-8 + CLSI breakpoints + AST panels, WHONET codes, LOINC mapping file + embedded codes. Offline check 0 issues; suite/check clean. Live acceptance pending. |
+| 21. Rich training workbook | Complete | Shipped example enriched from the AIMS-AJK legacy export: full active lab, GLASS-8 + CLSI breakpoints + AST panels, WHONET codes, LOINC mapping file + embedded codes. Live-verified: import → re-run all 744 rows unchanged → export compare 0 differences. |
 | 22. Documentation completion | Planned | Every guide reviewed; worked data.table examples replace code artefacts. |
 
 ## Next roadmap (Phases 18–22)
@@ -239,7 +239,7 @@ metadata — UID/created/modified/id — that is not a setting).
    not transfer and must be set by hand on the target). List/dict settings are
    messaged as web-UI steps on export. ✅ Done.
 
-### Phase 21 – Rich training workbook (step iii). Built; live acceptance pending.
+### Phase 21 – Rich training workbook (step iii). Complete.
 
 **Decisions (24 December, user).** Enrich the **shipped example itself** (not a
 separate training workbook); keep **all active services** (the full lab);
@@ -283,9 +283,20 @@ Trash — the intact copy is `/tmp/opencode/metadata-uploaded.xlsx`).
    tables: six) and generates its nested-call example from the data. The
    test-data generator falls back to the instance's microbiology/culture
    services when `gram_stain`/`colony_count` are absent. Offline check: 0
-   issues; suite (1425 expectations) and `R CMD check` (with vignettes) clean.
-   **Remaining:** the live e2e (import → re-run unchanged → export compare) on
-   the blank instance.
+   issues; suite and `R CMD check` (with vignettes) clean.
+   **Acceptance: passed live on `blank69` (2.6.0).** Import applied the full
+   example (744 parent rows), the re-run reported all 744 `unchanged`, and the
+   export compare reported 0 differences. The instance already held the Phase
+   20 migration content, so the run exercised upsert over existing objects;
+   the old example's `Stool/STL` sample type was deactivated first (it shared
+   the title of the AIMS `Stool/STOOL`, and sample types are keyed by prefix).
+   Three engine/data findings came out of the live run: reference resolution
+   now prefers the active object over an inactive title duplicate; the
+   laboratory address `country` part is omitted from writes (HTTP 500, a
+   documented web-UI step); and the breakpoints datagrid requires every
+   subfield — MIC-only agents carry `0` in the disk fields, and the
+   oxacillin disk screen for S. pneumoniae is documented in the table
+   description rather than as a row with empty MICs.
 
 ### Phase 22 – Documentation completion (step iv)
 

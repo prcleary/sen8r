@@ -22,7 +22,20 @@
   The test-data generator's microbiology-themed samples now fall back to the
   instance's own microbiology/culture services when `gram_stain`/`colony_count`
   are absent, and select-type results use the service's first result option.
-  Offline check: 55 sheets, 0 issues; suite and `R CMD check` clean.
+  Offline check: 55 sheets, 0 issues. **Verified live on the blank instance:
+  import → re-run all 744 rows `unchanged` → export compare reports 0
+  differences.** The breakpoints datagrid requires every subfield: MIC-only
+  agents carry `0` ("not applicable") in the disk fields — blank disk fields
+  make the whole grid fail to save (probed live). Suite and `R CMD check`
+  clean.
+* Reference resolution now prefers the active object: an inactive duplicate
+  sharing a readable value (two sample types titled "Stool", one retired) no
+  longer makes a reference ambiguous — the same rule natural-key matching
+  already used. Two *active* duplicates still error.
+* The laboratory address `country` part is now omitted from the write and the
+  read-back expectation (it returns HTTP 500 via restapi PATCH on 2.6.0 in
+  every format tried); it is messaged as a web-UI step, so a laboratory
+  update that supplies a country no longer fails on it.
 * Phase 20 comprehensive export: `senaite_export_setup(complete = TRUE)` now
   exports every scalar site setting across `bika_setup`, `setup` and the Plone
   registry (curated friendly name where one exists, qualified `target:key`
