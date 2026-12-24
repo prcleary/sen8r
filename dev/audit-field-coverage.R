@@ -7,6 +7,9 @@
 # is a per-field table (covered / MISSING / registry-only) written to
 # dev/spikes/results/field-coverage.csv (git-ignored) and summarised on screen.
 #
+# `calculation` is not audited: it has no write spec because a calculation
+# cannot be created through the API at all (see R/registry.R).
+#
 # Read-only: it never writes to the instance. Run from the package root:
 #   KEYRING_PASSPHRASE=... Rscript dev/audit-field-coverage.R --profile default
 #
@@ -119,22 +122,37 @@ for (i in seq_len(nrow(types))) {
   writes <- vapply(entity$fields, function(f) f$write, character(1))
   registry_col <- vapply(entity$fields, function(f) f$column, character(1))
   map <- stats::setNames(registry_col, writes)
-  # Normalise transport suffixes (`Method:list`, `ResultOptions:records`) and
-  # mark subfields of a covered grid/record field as covered by it.
+  # Normalise transport suffixes (`Method:list`, `ResultOptions:records`).
   ff$field <- sub(":(list|records|record)$", "", ff$field)
   ff <- ff[!duplicated(ff$field), , drop = FALSE]
+  # Drop grid-cell noise: data-grid widgets name their cells by row/column
+  # (`0`, `1`, ..., `AA`, `TT`, `count`) and record widgets name subfield
+  # inputs `days:record:int` etc. The parent field is listed separately, so
+  # these rows only add noise (they hid real gaps in the first run).
+  ff <- ff[!(grepl("^[0-9]+$", ff$field) | ff$field %in% c("AA", "TT", "count") |
+             grepl(":record:", ff$field, fixed = TRUE)), , drop = FALSE]
+  # A form field named like a covered field's subfield (a duration/address
+  # part, or a child-grid column such as a breakpoints row's `mic_s`) is
+  # covered by that field. Caveat: a subfield name can coincide with a real
+  # top-level field (a sample template's own `sampletype` vs its partitions
+  # grid) - model the top-level field when one exists.
   subfields <- character()
   for (f in entity$fields) {
-    if (f$kind %in% c("child", "duration", "address") && length(f$child_fields)) {
-      subfields <- c(subfields, vapply(f$child_fields, function(cf) cf$write, character(1)))
+    if (length(f$child_fields)) {
+      subfields <- c(subfields,
+                     vapply(f$child_fields, function(cf) cf$column, character(1)))
     }
-    if (f$kind %in% c("address", "duration")) {
-      subfields <- c(subfields, vapply(f$child_fields %||% list(), function(cf) cf$column, character(1)))
-    }
+  }
+  # A few form fields are API getters for a covered field, not separate
+  # fields: a client's `Name` returns its title.
+  getters <- list(client = c(Name = "title"))
+  ff$sen8r_column <- unname(map[ff$field])
+  if (!is.null(getters[[type]])) {
+    hit <- ff$field %in% names(getters[[type]])
+    ff$sen8r_column[hit] <- unname(map[getters[[type]][ff$field[hit]]])
   }
   ff$type <- type
   ff$portal_type <- types$portal_type[i]
-  ff$sen8r_column <- unname(map[ff$field])
   ff$status <- ifelse(!is.na(ff$sen8r_column), "covered",
                       ifelse(ff$field %in% subfields, "covered (subfield)", "MISSING"))
   rows[[length(rows) + 1L]] <- ff
