@@ -1,3 +1,5 @@
+# sen8r 0.1.0.9000 (development version)
+
 # sen8r 0.1.0
 
 First release (2026-12-29), targeting **SENAITE 2.6.0** — recorded in
