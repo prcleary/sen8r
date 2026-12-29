@@ -1,4 +1,12 @@
-# sen8r 0.1.0.9000 (development version)
+# sen8r 0.1.0
+
+First release (2026-12-29), targeting **SENAITE 2.6.0** — recorded in
+`DESCRIPTION` (`Config/sen8r/senaite-version`) and returned by
+`senaite_target_version()`. Phases 0–22 of the development plan are complete:
+every Web-UI metadata field is writable or documented manual with live
+evidence, the workbook round trip and blank-target migration are verified, and
+the shipped example is a full training laboratory. Every exported function
+starts with `senaite_`. See `PLAN.md` for the development plan.
 
 ## New features
 
@@ -249,11 +257,10 @@
   dry run on a configured instance disagreed with the live import.
 * The setup and day-to-day guides now create users from contacts that exist in
   the example workbook, so the documented commands run after the example setup.
-
-# sen8r 0.1.0
-
-sen8r is in early development and is tested with SENAITE 2.6. Every exported
-function starts with `senaite_`. See `PLAN.md` for the development plan.
+* Creating a lab contact or department clears the per-session reference cache,
+  and `resolve_ref()` retries once against a fresh collection (and accepts an
+  existing UID). A lab user's contact could otherwise not be found straight
+  after the contact was created.
 
 ## Connection profiles
 
@@ -303,13 +310,6 @@ function starts with `senaite_`. See `PLAN.md` for the development plan.
   Breakpoints).
 * `senaite_download_reports()` downloads report files using the profile; it only
   accepts URLs under the profile's base URL and does not overwrite silently.
-
-## Bug fixes
-
-* Creating a lab contact or department now clears the per-session reference
-  cache, and `resolve_ref()` retries once against a fresh collection (and
-  accepts an existing UID). A lab user's contact could otherwise not be found
-  straight after the contact was created.
 
 ## Renames (clean break, no deprecation shims)
 
@@ -369,10 +369,11 @@ function starts with `senaite_`. See `PLAN.md` for the development plan.
   data.tables (writable types in creation order; every field of a type,
   including child-table fields and choices), so help pages and vignettes can
   generate field tables from the code.
-* Seven package vignettes: setting up a new instance from scratch, day-to-day
+* Eight package vignettes: setting up a new instance from scratch, day-to-day
   administration, workbook import, every type with a realistic example,
-  extracting data for analysis, pipelines and scheduling, and the SENAITE API
-  findings. Their code is not run during `R CMD check` (`eval = FALSE`).
+  microbiology and AST with individual commands, extracting data for analysis,
+  pipelines and scheduling, and the SENAITE API findings. Their code is not run
+  during `R CMD check` (`eval = FALSE`).
 * Examples added to ~30 exported help pages that had none; `senaite_create()` /
   `senaite_update()` gain a details section and examples.
 * Phase 11 write-coverage evidence: a from-scratch import is largely

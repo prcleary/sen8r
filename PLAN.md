@@ -14,7 +14,8 @@ The development loop, live tests and generated files are in
 
 ## Status
 
-Version 0.1.0.9000, tested with SENAITE 2.6.0. Phases 0–22 are complete.
+Version 0.1.0 (first release, tagged `v0.1.0`), tested with SENAITE 2.6.0.
+Phases 0–22 are complete.
 
 | Phase | Status | Notes |
 |---|---|---|
