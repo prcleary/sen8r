@@ -1,0 +1,18 @@
+pandoc: 3.8.3
+pkgdown: 2.2.1
+pkgdown_sha: ~
+articles:
+  day-to-day: day-to-day.html
+  extracting-data: extracting-data.html
+  microbiology-ast: microbiology-ast.html
+  pipelines: pipelines.html
+  articles/scheduling-refresh: scheduling-refresh.html
+  articles/senaite-api-notes: senaite-api-notes.html
+  senaite-api: senaite-api.html
+  setup-from-scratch: setup-from-scratch.html
+  type-examples: type-examples.html
+  workbook-import: workbook-import.html
+last_built: 2026-12-29T11:43Z
+urls:
+  reference: https://prcleary.github.io/sen8r/reference
+  article: https://prcleary.github.io/sen8r/articles

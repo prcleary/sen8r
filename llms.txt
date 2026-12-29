@@ -1,0 +1,551 @@
+# sen8r
+
+sen8r connects R to the JSON API of [SENAITE
+LIMS](https://www.senaite.com). Use it to read samples, results and
+patients; to set up a new instance from a workbook of laboratory
+metadata; or to look up records and catalog indexes in a pipeline.
+
+The package is **agnostic to the metadata** it reads or writes: a type
+registry and an Excel workbook drive everything, so the same code sets
+up any laboratory. sen8r is in early development. **This release targets
+SENAITE 2.6.0** — the version it is built and verified against, recorded
+in the package DESCRIPTION and returned by
+[`senaite_target_version()`](https://prcleary.github.io/sen8r/reference/senaite_target_version.md).
+SENAITE is a work in progress, so later sen8r releases will target later
+SENAITE versions;
+[`senaite_check_connection()`](https://prcleary.github.io/sen8r/reference/senaite_check_connection.md)
+reports the instance’s version and whether it matches the target. See
+[NEWS.md](https://prcleary.github.io/sen8r/NEWS.md) and the [development
+plan](https://prcleary.github.io/sen8r/PLAN.md).
+
+## Installation
+
+Install the development version from GitHub:
+
+``` r
+
+# install.packages("remotes")
+remotes::install_github("prcleary/sen8r", ref = "dev")
+```
+
+## Five-minute start
+
+Save a connection profile once on each computer. You are asked for the
+password, which is kept in Windows Credential Manager on Windows, or in
+an encrypted file keyring on Linux. It never appears in your R history.
+
+``` r
+
+library(sen8r)
+
+senaite_set_profile(
+  profile = "lab",
+  base_url = "https://lims.example.org/senaite",
+  username = "jsmith"
+)
+
+senaite_check_connection(profile = "lab")   # version, account, URL
+```
+
+Run
+[`senaite_set_profile()`](https://prcleary.github.io/sen8r/reference/senaite_set_profile.md)
+again with the same name to change the details. For an instance on a
+local network without HTTPS, add `allow_http = TRUE`. Mark a disposable
+instance with `test_instance = TRUE`.
+
+Then read what you need:
+
+``` r
+
+# Verified samples with all their fields, as a data.table (dates parsed to UTC)
+samples <- senaite_get(
+  "analysisrequest",
+  query = list(review_state = "verified"),
+  complete = TRUE, flatten = TRUE, profile = "lab"
+)
+
+# The same, using the getter for that type
+clients <- senaite_get_clients(profile = "lab")
+
+# One record, by its UID
+record <- senaite_get_record("0123456789abcdef0123456789abcdef", profile = "lab")
+```
+
+[`senaite_search()`](https://prcleary.github.io/sen8r/reference/senaite_search.md)
+checks that every filter index exists before querying, so a misspelled
+index cannot silently return everything.
+[`senaite_lookup()`](https://prcleary.github.io/sen8r/reference/senaite_lookup.md)
+downloads an endpoint once and translates between fields, for example
+title to UID:
+
+``` r
+
+department <- senaite_lookup("department", profile = "lab")
+department(c("Microbiology", "Haematology"), from = "title", to = "uid")
+```
+
+## Extracting data and the daily refresh
+
+[`senaite_extract_samples()`](https://prcleary.github.io/sen8r/reference/senaite_extract_samples.md),
+[`senaite_extract_results()`](https://prcleary.github.io/sen8r/reference/senaite_extract_results.md)
+and
+[`senaite_extract_patients()`](https://prcleary.github.io/sen8r/reference/senaite_extract_patients.md)
+return typed data.tables with stable snake_case columns that join on
+UID.
+[`senaite_refresh()`](https://prcleary.github.io/sen8r/reference/senaite_refresh.md)
+runs the daily full refresh and writes one file per table, each with an
+`extracted_at` timestamp:
+
+``` r
+
+senaite_refresh(dir = "senaite-data", profile = "lab")
+```
+
+Files are Parquet when the nanoparquet package is installed (CSV
+otherwise) and are written under a temporary name, then renamed, so a
+failed run never leaves a half-written file. The Pipelines guide covers
+running it from Windows Task Scheduler, cron or a systemd timer.
+
+## AMR outputs
+
+[`senaite_extract_ast()`](https://prcleary.github.io/sen8r/reference/senaite_extract_ast.md)
+returns one row per sample, organism and antibiotic (S/I/R, MIC, zone
+diameter, disk content, breakpoints table, reportable and extrapolated
+flags).
+[`senaite_extract_isolates()`](https://prcleary.github.io/sen8r/reference/senaite_extract_isolates.md)
+pivots it into a WHONET/BacLink line list:
+
+``` r
+
+ast <- senaite_extract_ast(profile = "lab")
+
+isolates <- senaite_extract_isolates(
+  profile = "lab",
+  admission_field = "DateOfHospitalisation",  # the senaite.starter field
+  mapping = whonet_codes,              # optional abbreviation -> WHONET code
+  origin = TRUE                       # GLASS hospital/community
+)
+```
+
+To *set up* the AST metadata those extracts depend on (antibiotic
+classes and antibiotics, microorganism categories and organisms, a
+CLSI-style breakpoints table and an AST panel), use ordinary
+[`senaite_create()`](https://prcleary.github.io/sen8r/reference/senaite_create.md)
+calls — no spreadsheet required. The dedicated [microbiology/AST
+guide](https://prcleary.github.io/sen8r/articles/microbiology-ast.html)
+works through the complete sequence, including nested breakpoint rows;
+the workbook holds the same objects if you prefer Excel.
+
+## Creating and updating setup data
+
+[`senaite_create()`](https://prcleary.github.io/sen8r/reference/senaite_create.md)
+and
+[`senaite_update()`](https://prcleary.github.io/sen8r/reference/senaite_update.md)
+work on any writable type. Values use the workbook column names,
+references take a readable value (a title, a keyword, an email address),
+and `dry_run = TRUE` is the default: you see the payload before anything
+is sent.
+
+``` r
+
+senaite_create("analysisservice", list(
+  title       = "Cystatin C",
+  keyword     = "cystatin_c",          # natural key; not updatable later
+  category    = "Renal Function Tests", # resolved by title
+  department  = "Chemical Pathology",   # resolved by title
+  method      = "Default method",       # default method (always set one)
+  result_type = "numeric",
+  unit        = "mg/L",
+  price       = 8.50,
+  precision   = 2L,
+  max_time_allowed = list(days = 1, hours = 0, minutes = 0)
+), profile = "lab", dry_run = FALSE)
+```
+
+These are **upserts by natural key**: run the same call again and every
+supplied value is compared — identical reports `unchanged`, differences
+update the same object in place, and nothing is duplicated
+([`senaite_update()`](https://prcleary.github.io/sen8r/reference/senaite_update.md)
+is the update-only variant and errors if the object is absent). Values
+are R values: `TRUE`/`FALSE` and numbers unquoted, whereas workbook
+cells hold the same values as text. Create functions read each object
+back and stop with an error if it was not saved as sent. They never
+retry a request: if one fails, check SENAITE before running it again, in
+case the write landed. Two convenience creators are exceptions and are
+*not* upserts:
+[`senaite_create_lab_contact()`](https://prcleary.github.io/sen8r/reference/senaite_create_lab_contact.md)
+always posts a new contact, and
+[`senaite_create_department()`](https://prcleary.github.io/sen8r/reference/senaite_create_department.md)
+errors if the title/code already exists — prefer
+[`senaite_create()`](https://prcleary.github.io/sen8r/reference/senaite_create.md)
+in repeatable scripts.
+
+Deactivate instead of deleting when an object is no longer needed
+([`senaite_deactivate()`](https://prcleary.github.io/sen8r/reference/senaite_deactivate.md)
+and
+[`senaite_activate()`](https://prcleary.github.io/sen8r/reference/senaite_activate.md));
+the API cannot delete content.
+
+## Setting up a new instance
+
+The recommended path is a spreadsheet:
+
+``` r
+
+senaite_write_template("lab-setup.xlsx")       # one sheet per type, in order
+# fill it in, then:
+issues <- senaite_check_workbook("lab-setup.xlsx")   # offline; fix every row
+plan   <- senaite_import_workbook("lab-setup.xlsx", dry_run = TRUE)
+senaite_import_workbook("lab-setup.xlsx", dry_run = FALSE, profile = "lab")
+```
+
+A full teaching-hospital example ships with the package — 180 services,
+GLASS organisms with CLSI breakpoints and AST panels, LOINC-mapped where
+possible: `senaite_write_example_workbook("example.xlsx")` writes an
+editable copy.
+
+The import applies the `Settings` sheet first, then creates or updates
+objects in dependency order, attaching child rows by their parent’s
+natural key. Under the default `if_exists = "update"` it is an upsert by
+natural key, so re-running the same workbook is safe: metadata and
+setting rows that already match report `unchanged` and nothing is
+duplicated. The limits matter, though: it is not transactional (rows
+written before a failure stay written — fix the cause and re-run to
+resume), it never deletes objects that are absent from the workbook, and
+blank cells leave stored values alone rather than clearing them
+(supplied child rows for a parent, by contrast, replace its complete
+grid). The [workbook
+guide](https://prcleary.github.io/sen8r/articles/workbook-import.html)
+spells out the full extent, including the `skip`/`error` modes.
+Individual
+[`senaite_create()`](https://prcleary.github.io/sen8r/reference/senaite_create.md)
+calls (the microbiology/AST guide is a worked example) use exactly the
+same engine if you only need a small change. Lab users are created with
+[`senaite_create_lab_user()`](https://prcleary.github.io/sen8r/reference/senaite_create_lab_user.md)
+— an existing account is reused, its groups/link are re-applied and its
+password left alone unless reset, although the import report still
+labels such rows `created` — and initial passwords are shown once.
+
+A few low-volume steps are not writable through the API: the laboratory
+supervisor, sample-point sample types, calculations, report templates
+and dynamic analysis specs, and editing the AST add-on’s own services.
+The [setup
+guide](https://prcleary.github.io/sen8r/articles/setup-from-scratch.html)
+lists each one with the exact web-interface steps, and the [workbook
+guide](https://prcleary.github.io/sen8r/articles/workbook-import.html)
+covers the dry run, the run log, export and comparison.
+
+[`senaite_export_setup()`](https://prcleary.github.io/sen8r/reference/senaite_export_setup.md)
+writes an instance’s setup back to the workbook format for a backup or a
+migration. Use `complete = TRUE` to include every available field, the
+current settings and the lab user accounts.
+
+## Test data on a disposable instance
+
+Test-data functions write to an instance, so they refuse any profile not
+marked as disposable (`test_instance = TRUE`):
+
+``` r
+
+senaite_create_patient("MRN-001", firstname = "Ada", surname = "Lovelace",
+                       profile = "sandbox")
+
+sample <- senaite_create_sample(
+  client = "EXH", sample_type = "Whole blood",
+  services = c("haemoglobin", "total_white_cell_count"),
+  patient = "MRN-001", profile = "sandbox"
+)
+
+senaite_do_transition(sample, "receive", profile = "sandbox")
+senaite_set_results(sample$uid,
+                    list(haemoglobin = "13.5", total_white_cell_count = "6.2"),
+                    submit = TRUE, profile = "sandbox")
+
+# Patients, samples and results in bulk (deterministic for a seed)
+generated <- senaite_generate_test_data(n = 10, seed = 1, profile = "sandbox")
+```
+
+Mind the exceptions in this section:
+[`senaite_create_patient()`](https://prcleary.github.io/sen8r/reference/senaite_create_patient.md)
+is find-or-create by MRN (an existing patient is returned unchanged,
+never updated), but
+[`senaite_create_sample()`](https://prcleary.github.io/sen8r/reference/senaite_create_sample.md)
+and
+[`senaite_generate_test_data()`](https://prcleary.github.io/sen8r/reference/senaite_generate_test_data.md)
+create a **new sample on every call** — re-running them duplicates
+samples by design.
+[`senaite_do_transition()`](https://prcleary.github.io/sen8r/reference/senaite_do_transition.md)
+performs the transition once (a repeat errors if it is no longer
+available), and
+[`senaite_set_results()`](https://prcleary.github.io/sen8r/reference/senaite_set_results.md)
+overwrites the named results.
+
+Applying an AST panel to a sample is still a browser step.
+
+## Documentation
+
+The package website is <https://prcleary.github.io/sen8r/>. Eight guides
+ship with the package (also available offline with
+`vignette(package = "sen8r")`):
+
+- **Setting up a new instance from scratch** - the spreadsheet approach,
+  the creation order, the full type reference and every manual step.
+- **Day-to-day administration** - creating and updating metadata, users,
+  passwords, profiles, lookups and deactivation.
+- **Workbook import** (implementers) - template, check, dry run, import,
+  re-run, export, compare and legacy conversion.
+- **Every type, with a realistic example** - one generated example per
+  writable type, in creation order, with the field reference and the
+  child tables.
+- **Setting up microbiology and AST** - antibiotic classes/antibiotics,
+  microorganism categories/organisms, a CLSI breakpoints table and an
+  AST panel built with individual
+  [`senaite_create()`](https://prcleary.github.io/sen8r/reference/senaite_create.md)
+  calls (no spreadsheet needed), with the workbook equivalent.
+- **Extracting data for analysis** - samples, results, patients,
+  decoding, the AST long table and the isolate line list.
+- **Pipelines** - the daily refresh, service accounts, headless keyrings
+  and scheduling (Windows Task Scheduler, cron, systemd).
+- **The SENAITE API: what we learned** - the write-coverage evidence and
+  durable API quirks.
+
+Deep, phase-by-phase developer notes are in
+`vignettes/articles/senaite-api-notes.Rmd`, and `CONTRIBUTING.md`
+explains the development loop, the live tests and the generated files.
+
+## Getting help
+
+Please report bugs and suggest features at
+<https://github.com/prcleary/sen8r/issues>.
+
+# Package index
+
+## Connection profiles
+
+Save and manage instance connections.
+
+- [`senaite_set_profile()`](https://prcleary.github.io/sen8r/reference/senaite_set_profile.md)
+  : Configure credentials for a named SENAITE instance
+- [`senaite_list_profiles()`](https://prcleary.github.io/sen8r/reference/senaite_list_profiles.md)
+  : List the SENAITE profiles stored on this computer
+- [`senaite_remove_profile()`](https://prcleary.github.io/sen8r/reference/senaite_remove_profile.md)
+  : Remove a SENAITE profile's local credentials
+- [`senaite_check_connection()`](https://prcleary.github.io/sen8r/reference/senaite_check_connection.md)
+  : Check that a profile can reach its SENAITE instance
+- [`senaite_target_version()`](https://prcleary.github.io/sen8r/reference/senaite_target_version.md)
+  : The SENAITE version this sen8r release targets
+
+## Type registry
+
+The types and fields sen8r can write, generated from the registry.
+
+- [`senaite_types()`](https://prcleary.github.io/sen8r/reference/senaite_types.md)
+  : List the SENAITE types sen8r knows about
+- [`senaite_fields()`](https://prcleary.github.io/sen8r/reference/senaite_fields.md)
+  : Describe the writable fields of a SENAITE type
+
+## Reading data
+
+Query the API and catalog, and discover the instance.
+
+- [`senaite_get()`](https://prcleary.github.io/sen8r/reference/senaite_get.md)
+  : Retrieve records of one SENAITE type
+- [`senaite_get_record()`](https://prcleary.github.io/sen8r/reference/senaite_get_record.md)
+  : Fetch one SENAITE record by UID
+- [`senaite_search()`](https://prcleary.github.io/sen8r/reference/senaite_search.md)
+  : Search a SENAITE type with catalog index checks
+- [`senaite_catalogs()`](https://prcleary.github.io/sen8r/reference/senaite_catalogs.md)
+  : List the catalogs on a SENAITE instance
+- [`senaite_catalog_indexes()`](https://prcleary.github.io/sen8r/reference/senaite_catalog_indexes.md)
+  : Get the search indexes for a SENAITE catalog
+- [`senaite_version()`](https://prcleary.github.io/sen8r/reference/senaite_version.md)
+  : Get SENAITE version metadata
+- [`senaite_addons()`](https://prcleary.github.io/sen8r/reference/senaite_addons.md)
+  : List the SENAITE add-ons installed on an instance
+- [`senaite_has_addon()`](https://prcleary.github.io/sen8r/reference/senaite_has_addon.md)
+  : Whether a SENAITE add-on is installed
+- [`senaite_get_samples()`](https://prcleary.github.io/sen8r/reference/senaite_getters.md)
+  [`senaite_get_analyses()`](https://prcleary.github.io/sen8r/reference/senaite_getters.md)
+  [`senaite_get_duplicate_analyses()`](https://prcleary.github.io/sen8r/reference/senaite_getters.md)
+  [`senaite_get_reject_analyses()`](https://prcleary.github.io/sen8r/reference/senaite_getters.md)
+  [`senaite_get_reference_analyses()`](https://prcleary.github.io/sen8r/reference/senaite_getters.md)
+  [`senaite_get_clients()`](https://prcleary.github.io/sen8r/reference/senaite_getters.md)
+  [`senaite_get_client_contacts()`](https://prcleary.github.io/sen8r/reference/senaite_getters.md)
+  [`senaite_get_lab_contacts()`](https://prcleary.github.io/sen8r/reference/senaite_getters.md)
+  [`senaite_get_supplier_contacts()`](https://prcleary.github.io/sen8r/reference/senaite_getters.md)
+  [`senaite_get_patients()`](https://prcleary.github.io/sen8r/reference/senaite_getters.md)
+  [`senaite_get_ar_reports()`](https://prcleary.github.io/sen8r/reference/senaite_getters.md)
+  [`senaite_get_worksheets()`](https://prcleary.github.io/sen8r/reference/senaite_getters.md)
+  [`senaite_get_batches()`](https://prcleary.github.io/sen8r/reference/senaite_getters.md)
+  [`senaite_get_attachments()`](https://prcleary.github.io/sen8r/reference/senaite_getters.md)
+  [`senaite_get_reference_samples()`](https://prcleary.github.io/sen8r/reference/senaite_getters.md)
+  [`senaite_get_invoices()`](https://prcleary.github.io/sen8r/reference/senaite_getters.md)
+  [`senaite_get_autoimport_logs()`](https://prcleary.github.io/sen8r/reference/senaite_getters.md)
+  [`senaite_get_audit_logs()`](https://prcleary.github.io/sen8r/reference/senaite_getters.md)
+  [`senaite_get_laboratory()`](https://prcleary.github.io/sen8r/reference/senaite_getters.md)
+  [`senaite_get_bika_setup()`](https://prcleary.github.io/sen8r/reference/senaite_getters.md)
+  [`senaite_get_departments()`](https://prcleary.github.io/sen8r/reference/senaite_getters.md)
+  [`senaite_get_analysis_categories()`](https://prcleary.github.io/sen8r/reference/senaite_getters.md)
+  [`senaite_get_analysis_services()`](https://prcleary.github.io/sen8r/reference/senaite_getters.md)
+  [`senaite_get_analysis_specs()`](https://prcleary.github.io/sen8r/reference/senaite_getters.md)
+  [`senaite_get_dynamic_analysis_specs()`](https://prcleary.github.io/sen8r/reference/senaite_getters.md)
+  [`senaite_get_analysis_profiles()`](https://prcleary.github.io/sen8r/reference/senaite_getters.md)
+  [`senaite_get_calculations()`](https://prcleary.github.io/sen8r/reference/senaite_getters.md)
+  [`senaite_get_methods()`](https://prcleary.github.io/sen8r/reference/senaite_getters.md)
+  [`senaite_get_sample_types()`](https://prcleary.github.io/sen8r/reference/senaite_getters.md)
+  [`senaite_get_sample_points()`](https://prcleary.github.io/sen8r/reference/senaite_getters.md)
+  [`senaite_get_sample_containers()`](https://prcleary.github.io/sen8r/reference/senaite_getters.md)
+  [`senaite_get_container_types()`](https://prcleary.github.io/sen8r/reference/senaite_getters.md)
+  [`senaite_get_sample_preservations()`](https://prcleary.github.io/sen8r/reference/senaite_getters.md)
+  [`senaite_get_sample_matrices()`](https://prcleary.github.io/sen8r/reference/senaite_getters.md)
+  [`senaite_get_sample_conditions()`](https://prcleary.github.io/sen8r/reference/senaite_getters.md)
+  [`senaite_get_sampling_deviations()`](https://prcleary.github.io/sen8r/reference/senaite_getters.md)
+  [`senaite_get_sample_templates()`](https://prcleary.github.io/sen8r/reference/senaite_getters.md)
+  [`senaite_get_instruments()`](https://prcleary.github.io/sen8r/reference/senaite_getters.md)
+  [`senaite_get_instrument_types()`](https://prcleary.github.io/sen8r/reference/senaite_getters.md)
+  [`senaite_get_instrument_locations()`](https://prcleary.github.io/sen8r/reference/senaite_getters.md)
+  [`senaite_get_instrument_calibrations()`](https://prcleary.github.io/sen8r/reference/senaite_getters.md)
+  [`senaite_get_instrument_certifications()`](https://prcleary.github.io/sen8r/reference/senaite_getters.md)
+  [`senaite_get_instrument_validations()`](https://prcleary.github.io/sen8r/reference/senaite_getters.md)
+  [`senaite_get_instrument_maintenance_tasks()`](https://prcleary.github.io/sen8r/reference/senaite_getters.md)
+  [`senaite_get_instrument_scheduled_tasks()`](https://prcleary.github.io/sen8r/reference/senaite_getters.md)
+  [`senaite_get_suppliers()`](https://prcleary.github.io/sen8r/reference/senaite_getters.md)
+  [`senaite_get_manufacturers()`](https://prcleary.github.io/sen8r/reference/senaite_getters.md)
+  [`senaite_get_lab_products()`](https://prcleary.github.io/sen8r/reference/senaite_getters.md)
+  [`senaite_get_storage_locations()`](https://prcleary.github.io/sen8r/reference/senaite_getters.md)
+  [`senaite_get_subgroups()`](https://prcleary.github.io/sen8r/reference/senaite_getters.md)
+  [`senaite_get_batch_labels()`](https://prcleary.github.io/sen8r/reference/senaite_getters.md)
+  [`senaite_get_labels()`](https://prcleary.github.io/sen8r/reference/senaite_getters.md)
+  [`senaite_get_attachment_types()`](https://prcleary.github.io/sen8r/reference/senaite_getters.md)
+  [`senaite_get_interpretation_templates()`](https://prcleary.github.io/sen8r/reference/senaite_getters.md)
+  [`senaite_get_worksheet_templates()`](https://prcleary.github.io/sen8r/reference/senaite_getters.md)
+  [`senaite_get_reference_definitions()`](https://prcleary.github.io/sen8r/reference/senaite_getters.md)
+  [`senaite_get_pricelists()`](https://prcleary.github.io/sen8r/reference/senaite_getters.md)
+  [`senaite_get_multifiles()`](https://prcleary.github.io/sen8r/reference/senaite_getters.md)
+  [`senaite_get_antibiotic_classes()`](https://prcleary.github.io/sen8r/reference/senaite_getters.md)
+  [`senaite_get_antibiotics()`](https://prcleary.github.io/sen8r/reference/senaite_getters.md)
+  [`senaite_get_microorganism_categories()`](https://prcleary.github.io/sen8r/reference/senaite_getters.md)
+  [`senaite_get_microorganisms()`](https://prcleary.github.io/sen8r/reference/senaite_getters.md)
+  [`senaite_get_ast_panels()`](https://prcleary.github.io/sen8r/reference/senaite_getters.md)
+  [`senaite_get_breakpoints_tables()`](https://prcleary.github.io/sen8r/reference/senaite_getters.md)
+  [`senaite_get_diseases()`](https://prcleary.github.io/sen8r/reference/senaite_getters.md)
+  [`senaite_get_etiologic_agents()`](https://prcleary.github.io/sen8r/reference/senaite_getters.md)
+  [`senaite_get_symptoms()`](https://prcleary.github.io/sen8r/reference/senaite_getters.md)
+  : Retrieve records of one SENAITE type
+
+## Extracting and refreshing
+
+Analysis-ready tables and the daily refresh.
+
+- [`senaite_extract_samples()`](https://prcleary.github.io/sen8r/reference/senaite_extract_samples.md)
+  : Extract samples
+- [`senaite_extract_results()`](https://prcleary.github.io/sen8r/reference/senaite_extract_results.md)
+  : Extract results
+- [`senaite_extract_patients()`](https://prcleary.github.io/sen8r/reference/senaite_extract_patients.md)
+  : Extract patients
+- [`senaite_flatten()`](https://prcleary.github.io/sen8r/reference/senaite_flatten.md)
+  : Flatten SENAITE records into a data.table
+- [`senaite_decode_results()`](https://prcleary.github.io/sen8r/reference/senaite_decode_results.md)
+  : Translate SENAITE result codes to labels (vectorised)
+- [`senaite_refresh()`](https://prcleary.github.io/sen8r/reference/senaite_refresh.md)
+  : Run the daily full refresh
+
+## AMR outputs
+
+Antibiograms and the isolate line list.
+
+- [`senaite_extract_ast()`](https://prcleary.github.io/sen8r/reference/senaite_extract_ast.md)
+  : Extract AST results
+- [`senaite_extract_isolates()`](https://prcleary.github.io/sen8r/reference/senaite_extract_isolates.md)
+  : Extract an isolate line list
+
+## Creating and updating
+
+- [`senaite_create()`](https://prcleary.github.io/sen8r/reference/senaite_create.md)
+  : Create or update one SENAITE object from readable values
+- [`senaite_update()`](https://prcleary.github.io/sen8r/reference/senaite_update.md)
+  : Update one SENAITE object from readable values
+- [`senaite_create_lab_contact()`](https://prcleary.github.io/sen8r/reference/senaite_create_lab_contact.md)
+  : Create a SENAITE laboratory contact
+- [`senaite_create_department()`](https://prcleary.github.io/sen8r/reference/senaite_create_department.md)
+  : Create a SENAITE department
+- [`senaite_deactivate()`](https://prcleary.github.io/sen8r/reference/senaite_deactivate.md)
+  : Deactivate a setup object
+- [`senaite_activate()`](https://prcleary.github.io/sen8r/reference/senaite_activate.md)
+  : Reactivate a setup object
+- [`senaite_create_lab_user()`](https://prcleary.github.io/sen8r/reference/senaite_create_lab_user.md)
+  : Create a lab user account and link it to a contact
+- [`senaite_set_password()`](https://prcleary.github.io/sen8r/reference/senaite_set_password.md)
+  : Set a user's password
+
+## Workbook setup
+
+Template, validation, import, export and comparison.
+
+- [`senaite_write_template()`](https://prcleary.github.io/sen8r/reference/senaite_write_template.md)
+  : Write the setup workbook template
+- [`senaite_read_workbook()`](https://prcleary.github.io/sen8r/reference/senaite_read_workbook.md)
+  : Read a setup workbook, keeping every column as text
+- [`senaite_check_workbook()`](https://prcleary.github.io/sen8r/reference/senaite_check_workbook.md)
+  : Check a setup workbook offline
+- [`senaite_import_workbook()`](https://prcleary.github.io/sen8r/reference/senaite_import_workbook.md)
+  : Import a setup workbook into an instance
+- [`senaite_export_setup()`](https://prcleary.github.io/sen8r/reference/senaite_export_setup.md)
+  : Export an instance's setup to the workbook format
+- [`senaite_compare_workbooks()`](https://prcleary.github.io/sen8r/reference/senaite_compare_workbooks.md)
+  : Compare an import workbook with an export
+- [`senaite_convert_legacy_export()`](https://prcleary.github.io/sen8r/reference/senaite_convert_legacy_export.md)
+  : Convert a legacy setup export to a sen8r workbook
+- [`senaite_example_workbook()`](https://prcleary.github.io/sen8r/reference/senaite_example_workbook.md)
+  : An example laboratory workbook
+- [`senaite_write_example_workbook()`](https://prcleary.github.io/sen8r/reference/senaite_write_example_workbook.md)
+  : Write the example workbook to a file
+- [`senaite_write_workbook()`](https://prcleary.github.io/sen8r/reference/senaite_write_workbook.md)
+  : Write a workbook to a file
+
+## Test data
+
+Disposable patients, samples, workflow and results.
+
+- [`senaite_create_patient()`](https://prcleary.github.io/sen8r/reference/senaite_create_patient.md)
+  : Create a patient (test instances only)
+- [`senaite_create_sample()`](https://prcleary.github.io/sen8r/reference/senaite_create_sample.md)
+  : Create a sample (test instances only)
+- [`senaite_do_transition()`](https://prcleary.github.io/sen8r/reference/senaite_do_transition.md)
+  : Perform a workflow transition (test instances only)
+- [`senaite_set_results()`](https://prcleary.github.io/sen8r/reference/senaite_set_results.md)
+  : Set results on a sample's analyses (test instances only)
+- [`senaite_generate_test_data()`](https://prcleary.github.io/sen8r/reference/senaite_generate_test_data.md)
+  : Generate test data (test instances only)
+
+## Utilities
+
+- [`senaite_lookup()`](https://prcleary.github.io/sen8r/reference/senaite_lookup.md)
+  : Create a cached lookup for a SENAITE endpoint
+- [`senaite_download_reports()`](https://prcleary.github.io/sen8r/reference/senaite_download_reports.md)
+  : Download SENAITE report files
+
+# Articles
+
+### All vignettes
+
+- [Day-to-day
+  administration](https://prcleary.github.io/sen8r/articles/day-to-day.md):
+- [Extracting data for
+  analysis](https://prcleary.github.io/sen8r/articles/extracting-data.md):
+- [Setting up microbiology and AST with individual
+  commands](https://prcleary.github.io/sen8r/articles/microbiology-ast.md):
+- [Pipelines: the daily refresh and
+  scheduling](https://prcleary.github.io/sen8r/articles/pipelines.md):
+- [Scheduling the daily
+  refresh](https://prcleary.github.io/sen8r/articles/scheduling-refresh.md):
+- [Developer notes: the SENAITE
+  API](https://prcleary.github.io/sen8r/articles/senaite-api-notes.md):
+- [The SENAITE API: what we
+  learned](https://prcleary.github.io/sen8r/articles/senaite-api.md):
+- [Setting up a new SENAITE instance from
+  scratch](https://prcleary.github.io/sen8r/articles/setup-from-scratch.md):
+- [Every type, with a realistic
+  example](https://prcleary.github.io/sen8r/articles/type-examples.md):
+- [Workbook import for
+  implementers](https://prcleary.github.io/sen8r/articles/workbook-import.md):
